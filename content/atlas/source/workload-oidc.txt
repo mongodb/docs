@@ -8,7 +8,7 @@ Set up {+workload+} with OAuth 2.0
 
 .. meta::
    :keywords: connect
-   :description: Set up Workload Identity Federation to access Atlas clusters using external identities like Azure Service Principals and Google Service Accounts.
+   :description: Set up Workload Identity Federation to access Atlas clusters using external identities like Azure Service Principals, Azure Managed Identities, and Google Service Accounts.
 
 .. contents:: On this page
    :local:
@@ -36,7 +36,7 @@ running MongoDB version 7.0.11 and above, and only by selected drivers.
 To learn more about implementing {+workload+} access with your chosen
 driver, see :ref:`oauth-supported-drivers`.
 
-How it Works
+How It Works
 -------------
 
 |workload| allows your applications access to MongoDB 
@@ -183,13 +183,13 @@ to your database.
 Procedures
 ----------
 
-To configure MongoDB's {+workload+}:
+To configure {+workload+}:
 
 1. :ref:`Configure Workload Identity Provider (one-time setup) <set-up-in-cloud-provider>`.
    
    a. Configure your external identity provider.
    b. Configure Workload Identity Provider in |service| and 
-      enable it for your |service| organization(s).
+      enable it for your |service| organizations.
 
 2. :ref:`Grant external identities (service principals) or groups access to MongoDB {+clusters+} <configure-wif-in-atlas>`.
 3. :ref:`Connect your application to {+service+} with a MongoDB Driver <oauth-supported-drivers>`.
@@ -204,7 +204,7 @@ Prepare Your External Identity Provider
    .. tab:: Azure
       :tabid: azure-oauth
 
-      In order to access MongoDB |service| {+clusters+} with Azure Managed Identities 
+      To access MongoDB |service| {+clusters+} with Azure Managed Identities
       or Azure Service Principals, you need to register an Azure Entra ID 
       application. If you have an existing application registration for 
       :ref:`Workforce <oidc-authentication-workforce>` (human user) access, we recommended that you register a separate 
@@ -340,7 +340,38 @@ Prepare Your External Identity Provider
    .. tab:: GCP
       :tabid: gcp-oauth
 
-      You don't need to make any configuration changes in your |gcp| account.
+      You don't need to make any configuration changes in your |gcp|
+      account.
+
+      {+workload+} supports `GCP service accounts
+      <https://cloud.google.com/iam/docs/service-account-overview>`__
+      that can issue |oidc| ID tokens. GCP supports the following
+      types of service accounts:
+
+      - **User-managed service accounts** that you create and manage.
+        {+workload+} supports user-managed service accounts.
+
+      - **Default service accounts**, a subtype of user-managed
+        service accounts that GCP creates automatically when you
+        enable certain GCP services. You manage default service
+        accounts after GCP creates them. {+workload+} supports
+        default service accounts.
+
+      - **Google-managed service agents** that GCP creates and
+        manages. Google-managed service agents can't issue ID tokens,
+        so {+workload+} doesn't support them.
+
+      To create a GCP service account, see `Create service accounts
+      <https://cloud.google.com/iam/docs/service-accounts-create>`__
+      in the GCP documentation. To obtain an |oidc| ID token for a
+      service account, see `Get an ID token
+      <https://cloud.google.com/docs/authentication/get-id-token>`__
+      in the GCP documentation.
+
+      To run your application on a |gcp| Compute Engine instance,
+      assign the service account to the instance when you create it.
+      In the Google Cloud console, under :guilabel:`Identity and API
+      access`, select the service account email.
 
 .. _configure-wif-in-atlas:
 
@@ -606,7 +637,7 @@ Before you begin, you must have the following to add a database user:
 Connect an Application to MongoDB with {+workload+}
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Use the listed version or higher of the following MongoDB Drivers to connect an 
+Use the listed version or later of the following MongoDB Drivers to connect an
 application to MongoDB with {+workload+} authentication:
 
 - :driver:`Java </java/sync/upcoming/security/auth/oidc/>` v5.1+
