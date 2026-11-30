@@ -17,7 +17,7 @@
             mongod --version
 
          .. output::
-            :language: bash
+            :language: none
 
             db version {+release+}
             Build Info: {
@@ -29,8 +29,8 @@
                 "allocator": "system",
                 "javascriptEngine": "mozjs-wasm",
                 "environment": {
-                    "distarch": "x86_64",
-                    "target_arch": "x86_64"
+                    "distarch": "<arch>",
+                    "target_arch": "<arch>"
                 }
             }
 
