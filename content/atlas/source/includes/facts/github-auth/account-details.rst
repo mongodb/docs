@@ -1,2 +1,2 @@
-GitHub manages your user details, email address, and password. You
-can't change this information using the |service| console or |api|.
+GitHub manages your user details and email address. You can't change
+this information using the |service| console or |api|.
