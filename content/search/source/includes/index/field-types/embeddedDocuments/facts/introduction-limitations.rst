@@ -66,7 +66,8 @@ The following limitations apply when indexing with the
   levels of nesting. An ``embeddedDocuments`` field can't have more 
   than ``4`` parent ``embeddedDocuments`` fields.
 - You can't define a field inside the ``embeddedDocuments`` type 
-  as the deprecated :ref:`knnVector <fts-data-types-knn-vector>` type.
+  as the :ref:`autoEmbed <bson-data-types-autoembed>` or the deprecated
+  :ref:`knnVector <fts-data-types-knn-vector>` type.
 - For :ref:`highlighting <highlight-ref>` fields within embedded
   documents, you must also index the parent of the field that you want
   to highlight as the :ref:`document <bson-data-types-document>` type. 

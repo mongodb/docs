@@ -114,6 +114,11 @@ const tocData: TocItem[] = [
                 url: '/docs/search/indexes/field-types/autocomplete-type',
               },
               {
+                label: 'autoEmbed',
+                contentSite: 'search',
+                url: '/docs/search/indexes/field-types/autoEmbed-type',
+              },
+              {
                 label: 'boolean',
                 contentSite: 'search',
                 url: '/docs/search/indexes/field-types/boolean-type',
