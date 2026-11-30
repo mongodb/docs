@@ -119,6 +119,181 @@ DNS Service Discovery
          
          const uri = "mongodb+srv://<hostname>/"
 
+.. _node-srv-host-validation:
+
+Customize SRV Host Validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When you use a ``mongodb+srv://`` connection string to connect to
+MongoDB, the driver retrieves a list of hosts from DNS. By default,
+the driver accepts only hosts that are in the **parent domain** of
+the SRV host name. For SRV host names with three or more labels, the
+parent domain is the SRV host name without its leftmost label. If the
+SRV host name has two or fewer labels, the parent domain is the SRV
+host name itself.
+
+The following table illustrates these rules:
+
+.. list-table::
+   :header-rows: 1
+
+   * - SRV host name
+     - Parent domain
+   * - ``cluster.mongodb.mydomain.net``
+     - ``mongodb.mydomain.net``
+   * - ``mongodb.mydomain.net``
+     - ``mydomain.net``
+   * - ``mydomain.net``
+     - ``mydomain.net``
+
+If the SRV host name has two or fewer labels, each host name that
+the SRV lookup returns must be a subdomain of it. For example, if
+your SRV host name is ``mydomain.net``, the driver accepts
+``host1.mydomain.net`` but rejects ``mydomain.net``.
+
+To allow hosts that aren't in the parent domain of the SRV host name,
+use one of the following options to customize host validation:
+
+- ``srvAllowedHostsSuffix``: Requires every host name that the SRV
+  lookup returns to end with a domain suffix that you specify
+- ``srvHostValidator``: Accepts a function that determines whether
+  the driver can use each host name that the SRV lookup returns
+
+To learn more about these options, see
+:ref:`node-srv-allowed-hosts-suffix` and
+:ref:`node-srv-host-validator`.
+
+.. _node-srv-allowed-hosts-suffix:
+
+Allow a Host Name Suffix
+````````````````````````
+
+To accept only host names that end with a specific suffix, use the
+``srvAllowedHostsSuffix`` connection option. Use this option if all
+of the following are true:
+
+- Your connection string uses the ``mongodb+srv`` format.
+- Your app connects to hosts that aren't in the
+  parent domain of the SRV host name.
+
+You can't use this option with the ``srvHostValidator`` option. If
+you do, the driver raises an error.
+
+In the following examples, the driver accepts only hosts that end with
+``mydomain.net``:
+
+.. tabs::
+
+   .. tab:: Connection String
+      :tabid: connection-string
+
+      .. literalinclude:: /code-snippets/connection/srv-host-validation.js
+         :language: javascript
+         :start-after: start-srv-allowed-hosts-suffix-uri
+         :end-before: end-srv-allowed-hosts-suffix-uri
+         :category: snippet
+         :copyable: false
+
+   .. tab:: MongoClientOptions
+      :tabid: mongoclientoptions
+
+      .. literalinclude:: /code-snippets/connection/srv-host-validation.js
+         :language: javascript
+         :start-after: start-srv-allowed-hosts-suffix-options
+         :end-before: end-srv-allowed-hosts-suffix-options
+         :category: snippet
+         :copyable: false
+
+The driver normalizes and validates the ``srvAllowedHostsSuffix``
+value as follows:
+
+- The driver converts the suffix to lowercase
+  :wikipedia:`xn-- <Internationalized_domain_name>` form, ignoring
+  any leading or trailing periods. It converts host names in the same
+  way. Therefore, ``mydomain.net`` and ``.mydomain.net`` are
+  equivalent.
+
+- The suffix must contain at least two domain labels, unless it
+  is a single-label name that is reserved for private or special use.
+  The reserved single-label names are ``test``, ``localhost``,
+  ``invalid``, ``example``, ``local``, ``internal``, ``corp``,
+  ``home``, and ``mail``. If the suffix doesn't meet these
+  requirements, the driver raises an error.
+
+- If the suffix isn't a valid domain name, the driver raises an error.
+
+.. warning::
+
+   To avoid :wikipedia:`DNS spoofing <DNS_spoofing>`, use the most
+   specific suffix that covers your deployment. For example, if your
+   SRV host name is
+   ``cluster.test.internal.example.com``, set
+   ``srvAllowedHostsSuffix`` to ``internal.example.com`` instead of
+   ``example.com``.
+
+.. _node-srv-host-validator:
+
+Use a Host Validator Function
+`````````````````````````````
+
+To add custom host name validation to the driver, use the
+``srvHostValidator`` connection option. This option accepts a function
+that determines whether the driver can use a host name. Use this
+option if all of the following are true:
+
+- Your connection string uses the ``mongodb+srv`` format.
+- Your app connects to hosts that aren't in the
+  parent domain of the SRV host name.
+- The ``srvAllowedHostsSuffix`` option doesn't meet your validation
+  needs. For example, use this option if you must allow hosts from
+  multiple domains, or host names that match a specific pattern.
+
+You can set this option only in ``MongoClientOptions``, not in a
+connection string. You can't use this option with the
+``srvAllowedHostsSuffix`` option. If you do, the driver raises an
+error.
+
+In the following example, the driver accepts only hosts that end with
+``.mydomain.net`` or ``.partner.example``:
+
+.. literalinclude:: /code-snippets/connection/srv-host-validation.js
+   :language: javascript
+   :start-after: start-srv-host-validator
+   :end-before: end-srv-host-validator
+   :category: snippet
+   :copyable: false
+
+Include the leading period in each suffix. The validator receives the
+host name as a plain string, so a check such as
+``host.endsWith("mydomain.net")`` also accepts ``evilmydomain.net``.
+Checking for ``.mydomain.net`` restricts the match to a domain
+boundary.
+
+The driver handles the ``srvHostValidator`` function as follows:
+
+- The driver passes each host name to your function as a string in
+  normalized form. The value is lowercase, without a trailing period,
+  and with internationalized names in
+  :wikipedia:`xn-- <Internationalized_domain_name>` form.
+
+- The function must return ``true`` to accept the host or ``false``
+  to reject it. If the function returns any other value, or if you use
+  an ``async`` function, the driver raises an error.
+
+- The return value replaces the default validation. The driver doesn't
+  apply any other checks to the host name.
+
+- If your function throws an error during the initial SRV lookup,
+  ``connect()`` raises a ``MongoAPIError``. During SRV polling, the
+  driver rejects the host and continues polling.
+
+.. warning::
+
+   To avoid :wikipedia:`DNS spoofing <DNS_spoofing>`, write a
+   validator that accepts only the hosts in your deployment. For
+   example, accept only host names from a defined list instead of any
+   host name that matches a broad pattern.
+
 API Documentation
 -----------------
 
