@@ -1,4 +1,5 @@
-Before upgrading |onprem| from 7.0 to 8.0, review the following considerations:
+Before upgrading |onprem| from 8.0 to 9.0, review the following
+considerations:
 
 Backing Databases
 ~~~~~~~~~~~~~~~~~
@@ -40,14 +41,18 @@ download the compatible version instead, see `Archived releases
 Automation Support Changes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
      
-- Removes support for automating, monitoring, and 
-  backing up MongoDB versions 4.2 and earlier. 
-  |onprem| can only manage databases that run MongoDB 4.4 or higher. 
+- Removes support for automating, monitoring, and backing up MongoDB
+  versions 5.0 and earlier. |onprem| can only manage databases that
+  run MongoDB 6.0 or later.
 
 .. important::
-    
-   - Deprecates support for automating, monitoring, and backing up 
-     MongoDB versions 5.0 and earlier. 
+
+   - Deprecates support for automating, monitoring, and backing up
+     MongoDB 6.0.
+
+To learn which MongoDB versions each |onprem| version supports or
+deprecates, and what deprecation means, see
+:ref:`mongo-db-compatibility`.
 
 .. note::
 
