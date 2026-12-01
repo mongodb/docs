@@ -62,7 +62,7 @@ starts the processor in the target region using the most recent
 checkpoint.
 
 To start the target processor without recovering from a checkpoint
-for a ``FORCED`` failover, set ``clearCheckpoints`` to ``true``:
+for a ``FORCED`` failover, set ``resumeFromCheckpoint`` to ``false``:
 
 .. code-block:: sh
 
@@ -71,13 +71,16 @@ for a ``FORCED`` failover, set ``clearCheckpoints`` to ``true``:
        region: "<region>",
        mode: "FORCED"
      },
-     clearCheckpoints: true
+     resumeFromCheckpoint: false
    })
 
-When you clear checkpoints, the target processor starts from the
-current position in the stream instead of recovering its most recent
-checkpoint. Clearing checkpoints might cause duplicate or missing
-records in the output.
+When you start without resuming from the most recent checkpoint, the
+target processor starts from the current position in the stream.
+Starting without resuming from a checkpoint might cause duplicate or
+missing records in the output. ``GRACEFUL`` failover always resumes
+from the checkpoint that the active processor hands over, so you
+can't set ``resumeFromCheckpoint`` to ``false`` for a ``GRACEFUL``
+failover.
 
 For example, to initiate a graceful failover of a stream processor
 named ``proc01`` to the ``us-west-2`` region, run the following
