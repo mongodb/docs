@@ -52,23 +52,26 @@ The |fts| ``string`` type takes the following parameters:
    * - ``indexOptions``
      - string
      - Optional
-     - Amount of information to store for the indexed
+     - Amount of information that |fts| stores for the indexed
        field. Value can be one of the following:
 
        - ``docs`` - Only indexes documents. The frequency and position
-         of the indexed term are ignored. Only a single occurence of
+         of the indexed term are ignored. Only a single occurrence of
          the term is reflected in the :ref:`score <scoring-ref>`.
        - ``freqs`` - Only indexes documents and term frequency. The
          position of the indexed term is ignored. Use this value if you
-         only need TF-IDF based scoring and don't run
-         :ref:`phrase <phrase-ref>`, :ref:`span <span-ref>`, or
-         :ref:`highlight <highlight-ref>` queries.
+         run only :ref:`text <text-ref>` (full-text search) or
+         autocomplete queries and don't run :ref:`phrase <phrase-ref>`,
+         :ref:`span <span-ref>`, or :ref:`highlight <highlight-ref>`
+         queries.
        - ``positions`` - Indexes documents, term frequency, and term
-         positions. This value is required for :ref:`phrase
-         <phrase-ref>` and :ref:`span <span-ref>` operations.
+         positions. Requires more storage, so use this value only if you
+         use the  :ref:`phrase <phrase-ref>` and :ref:`span <span-ref>`
+         operations.
        - ``offsets`` - (Default) Indexes documents, term frequency,
-         term positions, and term offsets. This value is required for
-         :ref:`highlight <highlight-ref>`.
+         term positions, and term offsets. Requires more storage, so use
+         this value only if you use the :ref:`highlight <highlight-ref>`
+         operator.
 
        Each successive value stores more information and increases the
        index size. If you choose ``offsets`` over
