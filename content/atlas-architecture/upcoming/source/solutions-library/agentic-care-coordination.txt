@@ -1,0 +1,530 @@
+.. _arch-center-is-agentic-care-coordination:
+
+============================================
+Agentic Care Coordination with MongoDB Atlas
+============================================
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :description: Learn how AI agents coordinate health insurance prior authorization with MongoDB Atlas, a shared member record, and a structured decision trace. Explore the architecture and build steps.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Build two AI agents that run prior authorization over one MongoDB Atlas
+record and stream each auditable reasoning step to care teams.
+
+**Use cases:** `AI Agents
+<https://www.mongodb.com/solutions/use-cases/agents>`__, `Artificial
+Intelligence
+<https://www.mongodb.com/solutions/use-cases/artificial-intelligence>`__
+
+**Industries:** `Insurance
+<https://www.mongodb.com/solutions/industries/insurance>`__, `Healthcare
+<https://www.mongodb.com/solutions/industries/healthcare>`__
+
+**Products and tools:** `MongoDB Atlas
+<https://www.mongodb.com/products/platform/atlas-database>`__, `MongoDB
+Atlas Agent Engine
+<https://www.mongodb.com/products/platform/atlas-agent-engine>`__
+
+Solution Overview
+-----------------
+
+Prior authorization (PA) is a health plan's review of certain planned
+treatments, tests, or medications before the plan agrees to cover them.
+A clinician or provider submits a request with supporting records.
+First, the plan checks the member's eligibility and benefits. Then, it
+evaluates whether the treatment meets applicable medical-necessity
+criteria. While this review is underway, the process can delay
+treatment, and providers may need to follow up or submit additional
+records.
+
+The difficulty lies in assembling a reliable picture of the member to
+make that decision. Eligibility, benefits, claims, and clinical notes
+often sit in separate systems, so each authorization can force a
+reviewer to reconstruct context from scratch. Adding AI to this
+request-by-request workflow may speed up retrieval or summarization, but
+this approach doesn't remove the fragmentation. AI still must stitch
+together information that no system keeps current in one place. The
+problem is therefore both architectural and procedural.
+
+This solution shifts the unit of work from an isolated request to a
+coordinated workflow built on the data and agentic layers of MongoDB.
+MongoDB Atlas provides the operational data foundation. On top of that
+foundation, Atlas Agent Engine is the agentic layer that coordinates the
+Insurance Agent and Care Coordination Agent across the authorization
+workflow. Each agent uses information relevant to its role, while a
+shared authorization trace carries the case stage and permitted handoff
+to the next step. Together, the operational data foundation, agentic
+layer, and audit trace help move a case forward without rebuilding its
+context from scratch.
+
+The shared trace gives the workflow a simple handoff. It shows when
+administrative checks are complete and whether clinical review can
+proceed. Each agent starts its task as soon as the required information
+and earlier step are ready. This coordination reduces the time a case
+spends waiting in successive queues. For straightforward cases, this
+coordinated workflow replaces handoffs that can stretch across weeks
+with a review that takes minutes.
+
+People remain responsible for decisions that require clinical judgment
+at all times. While the agents coordinate the work and prepare the case,
+a medical director reviews cases that require clinical judgment and
+makes the final decision.
+
+The aim is not to eliminate prior authorization, but to make it less of
+a barrier to care. This workflow reduces avoidable waiting so patients
+can receive decisions sooner and start treatment faster when a request
+is approved.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination1.svg
+   :figwidth: 1200px
+   :alt: Agentic Prior Authorization Workflow
+   :lightbox:
+
+   Figure 1. Agentic Prior Authorization Workflow
+
+Reference Architectures
+-----------------------
+
+The architecture starts with a member portal that combines insurance and
+healthcare information in one place. Behind the portal, MongoDB Atlas
+integrates the data layer, while Atlas Agent Engine provides the agentic
+layer for individual conversations and the coordinated authorization
+workflow. The two agents operate within distinct data scopes. The
+Insurance Agent uses insurance data, and the Care Coordination Agent
+uses clinical data. Neither agent accesses the other's database. To
+communicate, the agents use a shared authorization trace that carries
+the process stage and approved handoff signals between them.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination2.svg
+   :figwidth: 1200px
+   :alt: High-Level Architecture
+   :lightbox:
+
+   Figure 2. High-Level Architecture
+
+Architecture components
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The solution consists of the following architecture components:
+
+- **Member workspace (Next.js)**: Presents the member's insurance and
+  healthcare information, history, and pending actions. It also provides
+  deterministic tools, one-to-one chat with a selected agent, and the
+  action that starts the formal authorization workflow.
+
+- **Application backend (FastAPI)**: Serves portal requests, applies
+  authentication and application-level authorization, and runs the
+  deterministic tools. It also creates and advances authorization
+  traces, calls agents through Atlas Agent Engine, and returns
+  member-specific statuses and responses.
+
+- **Agentic layer (Atlas Agent Engine)**: Powers the two role-specific
+  agents and their tool-enabled work. A member can use either agent for
+  an individual conversation, while the formal prior-authorization
+  process calls both in a backend-controlled sequence:
+
+  - **Insurance Agent**: Checks eligibility, benefits, coverage, and any
+    configured authorization precedent by using its authorized insurance
+    data.
+
+  - **Care Coordination Agent**: Reviews clinical records and guideline
+    data available in its authorized clinical data domain. It maps the
+    requested treatment to a diagnosis, assesses applicable criteria,
+    and prepares a recommendation. This recommendation isn't a final
+    clinical decision.
+
+- **MongoDB Atlas data layer**: Stores separate insurance and clinical
+  data domains alongside the shared authorization trace. The portal
+  presents a member-oriented view of the information the member is
+  allowed to see, while the agents remain scoped to their respective
+  domains. The trace carries workflow stages and approved handoff
+  signals, not a copy of the clinical record.
+
+From the member portal to an authorization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The portal provides three distinct ways to work with a member's
+information.
+
+First, the member can use deterministic, non-agentic tools such as
+claim-history lookup, plan comparison, and clinical-history review.
+These tools apply application logic to available records without
+initiating the multi-agent authorization workflow.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination3.png
+   :figwidth: 1200px
+   :alt: Member portal view
+   :lightbox:
+
+   Figure 3. Member portal view
+
+Second, the member can open an individual chat with either the Insurance
+Agent or the Care Coordination Agent. The Insurance Agent answers within
+its insurance-data scope; the Care Coordination Agent answers within its
+clinical-data scope.
+
+This conversational entry point enables members to ask about their own
+profile status, clinical and insurance-related history, providing
+support and individualized attention.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination4.png
+   :figwidth: 1200px
+   :alt: Double Chat View
+   :lightbox:
+
+   Figure 4. Double Chat View
+
+Third, the member can select :guilabel:`Start Process` for a pending
+treatment request. The backend validates the request, creates the shared
+authorization trace, and calls both agents through Atlas Agent Engine in
+the workflow sequence:
+
+1. **Check eligibility and coverage**. The Insurance Agent checks the
+   member's eligibility for the service date and relevant plan coverage
+   by using its authorized insurance data. The application records the
+   completed stage and permitted next-step signal in the trace. If an
+   administrative gate fails, the configured workflow stops or routes
+   the request. Clinical review doesn't proceed as though the gate
+   passed.
+
+#. **Review the requested treatment**. When the trace indicates that
+   clinical review can proceed, FastAPI calls the Care Coordination
+   Agent. This agent uses its authorized clinical information to review
+   the diagnosis-treatment relationship, applicable criteria,
+   prior-therapy history, and relevant refill evidence. It returns a
+   clinical assessment and updates the trace.
+
+#. **Verify and route the outcome**. The backend reads the trace and
+   calls the Insurance Agent to complete the workflow's final
+   verification and routing step. Cases that require clinical judgment,
+   including denials, go to a medical director for review.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination5.svg
+   :figwidth: 1200px
+   :alt: Agentic Authorization Process
+   :lightbox:
+
+   Figure 5. Agentic Authorization Process
+
+The portal shows the member the workflow's progress and the outputs
+intended for that view.
+
+For live updates, the application streams an agent's response to the
+active interaction and separately watches persisted trace changes by
+using a MongoDB change stream. These mechanisms serve different
+purposes. One carries agent output, and the other reports changes to the
+workflow state. The backend must still authenticate the member and
+filter every response and event to permitted information. A stream is a
+delivery mechanism, not an access-control boundary. For more
+information, see :ref:`MongoDB Change Streams <changeStreams>`.
+
+Data Model Approach
+-------------------
+
+This solution's data model must support one member experience without
+turning the agents' separate permissions into a shared record. Keep
+those concerns distinct. The backend composes the member's view from two
+MongoDB Atlas data domains, whereas each agent reads only the domain
+it's authorized to use. The shared authorization trace connects the
+workflow. It isn't a shared member profile.
+
+Insurance data domain
+~~~~~~~~~~~~~~~~~~~~~
+
+This domain stores eligibility, policies, plans, and coverage
+information used for administrative checks. Any claim fields exposed
+here must be limited to what the Insurance Agent is authorized to see.
+
+Clinical data domain
+~~~~~~~~~~~~~~~~~~~~
+
+This domain stores clinical history, diagnosis and treatment evidence,
+relevant medication or pharmacy history, and versioned clinical
+criteria.
+
+It gives the Care Coordination Agent the evidence required for clinical
+review. To protect sensitive information, the data model classifies
+claim and pharmacy fields by sensitivity rather than assuming all claims
+are nonclinical.
+
+Shared authorization trace
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This trace is a per-case workflow record that tracks the case stage and
+only the permitted status or handoff signals that both agents need.
+
+It enables the backend and agents to coordinate progress without copying
+the clinical record into a shared document.
+
+Member portal view
+~~~~~~~~~~~~~~~~~~
+
+The backend assembles this member-facing projection from the two data
+domains. This view presents an integrated experience without giving
+either agent cross-domain access or requiring a duplicate, cross-domain
+member record.
+
+.. figure:: /includes/images/industry-solutions/agentic-care-coordination6.svg
+   :figwidth: 1200px
+   :alt: The Data Model
+   :lightbox:
+
+   Figure 6. The Data Model
+
+This data model approach keeps the following types of information
+distinct:
+
+- Current eligibility and coverage for the requested service date.
+
+- Historical evidence such as claims, prior therapies, and fills.
+
+- Versioned guidelines that identify the criteria used.
+
+- A per-request authorization trace that records workflow progress.
+
+This separation enables the application to use the appropriate current
+or historical context while keeping the lifecycle of each authorization
+attached to its own case.
+
+Records connect through business identifiers, such as ``memberId``,
+``policyId``, and ``traceId``. MongoDB's ``_id`` field identifies each
+stored document. Business identifiers link related records across
+collections and data domains. The solution uses unique indexes to
+prevent duplicate identifiers and indexes the keys that retrieve member,
+case, and trace records. This indexing strategy supports targeted
+lookups without embedding all related information in a single document.
+
+Finally, each authorization trace stores a ``steps`` array. A
+``ReasoningStep`` includes ``stepId`` and ``memoryType`` fields. The
+four memory labels in the model help you classify the type of
+information used in a step:
+
+- **Semantic**: mappings between equivalent terms, concepts, or codes.
+
+- **Taxonomic**: classifications of treatments or conditions within
+  clinical categories.
+
+- **Episodic**: relevant events from the member's history or prior
+  outcomes.
+
+- **Procedural**: criteria, rules, or workflow steps applied during
+  review.
+
+The ``memoryType`` field controls the authorization workflow. The
+backend uses the reasoning steps in the trace to determine whether an
+agent may close a case. If the steps are semantic or taxonomic, they
+indicate an administrative determination, such as lapsed eligibility or
+a benefit exclusion. In these cases, the Insurance Agent may close the
+case. If any step is episodic or procedural, the backend treats the case
+as involving clinical reasoning. An agent cannot close a denial in that
+path. Instead, the backend routes the denial to a medical director. The
+workflow derives this control from the recorded reasoning steps rather
+than a separate, manually set flag.
+
+These labels also help reviewers inspect the process. The frontend
+displays each step's ``memoryType`` value as a badge in the live
+reasoning stream and decision-trace view. These badges classify the type
+of reasoning recorded in each step.
+
+Build the Solution
+------------------
+
+For detailed setup instructions, follow the steps in the Industry
+Solutions `GitHub repository
+<https://github.com/mongodb-industry-solutions/health-insurance-care-coordination>`__.
+
+To set up the solution, deploy the Insurance Agent and Care Coordination
+Agent as separate Atlas Agent Engine workspaces. Then, connect them to
+the FastAPI backend and Next.js member portal. Before you run any
+commands, check the repository's current README and environment
+examples. Variable names and deployment configurations are
+implementation-specific.
+
+Prerequisites
+~~~~~~~~~~~~~
+
+To set up and run this solution, ensure you have the following
+prerequisites:
+
+- A MongoDB Atlas project and a replica-set or sharded cluster for the
+  demo data and change streams.
+
+- Separate insurance and clinical data domains, plus the shared
+  authorization trace. The backend requires access to both domains. Each
+  agent requires access only to its own domain and the permitted trace
+  fields. Use synthetic data for the demo.
+
+- An Atlas Agent Engine organization/project and permission to create
+  workspaces, configure Atlas access, and deploy agents. Install the CLI
+  and authenticate by using the `Atlas Agent Engine installation and
+  authentication guide
+  <https://www.mongodb.com/docs/agentengine/build/install-authenticate/>`__.
+
+- Git, Python 3.13, ``uv``, Node.js 22 or later, and Docker installed
+  and running for the Agent Engine build/deploy workflow.
+
+- An API key for the LLM provider that each agent uses. Keep provider
+  keys, Atlas credentials, and Agent Engine API keys out of source
+  control.
+
+Procedure
+~~~~~~~~~
+
+.. procedure::
+   :style: normal
+
+   .. step:: Deploy both agents to Atlas Agent Engine
+
+      Clone the repository and authenticate once:
+
+      .. code-block:: shell
+
+         git clone https://github.com/mongodb-industry-solutions/health-insurance-care-coordination.git
+         cd health-insurance-care-coordination
+         agentengine auth login
+
+      The repository's agent workspaces are in ``insurance-agent/`` and
+      ``care-coordination/``. For each workspace, navigate to the
+      directory that contains its ``agent.yaml`` file.
+
+      In each workspace, review ``agent.yaml`` and ``env.example``, and
+      then copy ``env.example`` to ``.env``. Update the ``.env`` file
+      with each agent's required settings, including its LLM provider
+      key and Atlas connection details.
+
+      For the Insurance Agent:
+
+      .. code-block:: shell
+
+         cd insurance-agent/agents/health-insurance-coordination
+         cp env.example .env
+         # Edit .env with this agent's LLM key and insurance-data connection settings.
+         agentengine init
+         agentengine atlas setup
+         agentengine deploy --auto
+
+      For the Care Coordination Agent, repeat the process with its own
+      clinical-data connection and configured secret names:
+
+      .. code-block:: shell
+
+         cd care-coordination/agents/care-coordination
+         cp env.example .env
+         # Edit .env with this agent's LLM key and clinical-data connection settings.
+         agentengine init
+         agentengine atlas setup
+         agentengine deploy --auto
+
+      Finally, run ``agentengine deploy --auto`` to build and deploy the
+      agent in the current workspace. Run this command separately for
+      each agent rather than once from the repository root. See `Atlas
+      setup
+      <https://www.mongodb.com/docs/agentengine/deploy/atlas-setup/>`__
+      and the `Atlas Agent Engine getting-started guide
+      <https://www.mongodb.com/docs/agentengine/get-started/>`__ for
+      current CLI behavior.
+
+      After each deployment, record the agent’s project/workspace
+      identifiers, invocation endpoint, and Agent Engine API key. The
+      backend requires the invocation details and API credentials for
+      both agents. See `API keys and service accounts
+      <https://www.mongodb.com/docs/agentengine/api-keys-service-accounts/>`__
+      and `invoke an agent
+      <https://www.mongodb.com/docs/agentengine/deploy/invoke-agent/>`__.
+
+   .. step:: Configure and start the backend
+
+      In a new terminal opened at the repository root, create the
+      backend environment file from the repository's example, then
+      install dependencies:
+
+      .. code-block:: shell
+
+         cd backend
+         uv sync
+
+      Configure the backend's ``.env`` file and set the agent endpoints and
+      Agent Engine credentials required by the deployed workspaces.
+
+      Load the synthetic data and create indexes using the repository's
+      backend commands:
+
+      .. code-block:: shell
+
+         uv run python -m seed.seed_data --reset
+         uv run python -m db.indexes
+
+      Run the reset command only against the demo database. Then, start
+      the API:
+
+      .. code-block:: shell
+
+         uv run uvicorn main:app --port 8000
+
+   .. step:: Start and test the member portal
+
+      In another terminal opened at the repository root, install the
+      frontend dependencies and start the Next.js app:
+
+      .. code-block:: shell
+
+         cd frontend
+         npm install
+         npm run dev
+
+      Open ``http://localhost:3000`` in your browser to view and use the
+      care coordination portal.
+
+Key Learnings
+-------------
+
+- **Make the trace the workflow**: Record each completed check and
+  handoff in the authorization trace. The next actor reads the trace to
+  continue the case, keeping the workflow state aligned with its
+  history.
+
+- **Stream persisted progress**: A MongoDB change stream forwards trace
+  updates to the portal as they are written. Filter events to only the
+  information that the viewer is allowed to see. A stream isn't an
+  access-control boundary.
+
+- **Make reasoning labels actionable**: The ``memoryType`` field helps
+  govern closure. Under configured rules, the insurance agent can close
+  cases with administrative-only reasoning, whereas clinical reasoning
+  routes denials to a medical director. These labels make the reasoning
+  path inspectable, but they don't verify that a recommendation is
+  correct or train the agent.
+
+- **Keep human authority visible**: For cases that require clinical
+  judgment, the medical director retains final decision authority.
+  Record the escalation and the information provided in an
+  access-controlled review path, keeping detailed clinical rationale out
+  of the shared trace.
+
+Authors
+-------
+
+- Patricia Renart, MongoDB
+- Giovanni Rodriguez, MongoDB
+- Albert Cortez, MongoDB
+- Daniel Jamir, MongoDB
+
+Learn More
+----------
+
+- :ref:`Agentic Control Center <arch-center-is-agentic-control-center>`
+
+- :ref:`AI Powered Medical Report Generator
+  <arch-center-is-medical-generator>`
+
+- `Get Started with the Atlas Agent Engine
+  <https://www.mongodb.com/docs/agentengine/get-started/>`__

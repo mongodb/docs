@@ -199,6 +199,11 @@ const tocData: TocItem[] = [
         collapsible: true,
         items: [
           {
+            label: 'Agentic Care Coordination',
+            contentSite: 'atlas-architecture',
+            url: '/docs/atlas/architecture/:version/solutions-library/agentic-care-coordination',
+          },
+          {
             label: 'Agentic Claims Processing',
             contentSite: 'atlas-architecture',
             url: '/docs/atlas/architecture/:version/solutions-library/insurance-agentic-claims',
