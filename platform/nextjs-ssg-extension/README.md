@@ -62,5 +62,5 @@ The persistence tests start a `mongodb-memory-server` and need the 8.0.4 `mongod
 - `src/prepare.ts`: the `onPreBuild` pipeline, shared with `src/cli/prepare.ts`
 - `src/contentMetadata/`: build config, docset catalog and content path metadata
 - `src/parse/` and `src/persistence/`: parser runs and persistence to Atlas
-- `src/searchManifests/`, `src/llms-txt/` and `src/offline-docs/`: the `onSuccess` steps
+- `src/searchManifests/`, `src/llms-txt/` and `src/offline-docs/`: the `onSuccess` steps. `src/offline-docs/` builds only the legacy bundles; live bundles build in the `offline-bundle.yml` GitHub Actions workflow
 - `src/prefix-map/`: prefix maps written for `docs-site`

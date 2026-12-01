@@ -1,12 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AllContentData } from '../contentMetadata/processContentMetadata';
-import type { StaticEnvVars } from '../util/assertDbEnvVars';
 import type { BuildRunner, BuildUtils } from '../util/buildUtils';
-import type { ConfigEnvironmentVariables } from '../util/configEnvironment';
-import { getOfflineBundlesToRebuild } from './offline-bundles-to-rebuild/index';
 import { getLegacyOfflineBundles } from './legacy-bundles-to-rebuild/index';
-import { ensureContentConvertedForBundles } from './ensure-content-converted';
 import { getRepoPaths } from '../paths';
 import { createOfflineTarball } from './offline-utils/convertToTar';
 import { upload } from '../s3Connection/s3connector';
@@ -20,9 +16,6 @@ import { logDiskMetrics } from '../util/diskMetrics';
 const APP_ROOT_DIR = getRepoPaths(undefined, APP_DIR).docsNextjsDir;
 const OFFLINE_BUNDLE_OUTPUT_DIR = path.resolve(APP_ROOT_DIR, 'offline-bundle-output');
 const LEGACY_TOC_DIR = 'legacy-docs';
-
-// Bundle filenames to skip entirely for offline builds (no content conversion, no build).
-const SKIPPED_OFFLINE_BUNDLES = new Set(['client-libraries.ts', 'tools.ts']);
 
 /**
  * Runs the offline build for a single bundle at a specific version by delegating
@@ -98,27 +91,18 @@ const runOfflineBuild = async ({
 };
 
 /**
- * Handles the offline docs build process based on changed projects/versions.
- * Ensures any content those bundles need is converted to MDX (an interim step while
- * content is still being migrated to MDX elsewhere in the build), then iterates over
- * the bundles that need rebuilding and runs the offline build for each bundle/version
- * combination, always against docs-site.
+ * Builds and uploads the legacy (`eol_type === 'link'`) offline bundles.
  *
- * Legacy (`eol_type === 'link'`) bundles run first so archive zips are not starved
- * if a later live bundle fails or the job hits a time limit.
+ * Live bundles are no longer built here: the offline-bundle GitHub Actions
+ * workflow (`.github/workflows/offline-bundle.yml`) plans, builds and uploads
+ * them on a schedule.
  *
  * @param allContentData - Content data including atlas documents, paths to build, and doc paths
- * @param gitChangedFiles - List of files changed in the current git commit/PR
- * @param netlifyPluginUtils - Netlify plugin utils (run, cache, etc.) for executing commands and converting content
- * @param dbEnvVars - Database environment variables, needed to resolve the parser version for MDX conversion
- * @param configEnvironment - Netlify build config environment variables
+ * @param netlifyPluginUtils - Netlify plugin utils (run, etc.) for executing commands
  */
 export const handleOfflineDownloads = async (
   allContentData: AllContentData,
-  gitChangedFiles: readonly string[],
   netlifyPluginUtils: BuildUtils,
-  dbEnvVars: StaticEnvVars,
-  configEnvironment: ConfigEnvironmentVariables,
 ): Promise<void> => {
   const { legacyDocsDir } = getRepoPaths(undefined, APP_DIR);
   const legacyBundles = getLegacyOfflineBundles({
@@ -127,27 +111,8 @@ export const handleOfflineDownloads = async (
   });
   console.log('[offline-docs] legacyBundles', legacyBundles);
 
-  const allBundlesToRebuild = getOfflineBundlesToRebuild(
-    allContentData,
-    gitChangedFiles,
-  );
-  console.log("[offline-docs] bundlesToRebuild", allBundlesToRebuild);
-
-  const skipped = Object.keys(allBundlesToRebuild).filter((filename) =>
-    SKIPPED_OFFLINE_BUNDLES.has(filename),
-  );
-  if (skipped.length > 0) {
-    console.log(`[offline-docs] Skipping bundles: ${skipped.join(', ')}`);
-  }
-
-  const bundlesToRebuild = Object.fromEntries(
-    Object.entries(allBundlesToRebuild).filter(
-      ([filename]) => !SKIPPED_OFFLINE_BUNDLES.has(filename),
-    ),
-  );
-  const bundleEntries = Object.entries(bundlesToRebuild);
-  if (legacyBundles.length === 0 && bundleEntries.length === 0) {
-    console.log('[offline-docs] No bundles need rebuilding.');
+  if (legacyBundles.length === 0) {
+    console.log('[offline-docs] No legacy bundles need rebuilding.');
     return;
   }
 
@@ -156,21 +121,9 @@ export const handleOfflineDownloads = async (
     throw new Error('[offline-docs] S3_OFFLINE_BUCKET is not set.');
   }
 
-  if (bundleEntries.length > 0) {
-    // TODO: remove this check once all the content-mdx lives in the repo
-    console.log(`[offline-docs] Bundles to rebuild: ${JSON.stringify(bundlesToRebuild, null, 2)}`);
-    await ensureContentConvertedForBundles({
-      bundlesToRebuild,
-      allContentData,
-      netlifyPluginUtils,
-      dbEnvVars,
-      configEnvironment,
-    });
-  }
-
   await logDiskMetrics(
     'onSuccess:before-offline-bundle-builds',
-    'offline bundle content converted; starting per-bundle Next.js exports',
+    'starting per-bundle Next.js exports for legacy bundles',
   );
 
   for (const { bundleStem, version } of legacyBundles) {
@@ -187,18 +140,5 @@ export const handleOfflineDownloads = async (
     }
   }
 
-  for (const [filename, versions] of bundleEntries) {
-    const bundleStem = filename.replace(/\.ts$/, '');
-    const buildVersions = versions.length === 0 ? ['main'] : versions;
-
-    for (const version of buildVersions) {
-      try {
-        await runOfflineBuild({ bundleStem, version, bucketName, run: netlifyPluginUtils.run });
-      } catch (err) {
-        console.error(`[offline-docs] Failed to build ${bundleStem}@${version}:`, err);
-      }
-    }
-  }
-
-  console.log('[offline-docs] Offline bundle rebuild complete.');
+  console.log('[offline-docs] Legacy offline bundle rebuild complete.');
 };

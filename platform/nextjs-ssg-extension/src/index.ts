@@ -40,8 +40,6 @@ extension.addBuildEventHandler(
 			"deploy succeeded; starting post-build publish steps",
 		);
 
-		const gitChangedFiles = utils.git.modifiedFiles;
-
 		if (ENVS_TO_RUN.includes(configEnvironment.ENV ?? "")) {
 			console.log(
 				`Generating search manifest for version ${JSON.stringify(
@@ -91,13 +89,7 @@ extension.addBuildEventHandler(
 			// this should only run on prod build
 			console.log("Generating offline docs ...");
 			try {
-				await handleOfflineDownloads(
-					allContentData,
-					gitChangedFiles,
-					utils,
-					dbEnvVars,
-					configEnvironment,
-				);
+				await handleOfflineDownloads(allContentData, utils);
 			} catch (error) {
 				console.error("[offline-docs] Failed to build offline docs:", error);
 			}
