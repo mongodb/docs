@@ -3,19 +3,25 @@
    :header-rows: 1
 
    * - Endpoint
-     - Geography
+     - Scope
 
    * - ``ai.mongodb.com``
-     - Unscoped. |service| can serve the request from any
-       Geography.
+     - Unscoped. |service| can serve the request from any cloud
+       provider in any Geography.
 
    * - ``eu.ai.mongodb.com``
-     - Europe
+     - Europe Geography
 
    * - ``us.ai.mongodb.com``
-     - United States
+     - United States Geography
 
-Scoped endpoints follow the pattern
-``<geography>.ai.mongodb.com``, where ``<geography>`` is the
-``geography`` value of the {+model-api-key+} that you send with
-the request.
+   * - ``aws.ai.mongodb.com``
+     - AWS cloud provider, in Public Preview. |service| routes
+       the request to AWS infrastructure in a supported
+       Geography for that cloud provider. The Geographies
+       supported for each cloud provider might change in the
+       future.
+
+Scoped endpoints follow the pattern ``<scope>.ai.mongodb.com``,
+where ``<scope>`` is the ``geography`` or ``cloud`` value of the
+{+model-api-key+} that you send with the request.
