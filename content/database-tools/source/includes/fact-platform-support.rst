@@ -107,12 +107,6 @@
     - 
     -
 
-  * - Ubuntu 16.04
-    - |checkmark|
-    - |checkmark|
-    - |checkmark|
-    -
-
   * - Windows 11 and later
     - |checkmark|
     -
