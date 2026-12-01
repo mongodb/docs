@@ -12,10 +12,8 @@
       .. include:: /includes/deploy/community-debian-conf
 
    .. step:: Reload the package database.
-      
-      .. include:: /includes/deploy/code/apt-update
 
-      .. include:: /includes/fact-debian-sha1key-error.rst
+      .. include:: /includes/deploy/code/apt-update
 
    .. step:: Install MongoDB Community Server.
 
