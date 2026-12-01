@@ -32,7 +32,22 @@ number of matching ``embeddedDocuments`` elements. To do this, you must:
    of ``returnScope``, see :ref:`fts-return-scope`. 
 
 To facet on fields within objects in arrays based on the number of
-matching root documents, index the path as a ``document`` type. 
+matching root documents, index the path as a ``document`` type.
+
+Sort on Embedded Documents
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+You can sort on an ``embeddedDocuments`` array field in two ways:
+
+- Sort only on the child documents that match a query predicate. To do
+  this, add an ``embeddedDocument`` block to the sort field. To learn 
+  more, see :ref:`Sort on Matching Nested Documents Only
+  <fts-sort-embedded-scoped>`.
+- Sort on all child documents. To do this, index the
+  parents of the embedded document child field as the :ref:`document
+  <bson-data-types-document>` type, in addition to indexing the field
+  that you want to sort on. To learn more, see :ref:`Sort on Embedded
+  Documents <fts-sort-embedded-documents>`.
 
 Stored Source for Embedded Documents
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

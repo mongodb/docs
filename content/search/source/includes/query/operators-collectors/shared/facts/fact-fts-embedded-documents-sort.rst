@@ -8,6 +8,6 @@ following:
   with number and date values, enable :ref:`dynamic mapping
   <static-dynamic-mappings>` to index those fields automatically. 
 
-|fts| sorts on parent documents only. It doesn't sort the child fields
-within an array of documents. For an example, see :ref:`Sort Example
-<embedded-document-query-examples>`.     
+For an example of sorting on parent documents on a nested field of all
+embedded documents, see :ref:`All Nested Documents Sort Example
+<fts-sort-embedded-parent-eg>`.

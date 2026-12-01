@@ -1,13 +1,18 @@
 .. _sort-ref:
 
-==================
-Sort |fts| Results 
-==================
+====================================
+Sort |fts| Results by Field or Score
+====================================
 
 .. default-domain:: mongodb
 
+.. facet::
+   :name: genre
+   :values: reference
+
 .. meta::
-   :description: Sort your MongoDB Search results by date, number, and string fields.
+   :keywords: MongoDB Search sort, sort results, ascending order, descending order, sort by score, sort by date, sort by number, sort by string, sort by null values, sort embedded documents, embeddedDocument sort, noData option, code example
+   :description: Sort MongoDB Search results in ascending or descending order by date, number, string, boolean, objectId, and UUID fields, by score, or by the matching children of an embeddedDocuments array.
 
 .. contents:: On this page
    :local:
@@ -49,8 +54,6 @@ Sort |fts| Results
    ``sort`` Option Limitations 
    ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-   - You can't sort on fields of :ref:`embeddedDocuments
-     <bson-data-types-embedded-documents>` type.
    - You can't sort on fields of :ref:`autoEmbed
      <bson-data-types-autoembed>` type.
    - You can't use the ``sort`` option with the deprecated
@@ -84,7 +87,8 @@ Sort |fts| Results
    ```````````````````````````````````````````````````````````````
 
    The ``sort`` option takes a document that specifies the fields to sort 
-   by and the respective sort order. |fts| follows the :ref:`MongoDB comparison order <bson-types-comparison-order>` for the
+   by and the respective sort order. |fts| follows the :ref:`MongoDB 
+   comparison order <bson-types-comparison-order>` for the
    supported data types. It treats UUID values like ``BinData``. To learn
    more, see :manual:`non-existent fields 
    </reference/bson-type-comparison-order/#non-existent-fields>`. 
@@ -109,7 +113,8 @@ Sort |fts| Results
    ````````````````````````````````
 
    You can also sort by score in ascending or descending order. The
-   ``sort`` option takes a document that specifies the :expression:`$meta` expression, which requires the
+   ``sort`` option takes a document that specifies the 
+   :expression:`$meta` expression, which requires the
    ``searchScore`` value. 
 
    .. example:: 
@@ -273,7 +278,8 @@ Sort |fts| Results
    |fts| treats null values as equal to missing and empty values, and the
    order of documents with these values is non-deterministic when sorting.
 
-   By default, |fts| follows the :ref:`MongoDB comparison and sort order <bson-types-comparison-order>` and considers null values 
+   By default, |fts| follows the :ref:`MongoDB comparison and sort order 
+   <bson-types-comparison-order>` and considers null values 
    as lower than all other :ref:`supported <bson-data-types>` |bson| types. 
    Therefore, null values appear at the top of the results during 
    an ascending sort and at the bottom during a descending sort.
@@ -300,10 +306,110 @@ Sort |fts| Results
 
    .. _fts-sort-embedded-documents:
 
-   Sort on Embedded Documents Array Fields 
-   ```````````````````````````````````````
+   Sort on Embedded Documents 
+   ``````````````````````````
 
-   .. include:: /includes/query/operators-collectors/shared/facts/fact-fts-embedded-documents-sort.rst
+   You can sort on embedded documents in two ways: 
+
+   - Sort on a nested field from embedded documents that match a query predicate.   
+   - Sort on a nested field from all embedded documents. 
+
+
+   .. _fts-sort-embedded-scoped:
+
+   .. collapsible:: 
+      :heading: Sort on Matching Nested Documents Only
+      :expanded: false
+
+      Each sort field can include an optional ``embeddedDocument``
+      field that scopes the sort to an :ref:`embeddedDocuments
+      <bson-data-types-embedded-documents>` array. 
+      
+      - If you include the field, |fts| orders the parent documents 
+        by a value taken from only the child documents that match 
+        a query predicate. 
+        
+      - If you omit the ``embeddedDocument`` field, |fts| sorts on 
+        every child document in the array. For this, you must index the 
+        embedded documents path as the ``document`` type.
+
+      The ``embeddedDocument`` field takes the following fields:
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 20 15 55 10
+
+         * - Field
+           - Type
+           - Description
+           - Required?
+
+         * - ``path``
+           - string
+           - Indexed ``embeddedDocuments`` type field to scope the sort
+             into. The sort field path must be a descendant of this
+             field.
+           - yes
+
+         * - ``operator``
+           - object
+           - :ref:`Operator <operators-ref>` to run against each child
+             document in the ``embeddedDocuments`` array that you
+             specify in ``path``. Only child documents that match this
+             operator produce the sort value. Every path referenced in
+             this operator must be a descendant of ``path``.
+           - yes
+
+      If a parent document has several matching children, |fts| reduces
+      them to a single sort key:
+
+      - For an ascending sort (``order: 1``), |fts| uses the smallest
+        value among the matching children.
+      - For a descending sort (``order: -1``), |fts| uses the largest
+        value among the matching children.
+
+      |fts| applies the same rule when you :ref:`sort on an array
+      field <fts-sort-arrays>`, but it considers only the values of
+      the matching children.
+
+      A matching child that is missing the sort field doesn't
+      contribute a value. If a parent document has no matching child
+      that holds a value for the sort field, |fts| treats it as
+      missing. |fts| places a missing parent document according to
+      the ``noData`` option. To learn more, see :ref:`fts-sort-null`.
+
+      The sort field can hold values of more than one |bson| type
+      across the matching children. In that case, |fts| orders the
+      parent documents by the :ref:`MongoDB comparison and sort order
+      <bson-types-comparison-order>` instead of returning an error.
+      This behavior matches how |fts| :ref:`sorts an array with
+      multiple types <fts-sort-arrays-multiple-types>`.
+
+      ``embeddedDocument`` isn't supported in the following cases:
+
+      - You can't use it with :pipeline:`$searchMeta`.
+      - You can't use it on a sort field that uses the shorthand
+        form, such as ``"<field-to-sort>": 1``. A scoped sort
+        requires the object form.
+      - You can't use it on a :expression:`$meta` ``searchScore``
+        sort field.
+      - You can't use it in the same query as a top-level
+        ``returnScope`` option.
+
+      Paginating a scoped sort with ``searchAfter`` or
+      ``searchBefore`` returns correct results. To compute each sort
+      key, |fts| must examine the matching children of every candidate
+      parent document. Deep pagination of a scoped sort is therefore
+      slower than pagination of a sort that isn't scoped to the
+      matching children.
+
+      For an example, see :ref:`fts-sort-embedded-child-eg`.
+
+   .. collapsible:: 
+      :heading: Sort on All Nested Documents
+      :expanded: false
+
+      .. include:: /includes/query/operators-collectors/shared/facts/fact-fts-embedded-documents-sort.rst
 
    .. _sort-considerations:
 
@@ -375,16 +481,18 @@ Sort |fts| Results
         - Required. Determines the sort order. 
           Use ``1`` for ascending order and ``-1`` for
           descending order. 
-       
-          If you want to specify the 
-          :ref:`noData <fts-sort-null>` field, use a document 
-          with the following syntax:
+
+          If you want to scope the sort to only the matching child
+          documents of an ``embeddedDocuments`` array, or specify the
+          :ref:`noData <fts-sort-null>` field, use a document with
+          the following syntax:
 
           .. code-block:: json
 
              "<field-to-sort>": {
                order: 1 | -1, // required field
-               noData: "lowest" | "highest" // optional field
+               noData: "lowest" | "highest", // optional field
+               "embeddedDocument": { <embedded-document-scope> } // optional
              },
              ...
 
@@ -393,19 +501,22 @@ Sort |fts| Results
    Examples 
    --------
 
-   The following examples use the ``sample_mflix.movies``, 
-   ``sample_airbnb.listingsAndReview``, or a custom collection named
-   ``users``. 
+   The following examples use the ``sample_mflix.movies``,
+   ``sample_airbnb.listingsAndReview``, ``sample_training.companies``,
+   or a custom collection named ``users``.
 
    .. _fts-sort-index:
 
    Index Definition
    ~~~~~~~~~~~~~~~~
 
-   The example queries in this page use either the ``sample_mflix.movies``,
+   The example queries in this page use the ``sample_mflix.movies``,
    the ``sample_airbnb.listingsAndReview``, or a custom collection. If you
    create the following indexes on these collections, you can run the
-   sample queries against the indexed fields.
+   sample queries against the indexed fields. The
+   :ref:`Embedded Documents Sort <fts-sort-embedded-scoped-eg>`
+   examples use the ``sample_training.companies`` collection and
+   include their own index definitions.
 
    .. collapsible::
       :heading: movies Collection
@@ -2960,6 +3071,420 @@ Sort |fts| Results
              }
            }
          ]
+
+   .. _fts-sort-embedded-scoped-eg:
+
+   Embedded Documents Sort
+   ~~~~~~~~~~~~~~~~~~~~~~~
+
+   You can sort on embedded documents in two ways: 
+
+   - Sort on a nested field from embedded documents matching a query predicate.
+   - Sort on a nested field from all embedded documents. 
+
+
+   .. _fts-sort-embedded-child-eg:
+
+   .. collapsible:: 
+      :heading: Matching Nested Documents Sort
+      :expanded: false
+
+      The index definition on the ``sample_training.companies``
+      collection indexes the ``funding_rounds`` field as the
+      :ref:`embeddedDocuments <bson-data-types-embedded-documents>`
+      type. Within each funding round, it indexes ``raised_amount`` as
+      :ref:`number <bson-data-types-number>`. The definition also
+      indexes the root-level ``category_code`` field as
+      :ref:`token <bson-data-types-token>`.
+
+      .. code-block:: json
+
+         {
+           "mappings": {
+             "dynamic": false,
+             "fields": {
+               "category_code": {
+                 "type": "token"
+               },
+               "funding_rounds": {
+                 "type": "embeddedDocuments",
+                 "dynamic": false,
+                 "fields": {
+                   "raised_amount": {
+                     "type": "number"
+                   }
+                 }
+               }
+             }
+           }
+         }
+
+      The following query uses the :ref:`compound <compound-ref>`
+      operator to return only the ``web``, ``social``, or ``mobile``
+      companies that have both a funding round of more than ``1000000``
+      and a smaller funding round. The query then sorts those
+      companies by ``funding_rounds.raised_amount`` in ascending
+      order. The sort definition specifies an ``embeddedDocument``
+      block that scopes the sort to only the funding rounds of more
+      than ``1000000``, so each company's smaller rounds don't
+      contribute to its sort key.
+
+      The query uses the :pipeline:`$limit` stage to limit the output to
+      ``5`` documents. The :pipeline:`$project` stage omits all fields
+      except ``name``, ``category_code``, and the ``round_code``,
+      ``raised_amount``, and ``funded_year`` fields of each funding
+      round.
+
+      The query and the sort scope to the same funding rounds: the
+      query's ``embeddedDocument`` operator requires a round of more
+      than ``1000000``, and the sort definition scopes to the same
+      rounds. The sort definition is self-contained, so the
+      ``embeddedDocument`` block still applies if the query filters on
+      something else.
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: json
+            :linenos:
+
+            db.companies.aggregate([
+              {
+                "$search": {
+                  "compound": {
+                    "must": [
+                      {
+                        "in": {
+                          "path": "category_code",
+                          "value": ["web", "social", "mobile"]
+                        }
+                      },
+                      {
+                        "embeddedDocument": {
+                          "path": "funding_rounds",
+                          "operator": {
+                            "range": {
+                              "path": "funding_rounds.raised_amount",
+                              "gt": 1000000
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "embeddedDocument": {
+                          "path": "funding_rounds",
+                          "operator": {
+                            "range": {
+                              "path": "funding_rounds.raised_amount",
+                              "lte": 1000000
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "sort": {
+                    "funding_rounds.raised_amount": {
+                      "order": 1,
+                      "embeddedDocument": {
+                        "path": "funding_rounds",
+                        "operator": {
+                          "range": {
+                            "path": "funding_rounds.raised_amount",
+                            "gt": 1000000
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 5
+              },
+              {
+                "$project": {
+                  "_id": 0,
+                  "name": 1,
+                  "category_code": 1,
+                  "funding_rounds.round_code": 1,
+                  "funding_rounds.raised_amount": 1,
+                  "funding_rounds.funded_year": 1
+                }
+              }
+            ])
+
+         .. output::
+            :language: json
+            :visible: false
+
+            [
+              {
+                name: 'LockerDome',
+                category_code: 'social',
+                funding_rounds: [
+                  { round_code: 'angel', raised_amount: 750000, funded_year: 2012 },
+                  { round_code: 'angel', raised_amount: 300000, funded_year: 2012 },
+                  { round_code: 'angel', raised_amount: 1043000, funded_year: 2012 },
+                  { round_code: 'a', raised_amount: 6000000, funded_year: 2013 }
+                ]
+              },
+              {
+                name: 'LockerDome',
+                category_code: 'social',
+                funding_rounds: [
+                  { round_code: 'angel', raised_amount: 750000, funded_year: 2012 },
+                  { round_code: 'angel', raised_amount: 300000, funded_year: 2012 },
+                  { round_code: 'angel', raised_amount: 1043000, funded_year: 2012 },
+                  { round_code: 'a', raised_amount: 6000000, funded_year: 2013 }
+                ]
+              },
+              {
+                name: 'mEgo',
+                category_code: 'web',
+                funding_rounds: [
+                  { round_code: 'angel', raised_amount: 1100000, funded_year: 2006 },
+                  { round_code: 'angel', raised_amount: 2000000, funded_year: 2007 },
+                  { round_code: 'angel', raised_amount: 2500000, funded_year: 2009 },
+                  { round_code: 'a', raised_amount: 915116, funded_year: 2011 },
+                  { round_code: 'a', raised_amount: 833025, funded_year: 2010 }
+                ]
+              },
+              {
+                name: 'locr',
+                category_code: 'web',
+                funding_rounds: [
+                  { round_code: 'seed', raised_amount: 650000, funded_year: 2006 },
+                  { round_code: 'angel', raised_amount: 1100000, funded_year: 2008 }
+                ]
+              },
+              {
+                name: 'DubMeNow',
+                category_code: 'mobile',
+                funding_rounds: [
+                  { round_code: 'angel', raised_amount: 400000, funded_year: 2008 },
+                  { round_code: 'angel', raised_amount: 1100000, funded_year: 2009 },
+                  {
+                    round_code: 'unattributed',
+                    raised_amount: 2800000,
+                    funded_year: 2010
+                  },
+                  { round_code: 'partial', raised_amount: 3216703, funded_year: 2012 }
+                ]
+              }
+            ]
+
+      |fts| orders each company by the smallest of its funding rounds
+      that are more than ``1000000``. Each company's smaller rounds
+      don't contribute to its sort key:
+
+      - ``LockerDome`` has four funding rounds, and only two of them
+        are more than ``1000000``. Its ``750000`` and ``300000`` rounds
+        don't contribute, so its sort key is ``1043000``.
+      - ``mEgo``, ``locr``, and ``DubMeNow`` each have a sort key of
+        ``1100000``. ``mEgo`` sorts on that round rather than on its
+        ``915116`` or ``833025`` rounds, ``locr`` rather than on its
+        ``650000`` seed round, and ``DubMeNow`` rather than on its
+        ``400000`` round.
+
+      The relative order of companies that share a sort key isn't
+      significant. The result lists two entries for ``LockerDome``,
+      with identical funding rounds.
+
+      Without the ``embeddedDocument`` block, the sort isn't scoped to
+      the matching children. For an example that sorts on the parent
+      documents instead, see :ref:`fts-sort-embedded-parent-eg`.
+
+   .. _fts-sort-embedded-parent-eg:
+
+   .. collapsible:: 
+      :heading: All Nested Documents Sort
+      :expanded: false
+
+      The index definition on the ``sample_training.companies``
+      collection indexes the ``funding_rounds`` field as the
+      :ref:`document <bson-data-types-document>` type, with
+      ``raised_amount`` indexed as :ref:`number
+      <bson-data-types-number>`. The definition also indexes the
+      root-level ``category_code`` field as :ref:`token
+      <bson-data-types-token>`.
+
+      .. code-block:: json
+
+         {
+           "mappings": {
+             "dynamic": false,
+             "fields": {
+               "category_code": {
+                 "type": "token"
+               },
+               "funding_rounds": {
+                 "type": "document",
+                 "dynamic": false,
+                 "fields": {
+                   "raised_amount": {
+                     "type": "number"
+                   }
+                 }
+               }
+             }
+           }
+         }
+
+      The following query returns only the ``web``, ``social``, or
+      ``mobile`` companies that have at least one funding round with a
+      recorded amount, then sorts them by
+      ``funding_rounds.raised_amount`` in ascending order. The sort
+      definition has no ``embeddedDocument`` block, so |fts| keys each
+      company on all of its funding rounds rather than on a subset of
+      them.
+
+      The sort specifies ``noData: highest`` so that |fts| uses the
+      smallest recorded amount as the sort key. By default, a funding
+      round with no recorded amount is the lowest :ref:`BSON type
+      <bson-types-comparison-order>` in the array, so |fts| would use
+      that round instead and the order of the results would be
+      non-deterministic. To learn more, see :ref:`fts-sort-null`.
+
+      The query uses the :pipeline:`$limit` stage to limit the output to
+      ``5`` documents. The :pipeline:`$project` stage omits all fields
+      except ``name``, ``category_code``, and the ``round_code``,
+      ``raised_currency_code``, and ``raised_amount`` fields of each
+      funding round.
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: json
+            :linenos:
+
+            db.companies.aggregate([
+              {
+                "$search": {
+                  "compound": {
+                    "must": [
+                      {
+                        "in": {
+                          "path": "category_code",
+                          "value": ["web", "social", "mobile"]
+                        }
+                      },
+                      {
+                        "range": {
+                          "path": "funding_rounds.raised_amount",
+                          "gt": 0
+                        }
+                      }
+                    ]
+                  },
+                  "sort": {
+                    "funding_rounds.raised_amount": {
+                      "order": 1,
+                      "noData": "highest"
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 5
+              },
+              {
+                "$project": {
+                  "_id": 0,
+                  "name": 1,
+                  "category_code": 1,
+                  "funding_rounds.round_code": 1,
+                  "funding_rounds.raised_currency_code": 1,
+                  "funding_rounds.raised_amount": 1
+                }
+              }
+            ])
+
+         .. output::
+            :language: json
+            :visible: false
+
+            [
+              {
+                name: 'Roomster',
+                category_code: 'web',
+                funding_rounds: [
+                  {
+                    round_code: 'seed',
+                    raised_amount: 5000,
+                    raised_currency_code: 'USD'
+                  }
+                ]
+              },
+              {
+                name: 'Reading Trails',
+                category_code: 'web',
+                funding_rounds: [
+                  {
+                    round_code: 'seed',
+                    raised_amount: 5001,
+                    raised_currency_code: 'USD'
+                  }
+                ]
+              },
+              {
+                name: 'Loopt',
+                category_code: 'mobile',
+                funding_rounds: [
+                  {
+                    round_code: 'a',
+                    raised_amount: 5000000,
+                    raised_currency_code: 'USD'
+                  },
+                  {
+                    round_code: 'b',
+                    raised_amount: 12000000,
+                    raised_currency_code: 'USD'
+                  },
+                  {
+                    round_code: 'seed',
+                    raised_amount: 6000,
+                    raised_currency_code: 'USD'
+                  },
+                  {
+                    round_code: 'c',
+                    raised_amount: 15000000,
+                    raised_currency_code: 'USD'
+                  }
+                ]
+              },
+              {
+                name: 'Splashup',
+                category_code: 'web',
+                funding_rounds: [
+                  {
+                    round_code: 'seed',
+                    raised_amount: 10000,
+                    raised_currency_code: 'USD'
+                  }
+                ]
+              },
+              {
+                name: 'Adhysteria',
+                category_code: 'web',
+                funding_rounds: [
+                  {
+                    round_code: 'seed',
+                    raised_amount: 10000,
+                    raised_currency_code: 'USD'
+                  }
+                ]
+              }
+            ]
+
+      |fts| orders each company by the smallest ``raised_amount``
+      among all of its funding rounds, regardless of currency. A
+      company whose smallest round was raised in another currency
+      therefore sorts on that round, instead of on its smallest
+      ``USD`` round. To scope the sort to a subset of the funding
+      rounds instead, see :ref:`fts-sort-embedded-child-eg`.
 
    .. _sort-by-score-egs:
 
