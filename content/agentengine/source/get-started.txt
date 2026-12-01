@@ -24,8 +24,9 @@ Overview
 
 In this tutorial, you create and deploy a Hello World agent on the
 {+mdb-ai-platform+}. You install the ``agentengine`` CLI and scaffold
-a project from a starter template. Then, you run the agent locally,
-register it, and build and deploy it to the {+platform-short+}.
+a project from a starter template. Then, you run the agent locally
+and build and deploy it to the {+platform-short+}. The deploy command
+registers a workspace, sets up Atlas, and stores your secrets.
 
 The tutorial uses Anthropic as the large language model (LLM) provider
 and macOS as the operating system.
@@ -41,7 +42,8 @@ Ensure that you have the following prerequisites before you begin:
 - `Docker Desktop <https://www.docker.com/products/docker-desktop/>`__
   running on your machine
 - `Python 3.11 or later <https://www.python.org/downloads/>`__
-- An Atlas account with access to at least one Atlas organization
+- An Atlas account with access to at least one Atlas organization and
+  an existing Atlas project in that organization
 - An API key for your chosen LLM provider. This tutorial uses Anthropic,
   but you can use any provider.
 
@@ -260,19 +262,7 @@ scaffold a Hello World agent, run it locally, and deploy it to the
 
             agentengine dev stop
 
-   .. step:: Register on the platform.
-
-      Run the following command to register your project with the
-      {+platform-short+} before you deploy it:
-
-      .. code-block:: bash
-
-         agentengine init
-
-      This command links your local project to the
-      {+platform-short+} and creates a workspace for your agent.
-
-   .. step:: Set up Atlas resources.
+   .. step:: Create an Atlas service account.
 
       The {+platform-short+} requires an Atlas cluster to store
       execution state, checkpoints, and history. The CLI supports
@@ -280,50 +270,17 @@ scaffold a Hello World agent, run it locally, and deploy it to the
       logins and legacy Atlas API public and private keys are not
       supported.
 
-      .. important:: Atlas Billing
+      In the Atlas UI, create or select a service account:
 
-         In this step, you can select an existing Atlas cluster or
-         create a new one. If you create a new cluster, the CLI
-         provisions a paid Atlas Flex cluster by default. Atlas charges
-         you for cluster operations until you terminate the cluster.
-         To clean up the resources created in this tutorial, see
-         :ref:`Clean Up Resources <agent-engine-get-started-cleanup>`.
+      a. Open the Atlas project that you want to use.
+      #. Go to **Applications** in the **Project Identity & Access** menu
+         and create or select a service account.
+      #. Grant the service account the **Project Owner**
+         permission. To learn why this role is required, see
+         :ref:`agent-engine-atlas-agent-roles`.
 
-      a. In the Atlas UI, create or select a service account:
-
-         #. Open the Atlas project that you want to use.
-         #. Go to **Applications** in the **Project Identity & Access** menu
-            and create or select a service account.
-         #. Grant the service account the **Project Owner**
-            permission. To learn why this role is required, see
-            :ref:`agent-engine-atlas-agent-roles`.
-
-      #. Run the following command to set up and provision a cluster:
-
-         .. code-block:: bash
-
-            agentengine atlas setup
-
-         When prompted, enter your Atlas service account client ID
-         and secret. The CLI provisions a cluster, configures
-         network access, and stores the ``MONGODB_URI`` as a
-         platform secret. To learn more about Atlas resources, see
-         :ref:`agent-engine-deploy-atlas-setup`.
-
-   .. step:: Set cloud secrets.
-
-      Your deployed agent requires secrets to invoke the LLM and
-      connect to Atlas.
-
-      Run the following command to set the Anthropic API key.
-      The CLI prompts you for the value.
-
-      .. code-block:: bash
-
-         agentengine secret set ANTHROPIC_API_KEY
-
-      To learn more about managing secrets, see
-      :ref:`agent-engine-deploy-provision-secrets`.
+      Record the service account client ID and secret for use
+      in the next step.
 
    .. step:: Build and deploy the agent.
 
@@ -334,10 +291,43 @@ scaffold a Hello World agent, run it locally, and deploy it to the
 
          agentengine deploy --build
 
-      The command bundles your agent code, starts a remote build job,
-      and monitors the deployment that the build triggers. The build
-      takes 5 to 10 minutes, and the deployment takes another 5 to 10
-      minutes. During deployment, the output might show
+      Before the build starts, the command verifies that your
+      workspace is ready to deploy. On an interactive terminal, the
+      CLI completes the following setup tasks for you if required:
+
+      a. If your directory isn't registered with the
+         {+platform-short+}, the CLI runs the ``agentengine init``
+         command and prompts you to select an organization and then a
+         project. The CLI registers a workspace for your agent by
+         using the ``name`` value from your ``agent.yaml`` file.
+
+      #. If your project isn't linked to an Atlas cluster, the CLI
+         runs the ``agentengine atlas setup`` command. When prompted,
+         enter your Atlas service account client ID and secret. The CLI
+         provisions a cluster, configures network access, and stores
+         the ``MONGODB_URI`` as a platform secret. To learn more, see
+         :ref:`agent-engine-deploy-atlas-setup`.
+
+      #. If your ``.env`` file contains values that aren't stored as
+         secrets, such as your Anthropic API key, the CLI prompts you to
+         store each one by running the ``agentengine secret set`` command.
+         To learn more, see :ref:`agent-engine-deploy-provision-secrets`.
+
+      .. important:: Atlas Billing
+
+         If you create a new cluster, the CLI provisions a paid Atlas
+         Flex cluster by default. Atlas charges you for cluster
+         operations until you terminate the cluster. To clean up the
+         resources created in this tutorial, see
+         :ref:`Clean Up Resources <agent-engine-get-started-cleanup>`.
+
+      To skip these prompts in scripts or CI, see
+      :ref:`agent-engine-deploy-build-setup-check`.
+
+      After verifying your workspace, the command bundles your agent code,
+      starts a remote build job, and monitors the deployment that the build
+      triggers. The build takes 5 to 10 minutes, and the deployment takes
+      another 5 to 10 minutes. During deployment, the output might show
       ``Agent Sandbox: waiting`` and ``Tool Sandbox: waiting`` for
       several minutes. When the deployment succeeds, the command
       output resembles the following:
