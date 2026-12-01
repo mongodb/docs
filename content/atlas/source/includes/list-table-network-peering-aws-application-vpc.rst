@@ -33,6 +33,12 @@
 
        .. include:: /includes/list-tables/aws-vpc-ranges.rst
 
+       You can also use a |cidr| block in the
+       :rfc:`shared address space <6598>` range ``100.64.0.0/10``
+       (``100.64.0.0`` to ``100.127.255.255``), such as
+       ``100.64.0.0/24``. |aws| allows this range as a secondary
+       |vpc| |cidr| block.
+
        To include this |vpc| |cidr| block in your IP access list,
        click :guilabel:`Add this CIDR block to my IP access list`.
        You can choose to add the :ref:`Security Group associated
