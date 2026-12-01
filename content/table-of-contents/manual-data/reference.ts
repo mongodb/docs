@@ -3300,6 +3300,18 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/operator/aggregation/bitXor',
           },
           {
+            label: '$bottom',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/expression/bottom',
+            versions: { excludes: manualVersions.before('v8.3') },
+          },
+          {
+            label: '$bottomN',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/expression/bottomN',
+            versions: { excludes: manualVersions.before('v8.3') },
+          },
+          {
             label: '$bsonSize',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/bsonSize',
@@ -4061,7 +4073,8 @@ const tocData: TocItem[] = [
           {
             label: '$top',
             contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/top',
+            url: '/docs/:version/reference/expression/top',
+            versions: { excludes: manualVersions.before('v8.3') },
           },
           {
             label: '$topN',
