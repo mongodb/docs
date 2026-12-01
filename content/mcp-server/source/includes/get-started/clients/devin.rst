@@ -22,13 +22,7 @@ Devin Cloud supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         a. Go to **Settings → Connections**.
-
-         b. Select the **MongoDB Atlas** MCP Server.
-         
-         c. Click **Install and enable**.
-         
-         d. In the security notice pop-up window, confirm **Install and enable**.
+         .. include:: /includes/agent-plugins/install-devin-atlas.rst
 
       .. step:: Login to Atlas.
 

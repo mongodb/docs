@@ -25,13 +25,7 @@ Claude Code supports the following setup methods:
 
       .. step:: Install the plugin.
    
-         Run:
-
-         .. code-block:: none
-
-            /plugin install mongodb-atlas@claude-plugins-official
-
-         Follow the prompts to complete the installation.
+         .. include:: /includes/agent-plugins/install-claude-code-atlas.rst
 
       .. step:: Apply changes.
 
@@ -71,13 +65,7 @@ Claude Code supports the following setup methods:
 
       .. step:: Install the plugin.
    
-         Run:
-
-         .. code-block:: none
-
-            /plugin install mongodb@claude-plugins-official
-
-         Follow the prompts to complete the installation.
+         .. include:: /includes/agent-plugins/install-claude-code-local.rst
 
       .. step:: Set up the plugin.
 

@@ -21,9 +21,7 @@ follow these steps:
 
    .. step:: Install the plugin.
 
-      Go to **Settings → Plugins → Browse directory**. 
-      
-      Search for **MongoDB Atlas**, select it, and click **Install plugin**.
+      .. include:: /includes/agent-plugins/install-chatgpt-atlas.rst
 
    .. step:: Login to Atlas.
          

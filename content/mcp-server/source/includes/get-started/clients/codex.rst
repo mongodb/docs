@@ -23,9 +23,7 @@ Codex supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         Go to **Settings → Plugins → Search plugins**.
-
-         Search for **MongoDB Atlas** and select it.
+         .. include:: /includes/agent-plugins/install-codex-atlas.rst
 
       .. step:: Authorize the plugin.
 

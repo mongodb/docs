@@ -25,9 +25,7 @@ Cursor supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         Go to **Cursor Settings → Customize → Browse Marketplace**. 
-         
-         Search for **MongoDB Atlas** and click **Add**.
+         .. include:: /includes/agent-plugins/install-cursor-atlas.rst
 
       .. step:: Login to Atlas.
 
@@ -62,9 +60,7 @@ Cursor supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         Go to **Cursor Settings → Customize → Browse Marketplace**. 
-         
-         Search for **MongoDB** and click **Add**.
+         .. include:: /includes/agent-plugins/install-cursor-local.rst
 
       .. step:: Complete setup.
 

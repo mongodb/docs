@@ -25,9 +25,7 @@ Grok Build supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         Run the ``/plugins`` command and click **Marketplace**. 
-         
-         Search for **mongodb-atlas** and press the ``i`` key.
+         .. include:: /includes/agent-plugins/install-grok-build-atlas.rst
 
       .. step:: Authorize the plugin.
 
@@ -62,9 +60,7 @@ Grok Build supports the following setup methods:
 
       .. step:: Install the plugin.
 
-         Run the ``/plugins`` command and click **Marketplace**.
-         
-         Search for **mongodb** and press the ``i`` key.
+         .. include:: /includes/agent-plugins/install-grok-build-local.rst
 
       .. step:: Complete setup.
 

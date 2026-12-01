@@ -52,24 +52,9 @@ export const toc: L1TocItem[] = [
             url: '/docs/agent-skills',
           },
           {
-            label: 'Claude Plugin',
+            label: 'Agent Plugins',
             contentSite: 'landing',
-            url: '/docs/claude',
-          },
-          {
-            label: 'Codex Plugin',
-            contentSite: 'landing',
-            url: '/docs/codex',
-          },
-          {
-            label: 'Cursor Plugin',
-            contentSite: 'landing',
-            url: '/docs/cursor',
-          },
-          {
-            label: 'Gemini Extension',
-            contentSite: 'landing',
-            url: '/docs/gemini',
+            url: '/docs/agent-plugins',
           },
           {
             label: 'Agent Templates',
