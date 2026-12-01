@@ -1,0 +1,388 @@
+.. _optimize-query-projection:
+
+================================
+Projection and Query Performance
+================================
+
+.. meta::
+   :description: Improve query performance by returning only the fields your application needs instead of full documents. Learn how projection reduces data transfer and can enable covered queries.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+By default, MongoDB returns every field in each document that matches a
+query, even when your application only reads a few of them. A
+:term:`projection` restricts a query to the fields you need, which
+reduces the amount of data MongoDB has to serialize and send to your
+application.
+
+Additionally, a projection can improve query performance through
+:ref:`covered queries <covered-queries>`. If an index contains all
+the fields in a projection, MongoDB can skip reading the documents and
+return data directly from the index.
+
+You can apply a projection through the field argument of a query or
+through a :pipeline:`$project` stage in an aggregation pipeline.
+
+Use Cases
+---------
+
+Returning Large Documents
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Some collections store large documents, such as those containing full
+text fields, embedded arrays, or binary data. When you query these
+collections, returning entire documents can transfer far more data than
+your application needs.
+
+Your application may read only a few fields from each result, such as a
+title and a date. In that case, use a projection to return just those
+fields. MongoDB then serializes and sends less data, and your
+application processes less data in turn.
+
+Reading full documents also costs more on the server. Pulling large
+documents from disk into the cache can evict data that other queries
+need. You can avoid this with an index. If an index :ref:`covers
+<covered-queries>` all fields in the projection, MongoDB skips loading
+the document into the cache and instead serves the data from the index.
+
+High Throughput
+~~~~~~~~~~~~~~~
+
+Some queries run far more often than others, such as a query behind a
+dashboard widget, a list view, or a polling endpoint. Even a small
+amount of unused data in each result adds up when a query runs
+thousands or millions of times.
+
+If a query runs frequently, project to only the fields your application
+needs. Doing so reduces the cumulative network and processing cost
+across every call, even when the per-call savings look small in
+isolation.
+
+Covered Queries
+~~~~~~~~~~~~~~~
+
+Some queries read only a few fields that an index already stores. One
+example is a lookup that filters on one field and returns one other.
+Reading documents from the collection adds work that the index alone
+could absorb.
+
+If an index already stores the fields you filter on and the fields you
+return, project to only those fields and exclude ``_id``. MongoDB then
+serves the query as a :ref:`covered query <covered-queries>`, reading
+no documents at all.
+
+Behavior
+--------
+
+Projection and Indexes
+~~~~~~~~~~~~~~~~~~~~~~
+
+When the projection contains some fields covered by an index and some
+that are not, MongoDB uses the index to find the documents, then must
+read them to build the results.
+
+But if a single index contains both the filter fields and the projected
+fields, MongoDB answers the query directly from the index, without
+reading the documents. This can significantly improve query execution.
+
+For details, see :ref:`covered-queries`.
+
+Aggregation Pipelines
+~~~~~~~~~~~~~~~~~~~~~
+
+In an aggregation pipeline, a :pipeline:`$project` stage serves the
+same purpose as a query projection: it restricts the fields in the
+documents the pipeline outputs.
+
+.. |$project| replace:: :pipeline:`$project` stage
+.. include:: /includes/aggregation/fact-project-stage-placement.rst
+
+.. note::
+
+   The query optimizer can add an internal projection. Pipelines
+   containing only :pipeline:`$count` or :pipeline:`$group` stages are
+   :ref:`covered queries <covered-queries>` when they reference only
+   indexed fields.
+
+For more information on aggregation pipeline optimization, see
+:ref:`agg-pipeline-optimization`.
+
+Example
+-------
+
+This example uses the :ref:`database profiler <database-profiling>`
+to measure how much data MongoDB returns to your application. It shows
+how a projection reduces that amount and how a covering index reduces
+it further.
+
+The example also uses the ``listingsAndReviews`` collection from the
+``sample_airbnb`` :ref:`sample database <sample-airbnb>`. For more
+information on loading the sample database, see
+:ref:`load-sample-data-local`.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Enable the database profiler.
+
+      For this example, set the profiling level to ``2``. This setting
+      causes MongoDB to log every operation to the :data:`system.profile
+      <<database>.system.profile>` collection.
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/enable-profiler.snippet.enable-profiler.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/enable-profiler-output.sh
+            :language: javascript
+
+   .. step:: Run the query without a projection.
+
+      Run a query that returns every field in the first 100 matching
+      documents:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/run-unprojected-query.snippet.run-unprojected-query.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/run-unprojected-query-output.sh
+            :language: javascript
+
+      Each result is a complete document, including several long
+      free-text fields. The full output is too large to display here.
+
+   .. step:: Run the same query with a projection.
+
+      Run the same query with a projection that restricts the results
+      to the fields you need:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/run-projected-query.snippet.run-projected-query.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/run-projected-query-output.sh
+            :language: javascript
+
+   .. step:: Compare the response length of both queries.
+
+      Check the most recent entries in the :data:`system.profile
+      <<database>.system.profile>` collection and compare the
+      ``responseLength`` values:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/compare-response-length.snippet.compare-response-length.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/compare-response-length-output.sh
+            :language: javascript
+
+      The documents in ``listingsAndReviews`` are large. In this
+      example, the projection reduces the response size from 2 MB
+      to under 9 KB.
+
+      Both queries examine the same number of documents. The savings
+      come from the amount of data MongoDB needs to serialize and send
+      back to the client.
+
+   .. step:: Check how many keys and documents the query examines.
+
+      To diagnose the query further, run it again with the
+      :method:`cursor.explain("executionStats") <cursor.explain()>`
+      method and store the result's ``executionStats`` object in an
+      ``es`` variable. The steps that follow reuse ``es``, so run them
+      in the same ``mongosh`` session:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-before.snippet.explain-counters-before.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-before-output.sh
+            :language: javascript
+
+      The block reports how many keys and documents the query
+      examines, as recorded in the :data:`executionStats.totalKeysExamined
+      <explain.executionStats.totalKeysExamined>` and
+      :data:`executionStats.totalDocsExamined
+      <explain.executionStats.totalDocsExamined>` fields.
+
+   .. step:: Check execution stages.
+
+      Without a supported index, MongoDB examines every document in the
+      collection to apply the filter, even though the projection limits
+      which fields the query returns. No index keys are read.
+
+      The explain output also shows which stages MongoDB uses to run
+      the query. An ``IXSCAN`` stage means MongoDB scans an index,
+      and a ``FETCH`` stage means it reads documents from the
+      collection. Check the stages in the stored explain output:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-before.snippet.check-plan-stages-before.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-before-output.sh
+            :language: javascript
+
+      With no index available, the plan is a collection scan
+      (``COLLSCAN``), which reads every document directly. The plan
+      contains neither ``IXSCAN`` nor ``FETCH``.
+
+   .. step:: Store execution time.
+
+      Save the query's execution time from the
+      :data:`executionStats.executionTimeMillis
+      <explain.executionStats.executionTimeMillis>` field to compare
+      with the covered query later:
+
+      .. literalinclude:: /code-examples/tested/command-line/mongosh/query/projection-performance/save-execution-time-unindexed.snippet.save-execution-time-unindexed.js
+         :language: javascript
+         :category: usage example
+
+   .. step:: Create and evaluate an index.
+
+      Create an index on the filter field:
+
+      .. literalinclude:: /code-examples/tested/command-line/mongosh/query/projection-performance/create-noncovering-index.snippet.create-noncovering-index.js
+         :language: javascript
+         :category: usage example
+
+      The index contains ``bedrooms``, but not ``name``. The projection
+      still requires that field, so MongoDB cannot answer the query
+      from the index alone.
+
+      Run the query again and check the counters again:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-intermediate.snippet.explain-counters-intermediate.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-intermediate-output.sh
+            :language: javascript
+
+      The index helps MongoDB find the matching documents by scanning
+      index keys, but the projection needs ``name``, which the index
+      doesn't store. MongoDB must still read every matching document
+      to build the results.
+
+   .. step:: Check execution stages.
+
+      Check the stages in the new explain output:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-intermediate.snippet.check-plan-stages-intermediate.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-intermediate-output.sh
+            :language: javascript
+
+      The plan now contains ``FETCH`` and ``IXSCAN`` stages, which
+      indicate that MongoDB scans the index to find matching documents,
+      then fetches each full document to retrieve the additional field
+      needed for the projection.
+
+   .. step:: Create and evaluate a covered query.
+
+      Create a compound index on the filter field and the projected
+      fields:
+
+      .. literalinclude:: /code-examples/tested/command-line/mongosh/query/projection-performance/create-covering-index.snippet.create-covering-index.js
+         :language: javascript
+         :copyable: true
+         :category: usage example
+
+      This index contains every field the projection returns. A
+      query is covered only when the index contains all returned
+      fields, and by default MongoDB includes the ``_id`` field in
+      every document it returns.
+
+      Adjust your projection to exclude ``_id``, then run the query
+      again and check the counters one last time:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-after.snippet.explain-counters-after.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/explain-counters-after-output.sh
+            :language: javascript
+
+      With the covering index, MongoDB doesn't examine any documents.
+      It scans index keys instead.
+
+   .. step:: Check execution stages.
+
+      Check the stages in the new explain output:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-after.snippet.check-plan-stages-after.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/check-plan-stages-after-output.sh
+            :language: javascript
+
+      The plan contains an ``IXSCAN`` stage and no ``FETCH`` stage,
+      which indicates that MongoDB answers the query with an index scan
+      only and doesn't need to read the full document to handle the
+      projection.
+
+   .. step:: Compare execution times.
+
+      The explain output also reports how long MongoDB takes to
+      execute this query. Compare the execution time of the covered
+      query with that of the collection scan:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/save-execution-time-covered.snippet.save-execution-time-covered.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/save-execution-time-covered-output.sh
+            :language: javascript
+
+      The covered query executes in a fraction of the time of the
+      collection scan. For more information, see
+      :ref:`covered-queries`.
+
+   .. step:: Disable the database profiler.
+
+      Restore the default profiling level so that MongoDB stops logging
+      every operation:
+
+      .. io-code-block::
+
+         .. input:: /code-examples/tested/command-line/mongosh/query/projection-performance/disable-profiler.snippet.disable-profiler.js
+            :language: javascript
+            :category: usage example
+
+         .. output:: /code-examples/tested/command-line/mongosh/query/projection-performance/disable-profiler-output.sh
+            :language: javascript
+
+Learn More
+----------
+
+- :ref:`read-operations-projection`
+- :ref:`optimize-query-performance`

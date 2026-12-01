@@ -1,0 +1,5 @@
+{
+  unprojectedLength: "...",
+  projectedLength: "...",
+  projectionSmaller: true
+}

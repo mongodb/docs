@@ -1,0 +1,1 @@
+{ projectionSmaller: true }
