@@ -1,3 +1,15 @@
+.. _atlas_2026_12:
+
+December 2026
+-------------
+
+- {+atlas-infinite-full+}: Adds a 99.995% uptime SLA and standard MongoDB
+  support during Public Preview. The SLA applies to clusters that meet
+  its eligibility requirements. To learn more, see
+  :ref:`atlas-infinite-public-preview` and the
+  `MongoDB Atlas Service Level Agreement
+  <https://www.mongodb.com/legal/sla/cloud/atlas-database/>`__.
+
 .. _atlas_2026_11:
 
 November 2026
