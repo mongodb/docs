@@ -23,7 +23,8 @@ export const getPageMetadata = ({
   docset: Docset;
 }) => {
   const { fileId = '', template = 'document' } = frontmatter;
-  const slug = fileId.split('.')[0];
+  // Strip the file extension suffix
+  const slug = fileId.replace(/\.[^./]+$/, '');
   const lookup = slug === '/' ? 'index' : slug;
   const pageTitle = getPlaintext(getNestedValue(['slugToTitle', lookup], snootyMetadata) as TextNode[]);
 

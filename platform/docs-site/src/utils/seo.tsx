@@ -9,6 +9,7 @@ import { normalizePath } from './normalize-path';
 import { parseBooleanEnv } from './parse-boolean-env';
 import { generateVersionedPrefix } from './generate-versioned-prefix';
 import type { MDXFrontmatter } from '@/types/ast';
+import { stripFileExtension } from './strip-file-extension';
 
 const DEFAULT_TWITTER_SITE = '@mongodb';
 const metaUrl = `https://www.mongodb.com/docs/assets/meta_generic.png`;
@@ -23,7 +24,7 @@ export const getPageMetadata = ({
   docset: Docset;
 }) => {
   const { fileId = '', template = 'document' } = frontmatter;
-  const slug = fileId.split('.')[0];
+  const slug = stripFileExtension(fileId);
   const lookup = slug === '/' ? 'index' : slug;
   const pageTitle = getPlaintext(getNestedValue(['slugToTitle', lookup], snootyMetadata) as TextNode[]);
 

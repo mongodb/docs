@@ -95,6 +95,14 @@ describe('getPageMetadata', () => {
       expect(prefixed.openGraph.url).toBe(`${DOTCOM_BASE_URL}/docs/manual/index-management/`);
     });
 
+    it('keeps dots in the slug and strips only the file extension', () => {
+      const result = getMetadata({ fileId: 'reference/method/db.collection.findOneAndUpdate.txt' });
+
+      expect(result.openGraph.url).toBe(
+        `${DOTCOM_BASE_URL}/docs/manual/reference/method/db.collection.findoneandupdate/`
+      );
+    });
+
     it('lowercases a mixed-case slug', () => {
       const result = getMetadata({ fileId: 'changeStreams.txt' });
 
