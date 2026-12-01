@@ -32,7 +32,8 @@
       Create a file named ``inference-scope.json`` that specifies the
       scope that you want to set. The following example scopes inference
       for your cluster to Europe. To scope inference to the United
-      States, set ``geography`` to ``US``:
+      States, set ``geography`` to ``US``. To run inference on |aws|,
+      set ``cloud`` to ``AWS`` and ``geography`` to ``ANY``:
 
       .. literalinclude:: /includes/index/autoembed-type/code-snippets/inference-scope/update-inference-scope-cli.json
          :language: json

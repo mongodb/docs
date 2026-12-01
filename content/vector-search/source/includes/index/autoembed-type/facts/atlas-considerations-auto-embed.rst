@@ -29,7 +29,7 @@ space available on your cluster to store the embeddings.
 
 By default, the embedding model inference platform runs on MongoDB
 infrastructure in any cloud provider and geography. To restrict
-inference to the United States or Europe, see
+inference to a specific cloud provider or geography, see
 :ref:`auto-embed-inference-scope`.
 
 Billing

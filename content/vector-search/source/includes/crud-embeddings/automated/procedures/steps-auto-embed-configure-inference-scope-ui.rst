@@ -31,12 +31,12 @@
       scoped inference or your project access doesn't permit changes. Hover
       over the button to view the reason.
 
-   .. step:: From the :guilabel:`Geography` dropdown, select an option:
+   .. step:: From the :guilabel:`Geography` dropdown, select an option.
 
-      - :guilabel:`Any (Agnostic)`: No geography restriction, with no data
+      - :guilabel:`Any (Agnostic)` - No geography restriction, with no data
         residency guarantee. This is the default.
 
-      - :guilabel:`EU (Europe)`: Inference runs only in Europe. 
+      - :guilabel:`EU (Europe)` - Inference runs only in Europe. 
 
         .. note::
 
@@ -52,9 +52,17 @@
 
       .. note::
 
-         Inference scoped to a specific cloud or geography is billed at 1.1x 
-         the :guilabel:`Any (Agnostic)` rate. To learn more, see 
+         Inference scoped to a specific cloud or geography is billed at 1.1x
+         the :guilabel:`Any (Agnostic)` rate. To learn more, see
          :ref:`auto-embed-scoped-inference-pricing`.
+
+   .. step:: From the :guilabel:`Cloud Provider` dropdown, select an option.
+
+      - :guilabel:`Any (Agnostic)` - No cloud provider restriction. This
+         is the default.
+
+      - :guilabel:`AWS` - Inference runs only on |aws|. Geography must be
+         set to :guilabel:`Any (Agnostic)`.
 
    .. step:: Click :guilabel:`Save`.
 

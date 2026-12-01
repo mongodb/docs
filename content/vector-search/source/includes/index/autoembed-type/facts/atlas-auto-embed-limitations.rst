@@ -25,9 +25,9 @@ The embedding model inference runs on a multi-tenant service in the
 infrastructure in any cloud provider and geography. Your data is sent
 to MongoDB inference infrastructure for embedding generation and
 retrieval, regardless of your cluster's cloud provider or region. Data
-transfer costs apply. To restrict inference to the United States or
-Europe, configure the inference scope for your cluster. To learn more,
-see :ref:`auto-embed-inference-scope`.
+transfer costs apply. To restrict inference to a specific cloud
+provider or geography, configure the inference scope for your cluster.
+To learn more, see :ref:`auto-embed-inference-scope`.
 
 .. include:: /includes/index/shared/fact-fts-cluster-tier-limitations.rst
 

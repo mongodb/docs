@@ -36,7 +36,8 @@
 
       The following example scopes inference for your cluster to
       Europe. To scope inference to the United States, set
-      ``geography`` to ``US``.
+      ``geography`` to ``US``. To run inference on |aws|, set
+      ``cloud`` to ``AWS`` and ``geography`` to ``ANY``.
 
       .. literalinclude:: /includes/index/autoembed-type/code-snippets/inference-scope/update-inference-scope-api.sh
          :language: shell
