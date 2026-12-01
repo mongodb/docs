@@ -19,53 +19,54 @@ Create a Local Atlas Deployment with Docker
    :depth: 1
    :class: singlecol
 
-This tutorial shows you how to create a local |service| deployment with
-Docker. This tutorial describes how to deploy a single-node replica set
-with Docker. For a complete and detailed Docker Compose example, see
-:ref:`atlas-cli-docker-compose`.
+This tutorial shows you how to create a local |service| deployment
+with Docker by using the ``mongodb/mongodb-atlas-local`` image. The
+image deploys a single-node replica set with |fts| and {+avs+}
+capabilities.
+
+Choose a Deployment Method
+--------------------------
+
+You can deploy a local |service| deployment in the following ways:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Method
+     - When to Use It
+
+   * - :ref:`atlas-cli-deploy-local`
+     - You want the {+atlas-cli+} to create and manage the container
+       for you.
+
+   * - :ref:`Deploy with docker run <atlas-cli-deploy-docker-setup>`
+     - You want full control over the container configuration
+       without the {+atlas-cli+}.
+
+   * - :ref:`Deploy with Docker Compose <atlas-cli-docker-compose>`
+     - You want to define the deployment as code, run it alongside
+       other services, or persist data and search indexes across
+       container restarts.
+
+   * - :ref:`atlas-cli-pvt-registry-setup`
+     - You must pull the image from a private registry instead of
+       Docker Hub.
 
 .. _atlas-cli-deploy-docker-prereqs:
 
 Before You Begin
 ----------------
 
-Required:
-
-- Docker is installed and running on your local computer.
-
-  - For macOS or Windows, install
-    `Docker Desktop v4.31 or later
-    <https://docs.docker.com/desktop/release-notes/#4310>`__.
-  - For Linux, install
-    `Docker Engine v27.0 or later
-    <https://docs.docker.com/engine/release-notes/27/>`__.
-
-- Your computer has at least 2 GB of free RAM and 2 CPU cores.
-- The port you plan to use (default: 27017) is available on
-  ``localhost``.
-
-Recommended:
-
-- Install :mongosh:`mongosh </install>` version 2.0 or later
-  to connect to and interact with the deployment.
-- For Docker Compose workflows, install
-  `Docker Compose v1.27 or later
-  <https://docs.docker.com/compose/install/>`__.
-
-No virtual private cloud (VPC), firewall, or proxy configuration
-is required. The deployment runs on local networking.
+.. include:: /includes/fact-atlas-local-docker-prereqs.rst
 
 .. _atlas-cli-deploy-docker-setup:
 
-Create a Local |service| Deployment with Docker
------------------------------------------------
-      
+Deploy with ``docker run``
+--------------------------
+
 .. procedure::
    :style: normal
-
-   .. step:: Install and start Docker.
-
-      To learn more, see the `Docker documentation <https://docs.docker.com/desktop/install/mac-install/>`__.
 
    .. step:: Pull down the ``mongodb/mongodb-atlas-local`` Docker image.
 
@@ -75,113 +76,34 @@ Create a Local |service| Deployment with Docker
 
          docker pull mongodb/mongodb-atlas-local:latest
 
+      To verify the image signature, see
+      :ref:`Verify the Local Deployment Image
+      <verify-packages-atlas-local>`.
+
    .. step:: Run the Docker image.
-        
+
       **Example:**
 
       .. tabs::
 
-         .. tab:: Manually Connect no Auth
+         .. tab:: No Authentication
             :tabid: no-auth
 
             .. code-block:: sh
 
                docker run -p 27017:27017 mongodb/mongodb-atlas-local
-         
-         .. tab:: Manually Connect with Auth
+
+         .. tab:: With Authentication
             :tabid: with-auth
 
             .. code-block:: sh
 
                docker run -e MONGODB_INITDB_ROOT_USERNAME=user -e MONGODB_INITDB_ROOT_PASSWORD=pass -p 27017:27017 mongodb/mongodb-atlas-local
 
-         .. tab:: Automate Connection
-            :tabid: automate-connection
-
-            To automate a containerized deployment of |service|, you'll need to wait 
-            for the container to be in a healthy state before you can connect to |service|. 
-
-            The following example demonstrates deploying an |service| image in Docker
-            and polling Docker to check the state of the container. Once the 
-            container is in a healthy state, the script automates a connection 
-            to your |service| instance with `Mongosh <https://www.mongodb.com/docs/mongodb-shell/install/>`__. 
-
-            a. Create a file called ``mongodb-atlas-local.sh``, and paste the 
-               following script into your new file. 
-
-               .. code-block:: sh
-
-                  # Start mongodb-atlas-local container
-                  echo "Starting the container"
-                  CONTAINER_ID=$(docker run --rm -d -P mongodb/mongodb-atlas-local:latest)
-                  
-                  echo "waiting for container to become healthy..."
-                  function wait() {
-                  CONTAINER_ID=$1
-                  echo "waiting for container to become healthy..."
-                  for _ in $(seq 120); do
-                        STATE=$(docker inspect -f '{{ .State.Health.Status }}' "$CONTAINER_ID")
-                  
-                        case $STATE in
-                        healthy)
-                           echo "container is healthy"
-                           return 0
-                           ;;
-                        unhealthy)
-                           echo "container is unhealthy"
-                           docker logs "$CONTAINER_ID"
-                           stop
-                           exit 1
-                           ;;
-                        *)
-                        sleep 1
-                        esac     
-                  done
-                  
-                  echo "container did not get healthy within 120 seconds, quitting"
-                  docker logs mongodb_atlas_local
-                  stop
-                  exit 2
-                  }
-                  
-                  wait "$CONTAINER_ID"
-                  EXPOSED_PORT=$(docker inspect --format='{{ (index (index .NetworkSettings.Ports "27017/tcp") 0).HostPort }}' "$CONTAINER_ID")
-                  
-                  # Build the connectionstring
-                  CONNECTION_STRING="mongodb://127.0.0.1:$EXPOSED_PORT/test?directConnection=true"
-                  
-                  # Example usage of the connection string to connect to mongosh
-                  mongosh "$CONNECTION_STRING"
-
-            b. Run the following command to make the file executable. 
-
-               .. code-block:: sh
-
-                  chmod +x mongodb-atlas-local.sh
-
-            c. Run the executable. 
-
-               .. code-block:: sh
-
-                  ./mongodb-atlas-local.sh
-
    .. step:: Connect to the local |service| deployment.
 
-      To connect to the local |service| deployment from the host (not 
-      container), copy and paste the following command into a new 
-      terminal, and replace the ``{connection_string}`` variable with 
-      your connection string.
-
-      .. note::
-
-         The following example uses {+mongosh+}, but you can use the 
-         connection method that you prefer.
-
-      .. code-block:: sh
-
-         mongosh {connection_string}
-
-      **Examples:**
+      Connect to the deployment with {+mongosh+} or the connection
+      method that you prefer.
 
       .. tabs::
 
@@ -199,189 +121,204 @@ Create a Local |service| Deployment with Docker
 
                mongosh "mongodb://user:pass@localhost:27017/?directConnection=true"
 
-Create a Local Atlas Deployment with Docker Compose
----------------------------------------------------
+.. _atlas-cli-docker-compose:
 
-Create a local |service| deployment with `Docker Compose 
-<https://docs.docker.com/compose/>`__. For a complete and detailed 
-example, see :ref:`atlas-cli-docker-compose`.
+Deploy with Docker Compose
+--------------------------
 
-.. note:: 
+`Docker Compose <https://docs.docker.com/compose/>`__ defines the
+deployment as code in a ``docker-compose.yaml`` file. Use Docker
+Compose to run the deployment alongside other services and to persist
+data, configuration, and search indexes across container restarts.
 
-   If you have an existing Docker-Compose based Atlas implementation that you've 
-   built with the official `MongoDB Docker Image <https://hub.docker.com/_/mongo>`__ 
-   and that you'd like to convert to use the Atlas Local Dev image,
-   see :ref:`Convert to a Local Dev Implementation <convert-to-local-dev>` below.
-      
-.. procedure::
-   :style: normal
+.. note::
 
-   .. step:: Install and start Docker.
+   If you have an existing Docker-Compose based Atlas implementation
+   that you built with the official `MongoDB Docker Image
+   <https://hub.docker.com/_/mongo>`__ and that you'd like to convert
+   to use the Atlas Local Dev image, see
+   :ref:`Convert to a Local Dev Implementation <convert-to-local-dev>`.
 
-      To learn more, see the `Docker documentation <https://docs.docker.com/desktop/install/mac-install/>`__.
+Docker Compose File
+~~~~~~~~~~~~~~~~~~~
 
-   .. step:: Install Docker Compose.
+The following complete example creates a local |service| deployment
+with persistent data. Create the ``docker-compose.yaml`` file in the
+same directory that you run Docker Compose from.
 
-      **Example:**
+.. code-block:: yaml
+   :linenos:
 
-      .. code-block:: sh
+   services:
+     mongodb:
+       image: mongodb/mongodb-atlas-local
+       hostname: mongodb
+       environment:
+         - MONGODB_INITDB_ROOT_USERNAME=user
+         - MONGODB_INITDB_ROOT_PASSWORD=pass
+       ports:
+         - 27017:27017
+       volumes:
+         - ./init:/docker-entrypoint-initdb.d
+         - db:/data/db
+         - configdb:/data/configdb
+         - mongot:/data/mongot
+   volumes:
+     db:
+     configdb:
+     mongot:
 
-         brew install docker-compose
+The ``services`` parameter defines the containers to run. The
+top-level ``volumes`` parameter declares the persistent storage
+locations that the services mount.
 
-      To learn more, see the `Docker Compose install documentation 
-      <https://docs.docker.com/compose/install/>`__.
+Image
+~~~~~
 
-   .. step:: Create a ``docker-compose.yaml`` file.
+*Required*
 
-      Create the ``docker-compose.yaml`` file in the same directory 
-      that you run Docker Compose from. For a complete and detailed 
-      example, see :ref:`atlas-cli-docker-compose`.
+The ``image`` parameter defines the local |service-fullname| image.
+Without a tag, this definition uses the latest version of the image
+and is equivalent to using the ``:latest`` tag. If your organization
+requires you to use a specific image build, you can append
+``@sha256:<digest>``. If you want to use a specific version of
+MongoDB with the latest OS updates, use the version number tags. For
+example, ``mongodb/mongodb-atlas-local:8.0.6``.
 
-      **Example:**
+Hostname
+~~~~~~~~
 
-      .. code-block:: sh
-         :linenos: 
-         
-         services:
-           mongodb:
-             image: mongodb/mongodb-atlas-local
-             environment:
-               - MONGODB_INITDB_ROOT_USERNAME=user
-               - MONGODB_INITDB_ROOT_PASSWORD=pass
-             ports:
-               - 27018:27017
+*Required*
 
-   .. step:: Run Docker Compose.
+The ``hostname`` parameter defines the hostname for the container.
+You must specify this parameter correctly for the local replica set
+to function. This parameter ensures communication between the
+different services within the same Docker container network. You can
+refer to this container by the same hostname, ``mongodb``.
 
-      The following command creates a local |service| deployment with 
-      |fts| capabilities enabled.
+Environment
+~~~~~~~~~~~
 
-      **Example:**
+*Recommended*
 
-      .. code-block:: sh
+The ``MONGODB_INITDB_ROOT_USERNAME`` and
+``MONGODB_INITDB_ROOT_PASSWORD`` environment variables set the
+initial root username and password for the local |service|
+deployment. For simplicity, this example defines the credentials in
+the Docker Compose file itself, but you can abstract the credentials
+into environment variables.
 
-         docker-compose up
-    
-   .. step:: Connect to the local |service| deployment.
+*Optional*
 
-      To connect to the local |service| deployment from the host (not 
-      container), copy and paste the following command into a new 
-      terminal, and replace the ``{connection_string}`` variable with 
-      your connection string.
+To help diagnose issues, the following environment variables output
+logs to ``stderr``. ``mongot``, which provides the |fts|
+capabilities, generates the ``MONGOT_LOG_FILE``. The runner service,
+which monitors the process that creates ``mongod`` and configures
+the integration with ``mongot``, generates the ``RUNNER_LOG_FILE``.
 
-      .. note::
+.. code-block:: yaml
 
-         The following example uses {+mongosh+}, but you can use the 
-         connection method that you prefer.
+   environment:
+     - MONGOT_LOG_FILE=/dev/stderr
+     - RUNNER_LOG_FILE=/dev/stderr
 
-      .. code-block:: sh
+Volumes
+~~~~~~~
 
-         mongosh {connection_string}
+Volumes persist data and the configuration across container
+restarts. All volumes are conditional. Mount only the volumes that
+your deployment requires:
 
-      **Example:**
+- ``./init:/docker-entrypoint-initdb.d`` mounts a local ``init``
+  directory to the container's initialization directory. When you
+  run ``docker compose up``, the process runs any ``.js`` or
+  ``.sh`` initialization scripts in this directory. During the
+  seeding process, the container automatically provides the
+  ``$CONNECTION_STRING`` environment variable, so your scripts do
+  not need to build a connection string.
 
-      .. code-block:: sh
+- ``db:/data/db`` persists your data. MongoDB stores its data in
+  the ``/data/db`` directory by default.
 
-         mongosh "mongodb://user:pass@localhost:27018/?directConnection=true"
+- ``configdb:/data/configdb`` persists your configuration data. By
+  default, MongoDB stores its configuration data in the
+  ``/data/configdb`` directory.
 
-   .. step:: (Optional) Stop the container.
+- ``mongot:/data/mongot`` persists your |fts| and {+avs+} indexes.
+  By default, ``mongot`` stores indexes in the ``/data/mongot``
+  directory. Mount this volume to keep search indexes across
+  container restarts.
 
-      .. code-block:: sh
+Verify Process Health
+~~~~~~~~~~~~~~~~~~~~~
 
-         docker compose down -v
+During initialization, the ``mongod`` and ``mongot`` processes must
+start and restart. In some cases the container is running, but the
+process that you require is not ready. The local |service-fullname|
+image provides a built-in health check that reports when the MongoDB
+and search processes, and any initialization scripts, are fully
+ready.
 
-Persist Data Across Runs with Docker Compose
---------------------------------------------
+To poll the health check in your scripts, include the following
+code:
 
-You can persist data across multiple runs with `Docker Compose 
-<https://docs.docker.com/compose/>`__. Persisting data helps to ensure 
-that data isn't lost between runs. Data remains available across runs 
-of Docker Compose.
+.. code-block:: sh
 
-.. procedure::
-   :style: normal
+   timeout 120 bash -c 'until [ "$(docker inspect --format='\''{{.State.Health.Status}}'\'' <container-name>)" = "healthy" ]; do sleep 2; done'
 
-   .. step:: Install and start Docker.
+Replace ``<container-name>`` with the container name or ID. For Docker
+Compose, run ``docker compose ps -q mongodb`` to get the container ID.
 
-      To learn more, see the `Docker documentation <https://docs.docker.com/desktop/install/mac-install/>`__.
+Start and Stop the Deployment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-   .. step:: Install Docker Compose.
+To start the deployment, run the following command:
 
-      **Example:**
+.. code-block:: sh
 
-      .. code-block:: sh
+   docker compose up
 
-         brew install docker-compose
+Append ``-d`` to run the deployment in `detached mode
+<https://docs.docker.com/reference/cli/docker/compose/up/#options>`__.
 
-      To learn more, see the `Docker Compose install documentation 
-      <https://docs.docker.com/compose/install/>`__.
+To stop the deployment, run the following command:
 
-   .. step:: Create a ``docker-compose.yaml`` file.
+.. code-block:: sh
 
-      Update the ``docker-compose.yaml`` file to mount the necessary 
-      data directories as volumes.
+   docker compose down
 
-      **Example:**
+Append ``-v`` to remove the volumes and clear the data. Use this
+option if you do not want to persist data or configuration changes,
+or to restart from a fresh container.
 
-      .. code-block:: sh
-         :linenos: 
+To verify that the deployment is healthy before you start other
+services, add the ``condition: service_healthy`` parameter to the
+dependent service:
 
-         services:
-           mongodb:
-             hostname: mongodb
-             image: mongodb/mongodb-atlas-local
-             environment:
-               - MONGODB_INITDB_ROOT_USERNAME=user
-               - MONGODB_INITDB_ROOT_PASSWORD=pass
-             ports:
-               - 27019:27017
-             volumes:
-               - data:/data/db
-               - config:/data/configdb
-         volumes:
-           data:
-           config:
+.. code-block:: yaml
 
-   .. step:: Run Docker Compose.
+   api:
+     depends_on:
+       mongodb:
+         condition: service_healthy
 
-      The following command creates a local |service| deployment with 
-      |fts| capabilities enabled.
+Connect to the Deployment
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
-      **Example:**
+After starting the deployment, connect to it with {+mongosh+} or
+your application's MongoDB driver:
 
-      .. code-block:: sh
+.. code-block:: sh
 
-         docker-compose up
+   mongosh "mongodb://user:pass@localhost:27017/?directConnection=true"
 
-      You can also run Docker Compose in `detached mode <https://docs.docker.com/reference/cli/docker/compose/up/#options>`__.
+If you exposed a different port in your ``docker-compose.yaml``
+file, replace ``27017`` with your custom port number. If you did not
+set authentication environment variables, omit the credentials:
 
-      **Example:**
+.. code-block:: sh
 
-      .. code-block:: sh
-
-         docker-compose up -d
-
-   .. step:: Connect to the local |service| deployment.
-
-      To connect to the local |service| deployment from the host (not 
-      container), copy and paste the following command into a new 
-      terminal, and replace the ``{connection_string}`` variable with 
-      your connection string.
-
-      .. note::
-
-         The following example uses {+mongosh+}, but you can use the 
-         connection method that you prefer.
-
-      .. code-block:: sh
-
-         mongosh {connection_string}
-
-      **Example:**
-
-      .. code-block:: sh
-
-         mongosh "mongodb://user:pass@localhost:27019/?directConnection=true"
+   mongosh "mongodb://localhost:27017/?directConnection=true"
 
 Generate a List of Dependencies
 -------------------------------
@@ -409,37 +346,6 @@ You can generate a list of the dependencies for the
 
          syft mongodb/mongodb-atlas-local
 
-Verify the Image Signature
---------------------------
-
-You can verify the signature of the ``mongodb/mongodb-atlas-local`` 
-Docker image.
-
-.. procedure::
-   :style: normal
-
-   .. step:: Install cosign.
-
-      **Example:**
-
-      .. code-block:: sh
-
-         brew install cosign
-
-      To learn more, see the `cosign Installation 
-      <https://docs.sigstore.dev/cosign/system_config/installation/>`__.
-
-   .. step:: Run the following commands.
-
-      **Example:**
-
-      .. code-block:: sh
-
-         curl -O https://cosign.mongodb.com/mongodb-atlas-local.pem
-
-      .. code-block:: sh
-
-         COSIGN_REPOSITORY="docker.io/mongodb/signatures" cosign verify --private-infrastructure --key=./mongodb-atlas-local.pem "mongodb/mongodb-atlas-local";
 
 Run the Image with GitHub Actions
 ---------------------------------
@@ -472,10 +378,10 @@ directory:
        steps:
          - name: install mongosh
            run: |
-            curl --output mongosh.deb https://downloads.mongodb.com/compass/mongodb-mongosh_2.2.1_amd64.deb
-            sudo dpkg -i mongosh.deb
-            mongosh --version
-        - run: mongosh 'mongodb://localhost/?directConnection=true' --eval 'show dbs'
+             curl --output mongosh.deb https://downloads.mongodb.com/compass/mongodb-mongosh_2.2.1_amd64.deb
+             sudo dpkg -i mongosh.deb
+             mongosh --version
+         - run: mongosh 'mongodb://localhost/?directConnection=true' --eval 'show dbs'
 
 
 .. _convert-to-local-dev:
@@ -525,9 +431,11 @@ Compose YAML file:
        volumes:
          - data:/data/db
          - config:/data/configdb
+         - mongot:/data/mongot
    volumes:
-     - data:
-     - config:
+     data:
+     config:
+     mongot:
 
 .. _atlas-cli-deploy-docker-verify:
 
@@ -576,14 +484,10 @@ with Docker, you can:
 - **Connect your application**: Use the connection string in
   your application configuration.
 
-- **Configure data persistence**: Map Docker volumes to
-  retain data across container restarts. See
-  :ref:`atlas-cli-deploy-docker-setup` for details.
-
-- **Use a Docker Compose workflow**: For multi-service
-  applications, integrate the deployment into a
-  ``docker-compose.yaml`` file. For a complete example,
-  see :ref:`atlas-cli-docker-compose`.
+- **Configure data persistence**: Map Docker volumes to retain
+  data, configuration, and search indexes across container
+  restarts. See :ref:`Deploy with Docker Compose
+  <atlas-cli-docker-compose>` for details.
 
 - **Search your data**: Use |fts| to create and test search
   indexes in your local deployment. For detailed steps, see
@@ -591,3 +495,12 @@ with Docker, you can:
 
 - **Use the Atlas CLI instead**: For a CLI-managed local
   deployment, see :ref:`atlas-cli-deploy-local`.
+
+Feedback
+--------
+
+To discuss local |service| deployments, see the
+`MongoDB Developer Community
+<https://www.mongodb.com/community/forums/tag/local-dev-atlas-cli/>`__
+forum. To get help, provide feedback, or request features, see the
+`MongoDB Feedback Engine <https://feedback.mongodb.com/>`__.
