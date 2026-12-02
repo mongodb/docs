@@ -6,7 +6,8 @@ import { clsx } from 'clsx';
 import { Card as ViaCard } from '@via-ds/components/card';
 import { Text, TextStyle } from '@via-ds/components/typography';
 import { Size } from '@via-ds/components/types';
-import { DarkModeContext } from '@/context/dark-mode-context';
+import { useColorScheme } from '@via-ds/components/provider';
+import { ColorScheme } from '@via-ds/components/types';
 import { ConditionalWrapper } from '@/mdx-components/ConditionalWrapper';
 import { Link } from '@/mdx-components/Link';
 import { usePageContext } from '@/context/page-context';
@@ -53,7 +54,7 @@ const CardContext = createContext<boolean | null>(null);
 
 const Card = ({ children, cta, headline, icon, 'icon-dark': iconDark, 'icon-alt': iconAlt, url }: CardProps) => {
   const { template } = usePageContext();
-  const { isDarkMode } = useContext(DarkModeContext);
+  const isDarkMode = useColorScheme().colorScheme === ColorScheme.Dark;
   const { siteBasePrefix, siteBasePrefixWithVersion } = useVersionContext();
   const cardGroupValues = useContext(CardGroupContext);
   const { isCompact, isExtraCompact, isCenterContentStyle, isLargeIconStyle } = cardGroupValues ?? {

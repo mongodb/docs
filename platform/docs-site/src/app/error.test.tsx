@@ -14,11 +14,7 @@ jest.mock('@/templates/error-template', () => ({
 jest.mock('@/app/via-provider', () => ({
   ViaProviderWrapper: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-jest.mock('@/context/dark-mode-context', () => ({
-  DarkModeContextProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 jest.mock('@via-ds/components/provider', () => ({ ViaColorSchemeScript: () => null }));
-jest.mock('@/app/lib/dark-mode-script', () => ({ darkModeScript: '' }));
 jest.mock('@via-ds/components/typography', () => ({
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   TextStyle: { body: 'body' },

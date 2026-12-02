@@ -1,13 +1,12 @@
 'use client';
 
-import { useContext } from 'react';
 import { Button, ButtonVariant } from '@via-ds/components/button';
 import { Tooltip, TooltipRoot, TooltipTrigger } from '@via-ds/components/tooltip';
-import { Align, Side } from '@via-ds/components/types';
+import { useColorScheme } from '@via-ds/components/provider';
+import { Align, ColorScheme, Side } from '@via-ds/components/types';
 import Moon from '@via-ds/icons/Moon';
 import Sun from '@via-ds/icons/Sun';
-import type { DarkModePref } from '@/context/dark-mode-context';
-import { DarkModeContext } from '@/context/dark-mode-context';
+import { setColorScheme } from '@/utils/color-scheme';
 import useMedia from '@/hooks/use-media';
 import { getTranslator } from '@/internationalization/get-translator';
 import { theme } from '@/styles/theme';
@@ -16,7 +15,7 @@ import { currentScrollPosition } from '@/utils/current-scroll-position';
 
 const DarkModeToggle = () => {
   const { t } = getTranslator();
-  const { setDarkModePref, isDarkMode } = useContext(DarkModeContext);
+  const isDarkMode = useColorScheme().colorScheme === ColorScheme.Dark;
   const systemDark = useMedia(theme.colorPreference.dark);
   const overridingSystem = isDarkMode !== systemDark;
   const followSystemKey = systemDark ? 'actions.follow_system_theme_dark' : 'actions.follow_system_theme_light';
@@ -24,16 +23,15 @@ const DarkModeToggle = () => {
   const label = t(overridingSystem ? followSystemKey : switchThemeKey);
 
   const toggle = () => {
-    let next: DarkModePref = 'system';
-    if (!overridingSystem) next = systemDark ? 'light-theme' : 'dark-theme';
+    const next: ColorScheme | null = overridingSystem ? null : systemDark ? ColorScheme.Light : ColorScheme.Dark;
     reportAnalytics('Click', {
       position: 'secondary nav',
       position_context: 'dark mode menu',
-      label: next,
+      label: next ? `${next}-theme` : 'system',
       scroll_position: currentScrollPosition(),
       tagbook: 'true',
     });
-    setDarkModePref(next);
+    setColorScheme(next);
   };
 
   return (

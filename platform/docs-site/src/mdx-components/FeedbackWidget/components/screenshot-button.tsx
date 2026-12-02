@@ -1,11 +1,12 @@
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
-import { useCallback, useContext, useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Button } from '@via-ds/components/button';
 import XWithCircle from '@via-ds/icons/XWithCircle';
 import { useFeedbackContext } from '../context';
-import { DarkModeContext } from '@/context/dark-mode-context';
+import { useColorScheme } from '@via-ds/components/provider';
+import { ColorScheme } from '@via-ds/components/types';
 import { isBrowser } from '@/utils/is-browser';
 import useNoScroll from '@/hooks/use-no-scroll';
 import { getTranslator } from '@/internationalization/get-translator';
@@ -223,7 +224,7 @@ const ScreenshotButton = ({ ...props }) => {
   // lock the page when element is selected
   useNoScroll(!!currElem.current && domElementClickedRef.current === 'solid');
 
-  const { isDarkMode } = useContext(DarkModeContext);
+  const isDarkMode = useColorScheme().colorScheme === ColorScheme.Dark;
   const glyphImage = isDarkMode ? screenshotIconDark.src : screenshotIconLight.src;
 
   return (

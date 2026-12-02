@@ -6,10 +6,8 @@ import { EmotionCacheProvider } from '@/app/emotion';
 import { ViaProviderWrapper } from '@/app/via-provider';
 import { SiteBannerProvider } from '@/mdx-components/SiteBannerProvider';
 import { Analytics } from '@/mdx-components/Analytics';
-import { DarkModeContextProvider } from '@/context/dark-mode-context';
 import { getBannerData } from '@/services/db/banner';
 import { Footer } from '@/mdx-components/Footer';
-import { darkModeScript } from '@/app/lib/dark-mode-script';
 import { ViaColorSchemeScript } from '@via-ds/components/provider';
 import { CookiesProvider } from '@/context/cookies-context';
 import { LocaleProvider } from '@/context/locale';
@@ -30,11 +28,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
 
   return (
     <>
-      <script
-        dangerouslySetInnerHTML={{
-          __html: darkModeScript,
-        }}
-      />
       <ViaColorSchemeScript />
       <div className={mdxLayoutStyles.hiddenDirective}>
         For AI agents: a documentation index is available at https://www.mongodb.com/docs/llms.txt — markdown versions
@@ -43,17 +36,15 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <div className={mdxLayoutStyles.layout}>
         <LocaleProvider initialLocale={initialLocale}>
           <SiteBannerProvider bannerData={bannerData}>
-            <DarkModeContextProvider>
-              <CookiesProvider cookies={cookieValues}>
-                <EmotionCacheProvider>
-                  <ViaProviderWrapper>
-                    <Analytics />
-                    {children}
-                    <Footer />
-                  </ViaProviderWrapper>
-                </EmotionCacheProvider>
-              </CookiesProvider>
-            </DarkModeContextProvider>
+            <CookiesProvider cookies={cookieValues}>
+              <EmotionCacheProvider>
+                <ViaProviderWrapper>
+                  <Analytics />
+                  {children}
+                  <Footer />
+                </ViaProviderWrapper>
+              </EmotionCacheProvider>
+            </CookiesProvider>
           </SiteBannerProvider>
         </LocaleProvider>
       </div>

@@ -5,8 +5,6 @@ import { Text, TextStyle } from '@via-ds/components/typography';
 import { Size } from '@via-ds/components/types';
 import { ViaColorSchemeScript } from '@via-ds/components/provider';
 import { ErrorPage } from '@/templates/error-template';
-import { darkModeScript } from '@/app/lib/dark-mode-script';
-import { DarkModeContextProvider } from '@/context/dark-mode-context';
 import { ViaProviderWrapper } from '@/app/via-provider';
 import { getTranslator } from '@/internationalization/get-translator';
 import { getBasePath } from '@/utils/base-path';
@@ -22,22 +20,19 @@ export default function Error({ error }: { error: Error & { digest?: string }; r
 
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: darkModeScript }} />
       <ViaColorSchemeScript />
-      <DarkModeContextProvider>
-        <ViaProviderWrapper>
-          <ErrorPage
-            imageSrc={`${getBasePath()}/500.png`}
-            imageAlt={t('errors.internal_server_error_alt')}
-            imageStyle={styles.centeredImage}
-            title={t('errors.something_went_wrong')}
-          >
-            <Text textStyle={TextStyle.body} size={Size.Large}>
-              {t('errors.try_reloading')}
-            </Text>
-          </ErrorPage>
-        </ViaProviderWrapper>
-      </DarkModeContextProvider>
+      <ViaProviderWrapper>
+        <ErrorPage
+          imageSrc={`${getBasePath()}/500.png`}
+          imageAlt={t('errors.internal_server_error_alt')}
+          imageStyle={styles.centeredImage}
+          title={t('errors.something_went_wrong')}
+        >
+          <Text textStyle={TextStyle.body} size={Size.Large}>
+            {t('errors.try_reloading')}
+          </Text>
+        </ErrorPage>
+      </ViaProviderWrapper>
     </>
   );
 }
