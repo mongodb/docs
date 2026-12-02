@@ -99,7 +99,7 @@ and |fts| :pipeline:`$search` address your application's requirements.
        more, see :ref:`Example: Filter Documents<partially-indexed-collection>`.
 
 
-   * - Patial match
+   * - Partial match
      - :pipeline:`$search`
      - |fts| :ref:`wildcard <wildcard-ref>` and :ref:`autocomplete <autocomplete-ref>` operators
        support partial match queries.
