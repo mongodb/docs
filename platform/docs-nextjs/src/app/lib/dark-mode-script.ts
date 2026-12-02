@@ -6,8 +6,6 @@ export const darkModeScript = `
       try {
         var d = document.documentElement.classList;
         d.remove("light-theme", "dark-theme", "system");
-        var h = window.location.href;
-        if (h && h.includes('/openapi/preview')) return;
         var storage = null;
         try {
           storage = window.localStorage.getItem("mongodb-docs");
