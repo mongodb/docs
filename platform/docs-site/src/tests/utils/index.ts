@@ -1,5 +1,4 @@
 import { act } from 'react-dom/test-utils';
-import { theme } from '@/styles/theme';
 
 export async function tick({ waitFor = 0, wrapper }: { waitFor?: number; wrapper?: { update: () => void } } = {}) {
   await act(async () => {
@@ -28,10 +27,6 @@ export function mockSegmentAnalytics() {
   };
 }
 
-const {
-  screenSize: { largeAndUp, upToLarge, upToSmall },
-} = theme;
-
 export const setMatchMedia = (...queries: string[]) => {
   window.matchMedia = (media: string) =>
     ({
@@ -44,16 +39,4 @@ export const setMatchMedia = (...queries: string[]) => {
       onchange: null,
       dispatchEvent: () => true,
     } as MediaQueryList);
-};
-
-export const setMobile = () => {
-  setMatchMedia(upToSmall, upToLarge);
-};
-
-export const setTablet = () => {
-  setMatchMedia(upToLarge);
-};
-
-export const setDesktop = () => {
-  setMatchMedia(largeAndUp);
 };

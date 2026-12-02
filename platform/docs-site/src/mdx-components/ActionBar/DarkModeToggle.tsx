@@ -6,17 +6,16 @@ import { useColorScheme } from '@via-ds/components/provider';
 import { Align, ColorScheme, Side } from '@via-ds/components/types';
 import Moon from '@via-ds/icons/Moon';
 import Sun from '@via-ds/icons/Sun';
-import { setColorScheme } from '@/utils/color-scheme';
+import { PREFERS_DARK_QUERY, setColorScheme } from '@/utils/color-scheme';
 import useMedia from '@/hooks/use-media';
 import { getTranslator } from '@/internationalization/get-translator';
-import { theme } from '@/styles/theme';
 import { reportAnalytics } from '@/utils/report-analytics';
 import { currentScrollPosition } from '@/utils/current-scroll-position';
 
 const DarkModeToggle = () => {
   const { t } = getTranslator();
   const isDarkMode = useColorScheme().colorScheme === ColorScheme.Dark;
-  const systemDark = useMedia(theme.colorPreference.dark);
+  const systemDark = useMedia(PREFERS_DARK_QUERY);
   const overridingSystem = isDarkMode !== systemDark;
   const followSystemKey = systemDark ? 'actions.follow_system_theme_dark' : 'actions.follow_system_theme_light';
   const switchThemeKey = isDarkMode ? 'actions.switch_to_light_theme' : 'actions.switch_to_dark_theme';

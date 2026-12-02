@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useRef, useContext, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
+import { clsx } from 'clsx';
 import { isActiveTocNode, removeAnchor } from './UnifiedSidenav/UnifiedTocNavItems';
 import { usePageContext } from '@/context/page-context';
 import { isCurrentPage } from '@/utils/is-current-page';
-import useStickyTopValues from '@/hooks/use-sticky-top-values';
 import { isBrowser } from '@/utils/is-browser';
 import { SidenavContext } from '@/context/sidenav-context';
 import { useProcessedUnifiedToc } from '@/hooks/use-processed-unified-toc';
@@ -78,7 +78,6 @@ export const UnifiedSidenav = () => {
   const slug = rawSlug.replace(/(^|\/)index\/?$/, '');
 
   const { hasBanner } = useSiteBanner();
-  const topValues = useStickyTopValues({ eol: false, isAbsolute: true, hasBanner });
   const hash = typeof window !== 'undefined' ? window.location.hash : '';
 
   const fullTree = useProcessedUnifiedToc();
@@ -140,15 +139,8 @@ export const UnifiedSidenav = () => {
   return (
     <OfflineDownloadProvider>
       <div
-        className={styles.container}
-        style={
-          {
-            '--scroll-y': `${viewport.scrollY}px`,
-            '--top-large': topValues.topLarge,
-            '--top-medium': topValues.topMedium,
-            '--top-small': topValues.topSmall,
-          } as React.CSSProperties
-        }
+        className={clsx(styles.container, hasBanner && styles.hasBanner)}
+        style={{ '--scroll-y': `${viewport.scrollY}px` } as React.CSSProperties}
         id={SIDE_NAV_CONTAINER_ID}
       >
         <AccordionNavPanel

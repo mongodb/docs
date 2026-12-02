@@ -1,20 +1,21 @@
-import { theme } from '@/styles/theme';
 import useMedia from './use-media';
 
+// Mirror $screenSize-* in global-theme.scss; update both together.
+const UP_TO_SMALL = 'only screen and (max-width: 480px)';
+const UP_TO_MEDIUM = 'only screen and (max-width: 767px)';
+const UP_TO_LARGE = 'only screen and (max-width: 1024px)';
+const TABLET = 'only screen and (min-width: 481px) and (max-width: 1024px)';
+
 export default function useScreenSize() {
-  const isMobile = useMedia(theme.screenSize.upToSmall);
-  const isTabletOrMobile = useMedia(theme.screenSize.upToLarge);
-  const isMedium = useMedia(theme.screenSize.upToMedium);
-  const isTablet = useMedia(theme.screenSize.tablet);
-  const isDesktop = useMedia(theme.screenSize.upTo2XLarge);
-  const isLargeDesktop = useMedia(theme.screenSize.upTo3XLarge);
+  const isMobile = useMedia(UP_TO_SMALL);
+  const isTabletOrMobile = useMedia(UP_TO_LARGE);
+  const isMedium = useMedia(UP_TO_MEDIUM);
+  const isTablet = useMedia(TABLET);
 
   const screen = {
     isMobile,
     isTabletOrMobile,
     isTablet,
-    isDesktop,
-    isLargeDesktop,
     isMedium,
   };
   return screen;

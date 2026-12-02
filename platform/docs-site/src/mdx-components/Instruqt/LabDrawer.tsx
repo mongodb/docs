@@ -7,13 +7,14 @@ import { Text, TextStyle } from '@via-ds/components/typography';
 import { ColorScheme, Size } from '@via-ds/components/types';
 import { useLocale } from '@/context/locale';
 import { useViewport } from '@/hooks/use-viewport';
-import { theme } from '@/styles/theme';
 import useScreenSize from '@/hooks/use-screen-size';
-import useStickyTopValues from '@/hooks/use-sticky-top-values';
 import { getHtmlLangFormat } from '@/utils/locale';
 import { InstruqtFrame } from './InstruqtFrame';
 import { DrawerButtons } from './DrawerButtons';
 import styles from './lab-drawer.module.scss';
+
+// Mirrors $header-action-bar-height in global-theme.scss.
+const ACTION_BAR_HEIGHT = 60;
 
 const CustomResizeHandle = forwardRef<HTMLDivElement, { handleAxis?: string }>((props, ref) => {
   // handleAxis is being filtered out to avoid prop warning for div
@@ -52,13 +53,12 @@ export const LabDrawer = ({ title, embedValue }: LabDrawerProps) => {
   const [height, setHeight] = useState(defaultHeight);
   const minHeight = 60;
   let maxHeight = viewportSize.height ?? defaultMeasurement;
-  const { topSmall } = useStickyTopValues();
 
   if (isMobile) {
     // Prevents the drawer from overlapping with the top nav, which helps avoid awkward z-indexes when
     // UnifiedNav's menu is open. We can consider removing this if the UnifiedNav provides some sort of
     // way to allow the frontend to know if its menu is open
-    maxHeight -= theme.size.stripUnit(topSmall);
+    maxHeight -= ACTION_BAR_HEIGHT;
   }
 
   const frameHeight = height - minHeight;

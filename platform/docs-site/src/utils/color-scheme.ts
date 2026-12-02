@@ -1,6 +1,7 @@
 import { VIA_COLOR_SCHEME_ATTRIBUTE, VIA_COLOR_SCHEME_STORAGE_KEY } from '@via-ds/components/provider';
 import { ColorScheme } from '@via-ds/components/types';
-import { theme } from '@/styles/theme';
+
+export const PREFERS_DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const hasStoredScheme = (): boolean => {
   try {
@@ -12,7 +13,7 @@ const hasStoredScheme = (): boolean => {
 };
 
 const systemScheme = (): ColorScheme =>
-  window.matchMedia(theme.colorPreference.dark).matches ? ColorScheme.Dark : ColorScheme.Light;
+  window.matchMedia(PREFERS_DARK_QUERY).matches ? ColorScheme.Dark : ColorScheme.Light;
 
 const applyScheme = (scheme: ColorScheme) => {
   const root = document.documentElement;
@@ -31,7 +32,7 @@ export const setColorScheme = (scheme: ColorScheme | null) => {
 
 /** ViaColorSchemeScript resolves the OS preference only once; this follows later changes. Returns a cleanup. */
 export const followSystemColorScheme = () => {
-  const mql = window.matchMedia(theme.colorPreference.dark);
+  const mql = window.matchMedia(PREFERS_DARK_QUERY);
   const onChange = () => {
     if (!hasStoredScheme()) applyScheme(systemScheme());
   };

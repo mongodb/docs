@@ -2,9 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { VIA_COLOR_SCHEME_ATTRIBUTE, VIA_COLOR_SCHEME_STORAGE_KEY, ViaProvider } from '@via-ds/components/provider';
 import { DarkModeToggle } from '@/mdx-components/ActionBar/DarkModeToggle';
-import { theme } from '@/styles/theme';
 import { setMatchMedia } from '@/tests/utils';
-import { followSystemColorScheme } from '@/utils/color-scheme';
+import { PREFERS_DARK_QUERY, followSystemColorScheme } from '@/utils/color-scheme';
 import { reportAnalytics } from '@/utils/report-analytics';
 
 jest.mock('@/utils/report-analytics', () => ({
@@ -14,7 +13,7 @@ jest.mock('@/utils/report-analytics', () => ({
 // Mimics ViaColorSchemeScript, which resolves the stored scheme or the OS preference before paint.
 const renderToggle = (stored: 'light' | 'dark' | null, systemDark: boolean) => {
   if (stored) window.localStorage.setItem(VIA_COLOR_SCHEME_STORAGE_KEY, stored);
-  setMatchMedia(...(systemDark ? [theme.colorPreference.dark] : []));
+  setMatchMedia(...(systemDark ? [PREFERS_DARK_QUERY] : []));
   document.documentElement.setAttribute(VIA_COLOR_SCHEME_ATTRIBUTE, stored ?? (systemDark ? 'dark' : 'light'));
   render(
     <ViaProvider>
