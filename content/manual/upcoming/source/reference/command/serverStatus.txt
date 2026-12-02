@@ -2119,6 +2119,7 @@ metrics
             db: Long("<num>")
          },
          updateLookup: {
+            enrichBatchesStarted: Long("<num>"),
             sbe: {
                found: Long("<num>"),
                latencyMicros: {
@@ -2454,6 +2455,29 @@ metrics
             opTime : Long("<num>"),
             replication : Long("<num>"),
             replCoordMutexTotalWaitTimeInOplogServerStatusMillis: Long("<num>")
+         }
+      },
+      search : {
+         idLookup : {
+            enrichBatchesStarted : Long("<num>"),
+            sbe : {
+               found : Long("<num>"),
+               latencyMicros : {
+                  <histogram buckets>,
+                  totalCount : Long("<num>")
+               },
+               notFound : Long("<num>"),
+               notHandled : Long("<num>")
+            },
+            aggregation : {
+               found : Long("<num>"),
+               latencyMicros : {
+                  <histogram buckets>,
+                  totalCount : Long("<num>")
+               },
+               notFound : Long("<num>"),
+               notHandled : Long("<num>")
+            }
          }
       },
       storage : {
@@ -3037,6 +3061,16 @@ metrics
    the execution engine that handles each lookup.
 
    .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.enrichBatchesStarted
+
+   The number of enrichment batches that the server opened to run
+   ``updateLookup`` lookups. The server opens a new enrichment batch
+   when the pending events reach an internal count or size limit, so
+   one cursor batch can open multiple enrichment batches. The count
+   includes batches that fail to open.
+
+   .. versionadded:: 9.0.4
 
 .. serverstatus:: metrics.changeStreams.updateLookup.sbe
 
@@ -4587,6 +4621,113 @@ metrics
    contention.
 
    .. versionadded:: 8.2
+
+.. serverstatus:: metrics.search.idLookup
+
+   A document that reports metrics for the internal
+   ``$_internalSearchIdLookup`` stage. This stage retrieves, by
+   ``_id`` value, the documents that ``$search`` and ``$vectorSearch``
+   queries match. The metrics group lookups by the execution engine
+   that handles each lookup.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.enrichBatchesStarted
+
+   The number of enrichment batches that the server opened to run
+   ``idLookup`` lookups. The server opens a new enrichment batch when
+   the pending lookups reach an internal count or size limit, so one
+   cursor batch can open multiple enrichment batches. The count
+   includes batches that fail to open.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.sbe
+
+   A document that reports metrics for ``idLookup`` lookups handled by
+   the slot-based execution engine (SBE). The server uses SBE for
+   ``idLookup`` lookups when the optimized ``idLookup`` behavior is
+   enabled. If SBE can't handle a lookup, the server handles the
+   lookup with the aggregation executor instead.
+
+   Compare these values with the metrics for the other executors to
+   see how lookups are distributed across engines.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.sbe.found
+
+   The number of SBE lookups that found the document.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.sbe.notFound
+
+   The number of SBE lookups that ran and didn't find the document.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.sbe.notHandled
+
+   The number of lookups that SBE declined to handle. SBE declines a
+   lookup when it can't guarantee a correct result, for example when
+   the ``_id`` value has an unsupported shape. A declined lookup isn't
+   an error. The server handles the lookup with the aggregation
+   executor instead.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.sbe.latencyMicros
+
+   A histogram of the time, in microseconds, that SBE lookups took.
+   The histogram records only lookups that SBE ran, so it excludes the
+   lookups that :serverstatus:`metrics.search.idLookup.sbe.notHandled`
+   counts.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.aggregation
+
+   A document that reports metrics for the ``idLookup`` lookups that
+   the aggregation executor handles. The aggregation executor is the
+   fallback for lookups that SBE can't handle. It handles all
+   ``idLookup`` lookups when a view pipeline is involved or when the
+   optimized ``idLookup`` behavior isn't enabled.
+
+   Compare these values with the metrics for the other executors to
+   see how each engine handles lookups.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.aggregation.found
+
+   The number of aggregation lookups that found the document.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.aggregation.notFound
+
+   The number of aggregation lookups that ran and didn't find the
+   document.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.aggregation.notHandled
+
+   The number of lookups that the aggregation executor declined to
+   handle. A declined lookup isn't an error.
+
+   .. versionadded:: 9.0.4
+
+.. serverstatus:: metrics.search.idLookup.aggregation.latencyMicros
+
+   A histogram of the time, in microseconds, that aggregation lookups
+   took. The histogram records only lookups that the aggregation
+   executor ran, so it excludes the lookups that
+   :serverstatus:`metrics.search.idLookup.aggregation.notHandled`
+   counts.
+
+   .. versionadded:: 9.0.4
 
 .. serverstatus:: metrics.storage.freelist.search.bucketExhausted
 
