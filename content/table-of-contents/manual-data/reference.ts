@@ -3357,16 +3357,6 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/operator/aggregation/cosh',
           },
           {
-            label: '$covariancePop',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/covariancePop',
-          },
-          {
-            label: '$covarianceSamp',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/covarianceSamp',
-          },
-          {
             label: '$createObjectId',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/createObjectId',
@@ -3433,16 +3423,6 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/operator/aggregation/degreesToRadians',
           },
           {
-            label: '$denseRank',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/denseRank',
-          },
-          {
-            label: '$derivative',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/derivative',
-          },
-          {
             label: '$deserializeEJSON',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/deserializeEJSON',
@@ -3451,11 +3431,6 @@ const tocData: TocItem[] = [
             label: '$divide',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/divide',
-          },
-          {
-            label: '$documentNumber',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/documentNumber',
           },
           {
             label: '$encStrContains',
@@ -3490,11 +3465,6 @@ const tocData: TocItem[] = [
             label: '$exp',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/exp',
-          },
-          {
-            label: '$expMovingAvg',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/expMovingAvg',
           },
           {
             label: '$filter',
@@ -3579,11 +3549,6 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/operator/aggregation/indexOfCP',
           },
           {
-            label: '$integral',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/integral',
-          },
-          {
             label: '$isArray',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/isArray',
@@ -3624,11 +3589,6 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/operator/aggregation/let',
           },
           {
-            label: '$linearFill',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/linearFill',
-          },
-          {
             label: '$literal',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/literal',
@@ -3637,11 +3597,6 @@ const tocData: TocItem[] = [
             label: '$ln',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/ln',
-          },
-          {
-            label: '$locf',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/locf',
           },
           {
             label: '$log',
@@ -3714,11 +3669,6 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/expression/minN-array-element',
           },
           {
-            label: '$minMaxScaler',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/minMaxScaler',
-          },
-          {
             label: '$millisecond',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/millisecond',
@@ -3787,11 +3737,6 @@ const tocData: TocItem[] = [
             label: '$range',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/range',
-          },
-          {
-            label: '$rank',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/rank',
           },
           {
             label: '$reduce',
@@ -3882,11 +3827,6 @@ const tocData: TocItem[] = [
             label: '$setUnion',
             contentSite: 'docs',
             url: '/docs/:version/reference/expression/setUnion',
-          },
-          {
-            label: '$shift',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/shift',
           },
           {
             label: '$sigmoid',
@@ -4497,6 +4437,36 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/mql/window-functions/count',
           },
           {
+            label: '$covariancePop',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/covariancePop',
+          },
+          {
+            label: '$covarianceSamp',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/covarianceSamp',
+          },
+          {
+            label: '$denseRank',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/denseRank',
+          },
+          {
+            label: '$derivative',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/derivative',
+          },
+          {
+            label: '$documentNumber',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/documentNumber',
+          },
+          {
+            label: '$expMovingAvg',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/expMovingAvg',
+          },
+          {
             label: '$concatArrays',
             contentSite: 'docs',
             url: '/docs/:version/reference/mql/window-functions/concatArrays',
@@ -4513,6 +4483,11 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/mql/window-functions/firstN',
           },
           {
+            label: '$integral',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/integral',
+          },
+          {
             label: '$last',
             contentSite: 'docs',
             url: '/docs/:version/reference/mql/window-functions/last',
@@ -4521,6 +4496,16 @@ const tocData: TocItem[] = [
             label: '$lastN',
             contentSite: 'docs',
             url: '/docs/:version/reference/mql/window-functions/lastN',
+          },
+          {
+            label: '$linearFill',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/linearFill',
+          },
+          {
+            label: '$locf',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/locf',
           },
           {
             label: '$max',
@@ -4549,6 +4534,11 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/mql/window-functions/min',
           },
           {
+            label: '$minMaxScaler',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/minMaxScaler',
+          },
+          {
             label: '$minN',
             contentSite: 'docs',
             url: '/docs/:version/reference/mql/window-functions/minN',
@@ -4564,10 +4554,20 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/mql/window-functions/push',
           },
           {
+            label: '$rank',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/rank',
+          },
+          {
             label: '$setUnion',
             contentSite: 'docs',
             url: '/docs/:version/reference/mql/window-functions/setUnion',
             versions: { excludes: manualVersions.before('v8.1') },
+          },
+          {
+            label: '$shift',
+            contentSite: 'docs',
+            url: '/docs/:version/reference/mql/window-functions/shift',
           },
           {
             label: '$stdDevPop',

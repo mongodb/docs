@@ -7727,16 +7727,6 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/operator/aggregation/cosh',
                       },
                       {
-                        label: '$covariancePop',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/covariancePop',
-                      },
-                      {
-                        label: '$covarianceSamp',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/covarianceSamp',
-                      },
-                      {
                         label: '$createObjectId',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/createObjectId',
@@ -7805,16 +7795,6 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/operator/aggregation/degreesToRadians',
                       },
                       {
-                        label: '$denseRank',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/denseRank',
-                      },
-                      {
-                        label: '$derivative',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/derivative',
-                      },
-                      {
                         label: '$deserializeEJSON',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/deserializeEJSON',
@@ -7823,11 +7803,6 @@ export const toc: L1TocItem[] = [
                         label: '$divide',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/divide',
-                      },
-                      {
-                        label: '$documentNumber',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/documentNumber',
                       },
                       {
                         label: '$encStrContains',
@@ -7870,11 +7845,6 @@ export const toc: L1TocItem[] = [
                         label: '$exp',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/exp',
-                      },
-                      {
-                        label: '$expMovingAvg',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/expMovingAvg',
                       },
                       {
                         label: '$filter',
@@ -7963,11 +7933,6 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/operator/aggregation/indexOfCP',
                       },
                       {
-                        label: '$integral',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/integral',
-                      },
-                      {
                         label: '$isArray',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/isArray',
@@ -8008,11 +7973,6 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/operator/aggregation/let',
                       },
                       {
-                        label: '$linearFill',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/linearFill',
-                      },
-                      {
                         label: '$literal',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/literal',
@@ -8021,11 +7981,6 @@ export const toc: L1TocItem[] = [
                         label: '$ln',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/ln',
-                      },
-                      {
-                        label: '$locf',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/locf',
                       },
                       {
                         label: '$log',
@@ -8098,11 +8053,6 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/expression/minN-array-element',
                       },
                       {
-                        label: '$minMaxScaler',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/minMaxScaler',
-                      },
-                      {
                         label: '$millisecond',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/millisecond',
@@ -8171,11 +8121,6 @@ export const toc: L1TocItem[] = [
                         label: '$range',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/operator/aggregation/range',
-                      },
-                      {
-                        label: '$rank',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/rank',
                       },
                       {
                         label: '$reduce',
@@ -8266,11 +8211,6 @@ export const toc: L1TocItem[] = [
                         label: '$setUnion',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/expression/setUnion',
-                      },
-                      {
-                        label: '$shift',
-                        contentSite: 'docs',
-                        url: '/docs/:version/reference/operator/aggregation/shift',
                       },
                       {
                         label: '$sigmoid',
@@ -8903,6 +8843,36 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/mql/window-functions/count',
                       },
                       {
+                        label: '$covariancePop',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/covariancePop',
+                      },
+                      {
+                        label: '$covarianceSamp',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/covarianceSamp',
+                      },
+                      {
+                        label: '$denseRank',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/denseRank',
+                      },
+                      {
+                        label: '$derivative',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/derivative',
+                      },
+                      {
+                        label: '$documentNumber',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/documentNumber',
+                      },
+                      {
+                        label: '$expMovingAvg',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/expMovingAvg',
+                      },
+                      {
                         label: '$concatArrays',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/mql/window-functions/concatArrays',
@@ -8921,6 +8891,11 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/mql/window-functions/firstN',
                       },
                       {
+                        label: '$integral',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/integral',
+                      },
+                      {
                         label: '$last',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/mql/window-functions/last',
@@ -8929,6 +8904,16 @@ export const toc: L1TocItem[] = [
                         label: '$lastN',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/mql/window-functions/lastN',
+                      },
+                      {
+                        label: '$linearFill',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/linearFill',
+                      },
+                      {
+                        label: '$locf',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/locf',
                       },
                       {
                         label: '$max',
@@ -8959,6 +8944,11 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/mql/window-functions/min',
                       },
                       {
+                        label: '$minMaxScaler',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/minMaxScaler',
+                      },
+                      {
                         label: '$minN',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/mql/window-functions/minN',
@@ -8974,12 +8964,22 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/reference/mql/window-functions/push',
                       },
                       {
+                        label: '$rank',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/rank',
+                      },
+                      {
                         label: '$setUnion',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/mql/window-functions/setUnion',
                         versions: {
                           excludes: ['v7.0', 'v8.0'],
                         },
+                      },
+                      {
+                        label: '$shift',
+                        contentSite: 'docs',
+                        url: '/docs/:version/reference/mql/window-functions/shift',
                       },
                       {
                         label: '$stdDevPop',
