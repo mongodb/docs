@@ -3634,9 +3634,9 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/expression/max',
           },
           {
-            label: '$maxN-array-element',
+            label: '$maxN',
             contentSite: 'docs',
-            url: '/docs/:version/reference/operator/aggregation/maxN-array-element',
+            url: '/docs/:version/reference/expression/maxN',
           },
           {
             label: '$mergeObjects',
@@ -3659,14 +3659,9 @@ const tocData: TocItem[] = [
             url: '/docs/:version/reference/expression/min',
           },
           {
-            label: '$minN-array-element',
-            contentSite: 'docs',
-            url: '/docs/:version/reference/expression/min',
-          },
-          {
             label: '$minN',
             contentSite: 'docs',
-            url: '/docs/:version/reference/expression/minN-array-element',
+            url: '/docs/:version/reference/expression/minN',
           },
           {
             label: '$millisecond',
