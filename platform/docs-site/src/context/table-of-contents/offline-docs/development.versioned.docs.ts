@@ -9377,7 +9377,7 @@ export const toc: L1TocItem[] = [
                     ],
                   },
                   {
-                    label: 'Strands Agents',
+                    label: 'Strands Harness SDK',
                     contentSite: 'cloud-docs',
                     collapsible: true,
                     url: '/docs/atlas/ai-integrations/strands',

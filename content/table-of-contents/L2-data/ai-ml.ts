@@ -267,7 +267,7 @@ const tocData: TocItem[] = [
             ],
           },
           {
-            label: 'Strands Agents',
+            label: 'Strands Harness SDK',
             contentSite: 'cloud-docs',
             url: '/docs/atlas/ai-integrations/strands',
             collapsible: true,
