@@ -28,9 +28,9 @@ Approval is stored per-branch in .git/pr-size-state.json (never committed) and
 escalates: approving soft still gates if the branch later crosses hard.
 
 Mechanical work is excluded from the count entirely: anything outside content/,
-any snooty.toml or netlify.toml, the central content/table-of-contents/ folder,
-and any per-project "*-toc" directory. Backport and version-cut branches, and
-any branch under feature/, are skipped outright.
+any snooty.toml, the central content/table-of-contents/ folder, and any
+per-project "*-toc" directory. Backport and version-cut branches, and any
+branch under feature/, are skipped outright.
 
 The open-pr skill calls `--report` for a read-only size summary at PR time.
 """
@@ -58,14 +58,14 @@ def is_mechanical(path):
     content/ that are not TOC files and not per-project config. Everything
     else is mechanical:
       - anything outside content/ (platform, .claude, code-example-tests,
-        .github, lockfiles, etc.)
-      - any snooty.toml or netlify.toml, wherever it lives
+        .github, lockfiles, etc.) — including the docs-site redirect JSON
+      - any snooty.toml, wherever it lives
       - the central content/table-of-contents/ folder
       - any directory segment ending in "-toc" (per-project TOC folders)
     """
     p = path.lower()
     segs = p.split("/")
-    if segs[-1] in ("snooty.toml", "netlify.toml"):
+    if segs[-1] == "snooty.toml":
         return True
     if not p.startswith("content/"):
         return True

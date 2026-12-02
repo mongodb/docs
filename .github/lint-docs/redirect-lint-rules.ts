@@ -1,7 +1,8 @@
 /**
  * Redirect Linter - Core Rules
- * 
- * Detects circular redirects in netlify.toml files.
+ *
+ * Detects circular redirects in netlify.toml files and in the per-project
+ * *-redirects.json files served by docs-site.
  */
 
 export interface RedirectRule {
@@ -108,10 +109,64 @@ export function parseNetlifyToml(content: string, filename: string): RedirectRul
   return rules;
 }
 
+interface JsonRedirectEntry {
+  source?: unknown;
+  destination?: unknown;
+  statusCode?: unknown;
+}
+
 /**
- * Parse redirects from a file (netlify.toml format only)
+ * Parse a docs-site *-redirects.json file
+ *
+ * Format: a flat array of { source, destination, statusCode } objects.
+ *
+ * Line numbers are recovered by scanning the raw text for each entry's
+ * "source" value, since JSON.parse discards position information.
+ *
+ * Note: statusCode 200 is a direct-serve rewrite, not a redirect - we skip
+ * those, matching the TOML parser's treatment of status = 200.
+ */
+export function parseRedirectsJson(content: string, filename: string): RedirectRule[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch (err) {
+    throw new Error(`${filename}: invalid JSON - ${(err as Error).message}`);
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error(`${filename}: expected a top-level array of redirect entries`);
+  }
+
+  const lines = content.split('\n');
+  const rules: RedirectRule[] = [];
+
+  for (const entry of parsed as JsonRedirectEntry[]) {
+    if (!entry || typeof entry !== 'object') continue;
+    const { source, destination, statusCode } = entry;
+    if (typeof source !== 'string' || typeof destination !== 'string') continue;
+    if (statusCode === 200) continue;
+
+    const lineIndex = lines.findIndex((line) => line.includes(`"${source}"`));
+
+    rules.push({
+      from: normalizePath(source),
+      to: normalizePath(destination),
+      line: lineIndex >= 0 ? lineIndex + 1 : 0,
+      file: filename,
+    });
+  }
+
+  return rules;
+}
+
+/**
+ * Parse redirects from a file, dispatching on its extension
  */
 export function parseRedirects(content: string, filename: string): RedirectRule[] {
+  if (filename.toLowerCase().endsWith('.json')) {
+    return parseRedirectsJson(content, filename);
+  }
   return parseNetlifyToml(content, filename);
 }
 

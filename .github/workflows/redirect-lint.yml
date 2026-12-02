@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - '**/netlify.toml'
+      - 'platform/docs-site/src/redirects/*-redirects.json'
 
 jobs:
   lint:
@@ -32,8 +33,13 @@ jobs:
       - name: Get changed redirect files
         id: changed-files
         run: |
-          # Get list of changed netlify.toml files in this PR
-          FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -E 'netlify\.toml' | tr '\n' ' ' || true)
+          # Get list of changed redirect files in this PR: netlify.toml files and
+          # docs-site per-project JSON. all-redirects.json is generated from the
+          # per-project files, so linting it would duplicate their findings.
+          FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
+            | grep -E 'netlify\.toml$|^platform/docs-site/src/redirects/.*-redirects\.json$' \
+            | grep -v '^platform/docs-site/src/redirects/all-redirects\.json$' \
+            | tr '\n' ' ' || true)
           
           if [ -n "$FILES" ]; then
             echo "has_files=true" >> $GITHUB_OUTPUT

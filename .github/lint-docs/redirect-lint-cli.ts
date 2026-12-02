@@ -1,12 +1,13 @@
 /**
  * Redirect Linter - CLI
- * 
- * Checks for circular redirects in netlify.toml files.
+ *
+ * Checks for circular redirects in netlify.toml files and in the per-project
+ * *-redirects.json files served by docs-site.
  * Designed for pre-commit hooks and CI pipelines.
- * 
+ *
  * Usage:
- *   npx tsx redirect-lint-cli.ts <netlify.toml files>
- * 
+ *   npx tsx redirect-lint-cli.ts <redirect files>
+ *
  * Options:
  *   -o, --output <file>  Write results to a file
  *   --cross-file         Check for cycles across all files (default: per-file only)
@@ -21,7 +22,11 @@ import {
   RedirectIssue 
 } from './redirect-lint-rules.js';
 
-const HELP_TEXT = `Redirect Linter - Detects circular redirects in netlify.toml files
+const HELP_TEXT = `Redirect Linter - Detects circular redirects in redirect files
+
+Accepts netlify.toml files and docs-site *-redirects.json files. The generated
+all-redirects.json aggregate is skipped, since its entries are the union of the
+per-project files.
 
 Usage:
   npx tsx redirect-lint-cli.ts [options] <file1> [file2] ...
@@ -31,9 +36,10 @@ Options:
   --cross-file         Check for cycles across all files combined
 
 Examples:
+  npx tsx redirect-lint-cli.ts platform/docs-site/src/redirects/atlas-redirects.json
+  npx tsx redirect-lint-cli.ts platform/docs-site/src/redirects/*-redirects.json
   npx tsx redirect-lint-cli.ts content/atlas/netlify.toml
-  npx tsx redirect-lint-cli.ts content/*/netlify.toml
-  npx tsx redirect-lint-cli.ts --cross-file content/*/netlify.toml
+  npx tsx redirect-lint-cli.ts --cross-file platform/docs-site/src/redirects/*-redirects.json
 `;
 
 interface ParsedArgs {
@@ -68,13 +74,19 @@ function resolveFilePath(file: string): string {
   return resolve(process.cwd(), file);
 }
 
-function isNetlifyToml(file: string): boolean {
-  return file.toLowerCase().endsWith('.toml');
+function isRedirectFile(file: string): boolean {
+  const lower = file.toLowerCase();
+  if (lower.endsWith('.toml')) {
+    return true;
+  }
+  // The aggregate is generated from the per-project files; linting it would
+  // re-report every cycle those files already surface.
+  return lower.endsWith('-redirects.json') && !lower.endsWith('all-redirects.json');
 }
 
 function main(): void {
   const { files: rawFiles, outputFile, crossFile } = parseArgs(process.argv.slice(2));
-  const files = rawFiles.map(resolveFilePath).filter(isNetlifyToml);
+  const files = rawFiles.map(resolveFilePath).filter(isRedirectFile);
   
   if (files.length === 0) {
     console.log(HELP_TEXT);
@@ -104,22 +116,21 @@ function main(): void {
       }
     }
     
-    allIssues = lintRedirectsMultiFile(fileContents);
+    try {
+      allIssues = lintRedirectsMultiFile(fileContents);
+    } catch (err) {
+      console.error(`🔴 ${(err as Error).message}`);
+      process.exit(1);
+    }
     if (allIssues.length > 0) {
       filesWithIssues = new Set(allIssues.map(i => i.file)).size;
     }
   } else {
     // Check each file independently
     for (const file of files) {
+      let content: string;
       try {
-        const content = readFileSync(file, 'utf-8');
-        const issues = lintRedirects(content, file);
-        
-        filesChecked++;
-        if (issues.length > 0) {
-          filesWithIssues++;
-          allIssues.push(...issues);
-        }
+        content = readFileSync(file, 'utf-8');
       } catch (err) {
         const error = err as NodeJS.ErrnoException;
         if (error.code === 'ENOENT') {
@@ -127,6 +138,22 @@ function main(): void {
         } else {
           console.error(`⚠️  Error reading ${file}: ${error.message}`);
         }
+        continue;
+      }
+
+      // A malformed redirect file is a hard failure, not a skippable read error.
+      let issues: RedirectIssue[];
+      try {
+        issues = lintRedirects(content, file);
+      } catch (err) {
+        console.error(`🔴 ${(err as Error).message}`);
+        process.exit(1);
+      }
+
+      filesChecked++;
+      if (issues.length > 0) {
+        filesWithIssues++;
+        allIssues.push(...issues);
       }
     }
   }

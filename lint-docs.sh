@@ -6,7 +6,7 @@
 # Usage:
 #   ./lint-docs.sh seo file1.txt file2.rst ...
 #   ./lint-docs.sh 404 file1.txt file2.rst ...
-#   ./lint-docs.sh redirects netlify.toml ...
+#   ./lint-docs.sh redirects <project>-redirects.json ...
 #   ./lint-docs.sh all file1.txt file2.rst ...
 #
 
@@ -188,7 +188,7 @@ case "$CMD" in
     echo "Examples:"
     echo "  ./lint-docs.sh seo content/manual/source/intro.txt"
     echo "  ./lint-docs.sh 404 content/atlas/source/*.txt"
-    echo "  ./lint-docs.sh redirects content/atlas/netlify.toml"
+    echo "  ./lint-docs.sh redirects platform/docs-site/src/redirects/atlas-redirects.json"
     echo "  ./lint-docs.sh vale content/atlas/source/my-page.txt"
     echo "  ./lint-docs.sh all my-file.rst another-file.md"
     echo ""

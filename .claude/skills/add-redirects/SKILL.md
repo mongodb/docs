@@ -6,7 +6,7 @@ description: "Add redirects when MongoDB documentation pages are renamed, moved,
 
 # Add Redirects for MongoDB Docs
 
-When a published documentation page is renamed, moved, or deleted, the old URL must continue to resolve. This skill classifies pending page changes and adds the appropriate `[[redirects]]` entries to the project's `netlify.toml`.
+When a published documentation page is renamed, moved, or deleted, the old URL must continue to resolve. This skill classifies pending page changes and adds the appropriate entries to the project's redirect file, `platform/docs-site/src/redirects/<project>-redirects.json`.
 
 ## When this skill applies
 
@@ -62,36 +62,19 @@ For any ambiguous case (D, or suspected manual rename that git didn't detect), s
 
 **Handle all changes in one pass.** List every pending deletion/rename to the user upfront, collect all redirect targets, then write all entries at once. Do not process one file and stop.
 
-### Build paradigm
+### Locate the project's redirect file
 
-MongoDB documentation projects use two different build types:
-
-* **snooty-based** projects, legacy (e.g., `manual`, `compass`) use `netlify.toml` for redirects.
-* **next.js-based** projects (e.g., `atlas`) use a per-project JSON file for redirects.
-
-Next.js projects store redirects in one of two locations, depending on migration progress:
-
-* `platform/docs-site/src/redirects/<project>-redirects.json` — the new SSG app. Projects migrated to `docs-site` live here.
-* `platform/docs-nextjs/src/redirects/<project>-redirects.json` — the legacy Next.js app. Projects not yet migrated live here.
-
-A given project appears in **only one** of these locations, never both. Check `docs-site` first; if the file exists there, the project has migrated and that is the file to update. If not, check `docs-nextjs`.
-
-This skill must check for the presence of `netlify.toml` and the project's JSON redirect file for every content site that contains changes. If `netlify.toml` exists, update the project's `netlify.toml` file **and** the JSON redirect file (whichever location exists). If `netlify.toml` does not exist, update only the JSON file.
-
-Run this command to check for `netlify.toml` for each project with renamed / deleted / added `.txt` files:
-
-```bash
-ls content/<project>/netlify.toml 2>/dev/null
-```
-
-Run these commands to locate the project's JSON redirect file (check `docs-site` first, then `docs-nextjs`):
+Every project serves redirects from one per-project JSON file:
 
 ```bash
 ls platform/docs-site/src/redirects/<project>-redirects.json 2>/dev/null
-ls platform/docs-nextjs/src/redirects/<project>-redirects.json 2>/dev/null
 ```
 
-Sections below contain references for updating redirects for both paradigms. The general process is the same, but the file format and insertion point differ.
+Do this for each project with renamed / deleted / added `.txt` files.
+
+**Do not write to `content/<project>/netlify.toml`.** Every project directory still ships one, but nothing reads it: `docs-site` serves redirects from the JSON files only. Writing there produces a redirect that never fires.
+
+If a project has changes but no JSON redirect file, stop and ask the user — do not create one without confirmation.
 
 ### Directory-move detection (do this before resolving individual URLs)
 
@@ -103,13 +86,20 @@ After listing all renames, check whether any group of renames represents a whole
 
 If those three conditions hold for a group of **four or more files**, **use a splat wildcard instead of individual entries**. For groups of three or fewer renames, write individual entries even if all three conditions are met — small moves are more readable and precise as explicit entries, and a splat is not worth the generality for two or three URLs.
 
-For **unversioned projects**: load references/non-version-directory-change-toml.md for toml example. Load references/non-version-directory-change.json for JSON example.
+For **unversioned projects**: load references/non-version-directory-change.json for the example.
 
-For **versioned projects**: load references/version-directory-change-toml.md for toml example. Load references/version-directory-change-json.md for JSON example.
+For **versioned projects**: load references/version-directory-change-json.md for the example.
 
 Do not write entries for EOL versions.
 
 If the directory move only partially applies (some files in the source directory were not renamed), do not use a splat or path wildcard — write individual entries for each renamed file only.
+
+Also check whether a page still serves the splat base URL itself. `:path*` matches **zero or more** segments, so `/docs/<slug>/<old-path>/:path*` also matches `/docs/<slug>/<old-path>/` with nothing after it. A page still serves that URL if either of these survived the move:
+
+- a sibling `<old-path>.txt` alongside the moved directory, or
+- an `index.txt` inside the moved directory that did not move.
+
+If either survived, do not use a splat — write individual entries for each moved file. A splat would redirect that live URL to a page that does not exist, and any existing entry already pointing at it as a `destination` would become a redirect chain. The redirect linter compares `source` and `destination` literally and does not expand wildcards, so it catches neither problem; both surface only in production.
 
 ## Step 2: Resolve file path → URL
 
@@ -125,46 +115,21 @@ content/<project>/<version>/source/<path>/<name>.txt
   →  /docs/<project-slug>/<version-segment>/<path>/<name>/
 ```
 
-Where `<version-segment>` depends on the project's directory naming convention:
+`<version-segment>` is the version directory name, used verbatim: `current/` → `current`, `upcoming/` → `upcoming`, `v8.0/` → `v8.0`. There is no unversioned alias — `content/bi-connector/current/source/foo.txt` serves at `/docs/bi-connector/current/foo/`, not `/docs/bi-connector/foo/`. Confirm the segment against existing entries in the project's redirect JSON before writing.
 
-- `current/` often maps to no version segment or to the default version alias.
-- `v8.0/` maps to `v8.0`.
-- `upcoming/` maps to `upcoming`.
+**Special case — MongoDB Manual:** The manual nests its version directories one level deeper, and the version segment replaces the project segment rather than following it. `content/manual/manual/` is the current release and maps to `/docs/manual/`; `content/manual/upcoming/` maps to `/docs/upcoming/`; `content/manual/v8.0/` maps to `/docs/v8.0/`. When working in `content/manual/manual/`, use `/docs/manual/` as the URL base, not `/docs/manual/manual/`.
 
-**Special case — MongoDB Manual:** The manual uses a nested directory structure. `content/manual/manual/` is the "current" release and maps to `/docs/manual/` (no version segment). `content/manual/upcoming/` maps to `/docs/upcoming/`, and `content/manual/v8.0/` maps to `/docs/v8.0/`. When working in `content/manual/manual/`, use `/docs/manual/` as the URL base, not `/docs/manual/manual/`.
+**The `<project>-redirects.json` is authoritative.** Open it and read the URL shape from existing entries — use that shape exactly. Do not rely solely on `name` from `snooty.toml`; treat it as a starting guess only. Do not invent a URL pattern the project does not already use.
 
-**The netlify.toml and <project>-redirects.json are authoritative.** If present, open the project's `netlify.toml` and read the URL shape from existing `[[redirects]]` entries — use that shape exactly. Do not rely solely on `name` from `snooty.toml`; treat it as a starting guess only. Do not invent a URL pattern the project does not already use. If `netlify.toml` is absent, rely on URL shape from objects in `<project>-redirects.json`.
+The URL segment is frequently not the directory name: `content/atlas-architecture/` serves at `/docs/atlas/architecture/`, and `content/manual/` entries appear as `/docs/:version/...` with no project segment at all. Always confirm against existing entries.
 
 Non-versioned projects (e.g., `atlas`, `compass`) have a single `source/` at the project root; the path maps directly with no version segment.
 
 ## Step 3: Find the insertion point
 
-### netlify.toml
+Each project's JSON file lives at `platform/docs-site/src/redirects/<project>-redirects.json`, the file you located above. It is a flat array of objects with `source` and `destination` fields. Insert new entries at the end of the array. Do not reorder existing entries or create duplicate entries.
 
-Each project's `netlify.toml` lives at `content/<project>/netlify.toml` (outside version folders). It is divided into labeled sections, typically in this order:
-
-1. Metadata / build config
-2. `# OFFLINE REDIRECTS`
-3. `# ALIAS REDIRECTS`
-4. `# WILDCARD REDIRECTS`
-5. `# PAGE-SPECIFIC REDIRECTS` — usually subdivided by version (`## current`, `## v8.0`, `## v7.0`)
-6. `# CATCH ALLS` — must remain last
-
-Insert new page-level redirects in the **PAGE-SPECIFIC REDIRECTS** section, under the matching version heading. Place more-specific entries above more-general ones. **Never move or edit the CATCH ALLS block.**
-
-If the file has no section markers, append new entries at the end of the file — but before any `# CATCH ALLS` block if one exists. Never insert after the CATCH ALLS.
-
-### <project>-redirects.json
-
-Each project's JSON file lives at `platform/docs-site/src/redirects/<project>-redirects.json` (migrated projects) or `platform/docs-nextjs/src/redirects/<project>-redirects.json` (legacy projects) — whichever you located in the Build paradigm step. Both use the same format: a flat array of objects with `source` and `destination` fields. Insert new entries at the end of the array. Do not reorder existing entries or create duplicate entries.
-
-## Step 4: Write the redirect entry
-
-The standard form toml form is found in references/standard-redirect-form-toml.md. The standard JSON form is found in references/standard-redirect-form-json.md.
-
-For versioned projects, complete Step 5 before writing entries — the wildcard vs. per-version decision must be made first.
-
-## Step 5: Handle versioned and backported changes
+## Step 4: Handle versioned and backported changes
 
 When renames or deletes appear in multiple version directories of the same project, determine whether a wildcard or per-version entries are correct before writing anything.
 
@@ -174,34 +139,47 @@ Read the project's `snooty.toml` for each version. If `eol = true`, the version 
 
 ### Wildcard vs. per-version decision
 
+**If Step 1 called for a directory splat, this step decides only the splat's version segment.** All active versions affected → write one entry that uses both `:version` and `:path*` (references/version-directory-change-json.md). Only some active versions affected → write one splat entry per affected version, with the version hardcoded (e.g., `/docs/<slug>/v8.0/<old-path>/:path*`). Do not also write per-file entries for files the splat covers. The rules below apply only to files that get individual entries.
+
 Group the changed files by their **relative path** (the part after `source/`). For each group:
 
-**All active versions affected → use a `:version` wildcard** (one entry covers all): load references/all-versions-affected-toml.md for toml example. Load references/all-versions-affected.json for JSON example.
-
+**All active versions affected → use a `:version` wildcard** (one entry covers all): load references/all-versions-affected.json for the example. The reference shows the entry's shape only — match the URL shape of existing entries in the project's redirect JSON. For the Manual, omit `<slug>`: `/docs/:version/<old-path>/`.
 
 Do not also write per-version entries for the same path — that creates duplicates.
 
-**Only some active versions affected → write one entry per affected version**
+**Only some active versions affected → write one entry per affected version.** Use the hardcoded version in the path (e.g., `/docs/v8.0/...`), not `:version`.
 
-- **`netlify.toml`**: each under its respective `## <version>` subheading in PAGE-SPECIFIC REDIRECTS. Use the hardcoded version in the path (e.g., `/docs/v8.0/...`), not `:version`.
-- **JSON**: Use the hardcoded version in the path (e.g., `/docs/v8.0/...`), not `:version`.
+**A wildcard redirect already covers the old path → no new entry needed.** If an existing `source` such as `/docs/:version/<old-path>/:path*` already resolves to the right destination, skip.
 
-**A wildcard redirect already covers the old path → no new entry needed.** If an existing `from = "/docs/:version/<old-path>/*"` or `source = "/docs/:version/:path*"` already resolves to the right destination, skip.
+**A page moved in some active versions but kept its old path in another active version → also write reverse redirects on each version that did not move.** The version switcher keeps the page path when it switches versions and does not check that the page exists there, so a reader who switches from the new path lands on a 404. For each active version that did not move, write `/docs/<slug>/<version>/<new-path>/` → `/docs/<slug>/<version>/<old-path>/`. Example: `a/b.txt` moved to `c/d.txt` in `current` and `v8.0` but not in `v7.0` — add `/docs/<slug>/v7.0/c/d/` → `/docs/<slug>/v7.0/a/b/`. Confirm with the user before writing reverse redirects.
 
-If the change was only backported to some versions, redirects may also be needed in the *opposite direction* on versions that did not move — confirm with the user before writing reverse redirects.
+## Step 5: Write the redirect entry
+
+Write single-page renames and deletes in this form:
+
+```json
+{
+  "source": "/docs/<slug>/<old-path>/",
+  "destination": "/docs/<slug>/<new-path>/",
+  "statusCode": 301
+}
+```
+
+For a whole-directory move, use the splat form from the directory-change reference loaded in Step 1 instead.
+
+Do not add `"force": true` — it is only needed when the source file still exists on the filesystem, which should not be the case for renamed or deleted pages. Match the indentation style of neighboring entries.
 
 ## Step 6: Validate
 
-- **Self-redirect check:** `from` and `to` or `source` and `destination` must not be equal.
-- **Chain check:** the `to` or `source` target must not itself appear as a `from` or `destination` elsewhere in the file (the CI Redirect Linter will block either case).
-- **Ordering check: (for `netlify.toml` files only)** new entries are above CATCH ALLS and in a reasonable spot relative to more-general wildcards.
+- **Self-redirect check:** `source` and `destination` must not be equal.
+- **Chain check:** the `destination` must not itself appear as a `source` elsewhere in the file (the CI Redirect Linter will block either case).
 - **Style check:** indentation and field order match the surrounding entries.
 
-## Step 7: Regenerate docs-site redirect aggregates (docs-site only)
+## Step 7: Regenerate the docs-site redirect aggregates
 
-If the project's JSON redirect file is in `platform/docs-site/src/redirects/` (i.e., the project has migrated to docs-site), you must regenerate the aggregate files after editing the per-project JSON. Skip this step entirely for `docs-nextjs` or `netlify.toml`-only changes.
+After editing a per-project JSON file in `platform/docs-site/src/redirects/`, you must regenerate the aggregate files.
 
-**Why this matters:** docs-site serves soft redirects (page renames, no `force: true`) from a generated flat aggregate — `all-redirects.json` — read directly by the Netlify edge function at request time. The per-project JSON files are not read at runtime for soft redirects; only the aggregate is. If you edit `compass-redirects.json` but do not regenerate, the redirect will never fire in production — the old URL returns a 404 with no error anywhere in the pipeline. `docs-nextjs` does not have this aggregate, so the step is not needed there.
+**Why this matters:** docs-site serves soft redirects (page renames, no `force: true`) from a generated flat aggregate — `all-redirects.json` — read directly by the Netlify edge function at request time. The per-project JSON files are not read at runtime for soft redirects; only the aggregate is. If you edit `compass-redirects.json` but do not regenerate, the redirect will never fire in production — the old URL returns a 404 with no error anywhere in the pipeline.
 
 Run from `platform/docs-site/`:
 
@@ -210,6 +188,8 @@ pnpm generate:redirects
 ```
 
 This regenerates two auto-generated files — `src/redirects/all-redirects.ts` (static-import barrel for the Next.js app) and `src/redirects/all-redirects.json` (flattened data array for the edge function). Do not hand-edit either file; always regenerate via the script.
+
+The repo's pre-commit hook runs this automatically and stages both files whenever a `*-redirects.json` is staged, so a normal commit covers it. Run it yourself when committing with `--no-verify`, or to confirm the output before committing.
 
 Include both regenerated files in the PR alongside the edited per-project JSON. Verify with `git status` that only `all-redirects.ts` and `all-redirects.json` changed (beyond your intended edits) — if other files show unexpected changes, investigate before committing.
 
@@ -221,4 +201,4 @@ Report to the user:
 - Each redirect block added, with its destination section and version.
 - Any ambiguities that required user confirmation.
 - Any cases where no redirect was needed and why.
-- Whether `all-redirects.ts` and `all-redirects.json` were regenerated (docs-site projects only), and a reminder to include them in the commit.
+- Whether `all-redirects.ts` and `all-redirects.json` were regenerated, and a reminder to include them in the commit.
