@@ -1,0 +1,57 @@
+# Security-scan manifest for the Go driver docset. Conforms to
+# references/SCHEMA.md.
+
+docset: golang
+# Verified against DOCSP Jira components ("Golang", "Drivers").
+component:
+  - "Golang"
+  - "Drivers"
+
+docs:
+  path: content/golang/upcoming
+
+security_considerations: []
+
+# Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built Go driver AST.
+  - directive: warning
+    phrases:
+      - "your application insecure"
+      - "in a production environment"
+      - "validate input"
+      - "only with TLS connections"
+      - "an attacker can inject"
+  - directive: important
+    phrases:
+      - "secure your MongoDB server from malicious attacks"
+
+validation:
+  known_intentional:
+    - page: crud/tutorial-web-application.txt
+      pattern: >-
+        The aggregation endpoint handler (web-application/web-app-endpoints.go)
+        binds an arbitrary user-supplied aggregation pipeline from the request
+        body (c.ShouldBindJSON(&pipeline)) and passes it directly to
+        Aggregate() without validation.
+      caveat: >-
+        Same-page `.. warning::` — "The aggregation endpoint in this tutorial
+        allows users to run any aggregation pipeline. In a production
+        environment, you should limit the types of operations and validate
+        input to prevent potential security issues or performance problems."
+    - page: data-formats/extended-json.txt
+      pattern: >-
+        bson.UnmarshalExtJSON() JSON-to-BSON conversion examples.
+      caveat: >-
+        Page carries the shared json-bson-injection-warning callout — "an
+        attacker can inject operators or unexpected field values ... validate
+        input"; examples use static literals, not untrusted input.
+    - page: security/authentication/ldap.txt
+      pattern: >-
+        PLAIN SASL example building a mongodb:// URI with authMechanism=PLAIN
+        (and the equivalent Credential struct) and no tls=true.
+      caveat: >-
+        Preceding `.. warning::` — "This authentication mechanism sends the
+        password to the server in plaintext, so use this mechanism only with TLS
+        connections."

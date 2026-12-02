@@ -1,0 +1,59 @@
+# Security-scan manifest for the MongoDB Spark Connector docset. Conforms to
+# references/SCHEMA.md.
+
+docset: spark-connector
+# Verified Jira components for this docset.
+component:
+  - "Spark Connector"
+  - "Drivers"
+
+docs:
+  path: content/spark-connector/upcoming
+
+# No environment-variable idiom for connection strings in this docset.
+disable_universal: [U-7]
+
+security_considerations:
+
+  - id: spark-connector-convertjson-validates-untrusted-input
+    # Grounded in batch-mode/batch-write-config.txt and streaming-mode/streaming-write-config.txt.
+    rule: >-
+      The convertJson write-configuration property (convertJson=any or
+      objectOrArrayOnly) parses string field values as extended JSON and converts
+      them to BSON. Examples that set it must not parse JSON that originates from
+      untrusted input without type-checking and validating it first; prose that
+      recommends convertJson for untrusted input without that caveat is a
+      counter-best-practice finding. Extends universal U-2 to the connector's
+      convertJson option.
+    applies_to: ["batch-write-config", "streaming-write-config", "connection.uri"]
+    category: insecure_code_example
+    severity: Medium
+
+  - id: spark-connector-aggregation-pipeline-untrusted-input
+    # Grounded in batch-mode/batch-read-config.txt and streaming-mode/streaming-read-config.txt.
+    rule: >-
+      Examples that set the aggregation.pipeline read option must not build the
+      pipeline (especially $function, $where, $accumulator, or mapReduce stages)
+      by concatenating or interpolating untrusted input into the extended JSON
+      string. Extends universal U-3 to the connector's aggregation.pipeline
+      option.
+    applies_to: ["batch-read-config", "streaming-read-config", "connection.uri"]
+    category: insecure_code_example
+    severity: High
+
+  - id: spark-connector-keystore-passwords-not-command-line-args
+    # Grounded in tls.txt and faq.txt; external spec CWE-214.
+    rule: >-
+      TLS/SSL configuration examples must not pass JVM trust-store or key-store
+      passwords as plaintext command-line -D...Password system properties
+      (visible to other local processes) without a caveat; examples should
+      reference a protected mechanism or note the exposure. Extends the
+      universal baseline with a [general] least-exposure principle grounded in
+      CWE-214.
+    applies_to: ["tls", "faq"]
+    category: counter_best_practice_advice
+    severity: Low
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers: []

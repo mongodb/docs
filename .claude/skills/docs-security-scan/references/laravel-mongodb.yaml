@@ -1,0 +1,75 @@
+# Security-scan manifest for the Laravel MongoDB integration docset.
+# Conforms to references/SCHEMA.md.
+
+docset: laravel-mongodb
+# Matches the verified Jira component list for this docset.
+component:
+  - "Laravel"
+  - "PHP"
+  - "Drivers"
+
+docs:
+  path: content/laravel-mongodb/upcoming
+
+security_considerations:
+
+  - id: laravel-validate-input-before-where-raw
+    # Grounded in interact-data/query-builder.txt and client-libraries-best-practices.txt.
+    rule: >-
+      Examples that pass input into the MongoDB Query API — whereRaw(), the
+      where() array-value (operator document) signature, or a native
+      collection find()/findOne()/updateOne()/deleteOne() filter — must
+      validate and type-check untrusted input first (for example with
+      $request->validate()), or use the query builder's typed signatures.
+      Examples must not pass a request payload straight into a raw query.
+      Extends universal U-2 to Laravel MongoDB's whereRaw and native query API.
+    applies_to: ["query-builder", "query", "interact-data", "backend-service-tutorial", "aggregation-builder", "Array Values"]
+    category: insecure_code_example
+    severity: High
+
+  - id: laravel-mass-assignment-fillable
+    # Grounded in model-data/model-class.txt.
+    rule: >-
+      Examples that mass-assign request data (create(), fill(), or update()
+      with an array) must restrict writable fields with $fillable (preferred)
+      or $guarded, rather than passing a whole request payload to a model with
+      no allowlist. Grounded in the docset's own mass-assignment guidance.
+    applies_to: ["model-class", "Mass Assignment", "model-data", "get-started", "application-tutorial"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  - id: laravel-password-hashed-not-plaintext
+    # Grounded in integrations/user-authentication.txt and includes/auth/AuthUser.php.
+    rule: >-
+      Examples that define a user or auth model must store passwords hashed
+      (for example a 'password' => 'hashed' cast) and must hide sensitive
+      fields such as password and remember_token from serialization, rather
+      than storing or returning plaintext passwords.
+    applies_to: ["user-authentication", "auth", "User Authentication", "tutorial"]
+    category: insecure_code_example
+    severity: Medium
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built Laravel MongoDB AST.
+  - directive: note
+    phrases:
+      - "for testing purposes, you can set the following options"
+      - "in a production environment might make your application insecure"
+  - directive: important
+    phrases:
+      - "we recommend that your MongoDB deployment use valid certificates"
+
+validation:
+  known_intentional:
+    - page: connect/tls.txt
+      pattern: >-
+        Prose and note describing tlsAllowInvalidCertificates,
+        tlsAllowInvalidHostnames, and tlsInsecure set to true to disable
+        certificate validation.
+      caveat: >-
+        Same-page `.. note::` — "For testing purposes, you can set the
+        following options to true to disable validation" and "Specifying
+        these options in a production environment might make your application
+        insecure."

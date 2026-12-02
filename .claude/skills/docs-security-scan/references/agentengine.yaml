@@ -1,0 +1,83 @@
+# Security-scan manifest for the MongoDB Atlas Agent Engine docset. Conforms to
+# references/SCHEMA.md.
+
+docset: agentengine
+# No Agent Engine component exists; per DOCSP-65565, tickets use Magenta.
+component: "Magenta"
+
+docs:
+  path: content/agentengine
+
+security_considerations:
+
+  - id: agentengine-credentials-from-env-or-secret-manager
+    # Grounded in deploy/ci-cd.txt and add-features/memory-only.txt.
+    rule: >-
+      Examples that handle credentials should obtain them from environment
+      variables, a .env file excluded from version control, or the platform
+      secret manager (agentengine secret set, stored in AWS Secrets Manager),
+      not inline them in source, agent.yaml, pipeline files, or a client
+      config file. Prose that recommends committing a secret, writing it
+      inline, or passing a client secret as a command-line argument is a
+      counter-best-practice finding. A placeholder-only value (e.g.
+      <access-token>) in a reference or configuration example is acceptable.
+    applies_to: ["build", "deploy", "add-features", "migrate", "manage",
+                 "remote-mcp", "memory", "provision-secrets", "ci-cd",
+                 "environment-variables"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  - id: agentengine-service-account-least-privilege
+    # Grounded in api-keys-service-accounts.txt.
+    rule: >-
+      Examples and prose that create or scope service accounts should assign
+      the narrowest role that meets the task. The docset documents
+      PROJECT_READ_ONLY and ORG_READ_ONLY for accounts that do not invoke
+      agents. Prose or examples that default to PROJECT_OWNER or ORG_OWNER
+      where a narrower role suffices are candidates. Extends universal U-5 to
+      the service-account surface.
+    applies_to: ["api-keys-service-accounts", "service-account", "ci-cd",
+                 "memory", "project-org-workspace"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  - id: agentengine-db-user-least-privilege
+    # Grounded in includes/limitations/security-limits.rst ("Database Access").
+    rule: >-
+      Atlas connection guidance should not present a cluster-wide grant without
+      noting its scope. agentengine atlas setup grants readWriteAnyDatabase;
+      the docset says to create a narrower database user for scoped access.
+      Prose that presents the broad grant as the default without noting the
+      narrower option is a candidate. Extends universal U-5 to the Atlas
+      database-user surface.
+    applies_to: ["atlas-setup", "database-user", "limitations", "security"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  - id: agentengine-custom-artifact-source-https
+    # Grounded in cli/custom-artifact-source.txt ("Security" section).
+    rule: >-
+      Custom artifact source examples must use https:// URLs and must not
+      attempt to disable TLS verification. The CLI has no --insecure or
+      --cacert flag and relies on the OS certificate trust store. Extends
+      universal U-1 and U-4 to the artifact-source configuration.
+    applies_to: ["custom-artifact-source", "public-artifacts",
+                 "install-authenticate", "artifact"]
+    category: insecure_code_example
+    severity: Medium
+
+  - id: agentengine-egress-no-open-allowlist
+    # Grounded in network-egress.txt and add-features/memory-only.txt.
+    rule: >-
+      Egress and IP-access examples should prefer deny_all or allow_list over
+      allow_all, and must not add 0.0.0.0/0 to an IP access list. An example
+      that shows allow_all or the --open-egress flag should note that it opens
+      all outbound access. Extends universal U-4 to the egress surface.
+    applies_to: ["network-egress", "egress", "memory-only", "create-project",
+                 "atlas-setup"]
+    category: insecure_code_example
+    severity: Medium
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers: []

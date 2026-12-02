@@ -1,0 +1,56 @@
+# Security-scan manifest for the Mongoid ODM docset. Conforms to
+# references/SCHEMA.md.
+
+docset: mongoid
+# Verified Jira components. The component name carries a trailing space in Jira.
+component:
+  - "Ruby / Mongoid "
+  - "Drivers"
+
+docs:
+  path: content/mongoid/upcoming
+
+security_considerations:
+
+  - id: mongoid-tls-cipher-suite-not-weakened
+    # Grounded in the TLS context hook example in connect.txt.
+    rule: >-
+      Examples that customize the TLS cipher suite through
+      Mongo.tls_context_hooks must not restrict the connection to legacy or
+      non-AEAD ciphers (such as AES256-SHA) without a caveat; prefer the
+      driver's secure defaults. Extends universal U-4 to the
+      Mongo.tls_context_hooks API documented on the connect page.
+    applies_to: ["connect", "tls"]
+    category: insecure_code_example
+    severity: Low
+
+  - id: mongoid-least-privilege-db-roles
+    # Grounded in includes/configuration/sample-config-options.yml (roles option).
+    rule: >-
+      Examples and prose that configure the roles option should grant the
+      minimum privileges required, not a broad role such as dbOwner or root,
+      unless the surrounding context justifies it. Extends universal U-5 to
+      Mongoid's connection configuration options.
+    applies_to: ["connect", "configuration"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built Mongoid AST.
+  - directive: warning
+    phrases:
+      - "in a production environment is insecure"
+
+validation:
+  known_intentional:
+    - page: encryption.txt
+      pattern: >-
+        The rewrap_many_data_key example inlines KMS provider credentials
+        (aws accessKeyId and secretAccessKey placeholders) and uses a local
+        CMK.
+      caveat: >-
+        Same-page warning — "Using a local CMK in a production environment is
+        insecure. For production environments, use a remote key management
+        service to create and store your CMK."
