@@ -33,7 +33,7 @@ In the example:
   - ``linearFillPrice`` as a target field to be filled.
 
     - ``{ $linearFill: "$price" }`` is the value for the
-      ``linearFillPrice`` field. :group:`$linearFill` fills missing
+      ``linearFillPrice`` field. :window:`$linearFill` fills missing
       ``price`` values using |linear-interpolation| based on the
       surrounding ``price`` values in the sequence.
 
@@ -41,7 +41,7 @@ In the example:
 
     - ``{ $locf: "$price" }`` is the value for the ``locfPrice`` field.
       ``locf`` stands for last observation carried forward.
-      :group:`$locf` fills missing ``price`` values with the value from
+      :window:`$locf` fills missing ``price`` values with the value from
       the previous document in the sequence.
 
 Example output:
