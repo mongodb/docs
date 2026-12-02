@@ -140,6 +140,11 @@ const tocData: TocItem[] = [
     url: '/docs/atlas/security/ip-access-list',
   },
   {
+    label: 'Atlas Network Protection Layer',
+    contentSite: 'cloud-docs',
+    url: '/docs/atlas/security/network-protection-layer',
+  },
+  {
     label: 'Network Peering',
     contentSite: 'cloud-docs',
     url: '/docs/atlas/security-vpc-peering',

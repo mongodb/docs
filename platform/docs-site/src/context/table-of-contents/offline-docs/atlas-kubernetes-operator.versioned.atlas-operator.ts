@@ -48,7 +48,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/migrate-parameter-to-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -139,7 +139,7 @@ export const toc: L1TocItem[] = [
             contentSite: 'atlas-operator',
             url: '/docs/atlas/operator/:version/ak8so-dry-run',
             versions: {
-              includes: ['current', 'upcoming', 'v2.8', 'v2.9'],
+              includes: ['current', 'upcoming', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
             },
           },
           {
@@ -239,7 +239,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlascustomrole-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -247,7 +247,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlasipaccesslist-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.7', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.7', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -255,7 +255,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlasnetworkcontainer-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -263,7 +263,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlasnetworkpeering-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -276,7 +276,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlasprivateendpoint-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.6', 'v2.7', 'v2.8', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -299,7 +299,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'atlas-operator',
                 url: '/docs/atlas/operator/:version/atlasthirdpartyintegration-custom-resource',
                 versions: {
-                  includes: ['current', 'upcoming', 'v2.9'],
+                  includes: ['current', 'upcoming', 'v2.9', 'v2.17', 'v2.18'],
                 },
               },
               {
@@ -362,7 +362,7 @@ export const toc: L1TocItem[] = [
             contentSite: 'atlas-operator',
             url: '/docs/atlas/operator/:version/flex-to-dedicated-migration',
             versions: {
-              includes: ['current', 'upcoming'],
+              includes: ['current', 'upcoming', 'v2.17', 'v2.18'],
             },
           },
           {

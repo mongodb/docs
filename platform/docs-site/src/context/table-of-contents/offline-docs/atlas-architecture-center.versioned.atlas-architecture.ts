@@ -487,6 +487,11 @@ export const toc: L1TocItem[] = [
                 collapsible: true,
                 items: [
                   {
+                    label: 'Agentic Care Coordination',
+                    contentSite: 'atlas-architecture',
+                    url: '/docs/atlas/architecture/:version/solutions-library/agentic-care-coordination',
+                  },
+                  {
                     label: 'Agentic Claims Processing',
                     contentSite: 'atlas-architecture',
                     url: '/docs/atlas/architecture/:version/solutions-library/insurance-agentic-claims',
@@ -786,6 +791,11 @@ export const toc: L1TocItem[] = [
                     label: 'Mandate Ledger for Agentic Commerce',
                     contentSite: 'atlas-architecture',
                     url: '/docs/atlas/architecture/:version/solutions-library/retail-agentic-commerce',
+                  },
+                  {
+                    label: 'Memory Data Layer For Multi Agent Retail Advisor',
+                    contentSite: 'atlas-architecture',
+                    url: '/docs/atlas/architecture/:version/solutions-library/retail-multi-agent-advisor',
                   },
                 ],
               },

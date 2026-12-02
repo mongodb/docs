@@ -332,6 +332,11 @@ export const toc: L1TocItem[] = [
                 url: '/docs/atlas/security/ip-access-list',
               },
               {
+                label: 'Atlas Network Protection Layer',
+                contentSite: 'cloud-docs',
+                url: '/docs/atlas/security/network-protection-layer',
+              },
+              {
                 label: 'Network Peering',
                 contentSite: 'cloud-docs',
                 collapsible: true,
@@ -646,6 +651,11 @@ export const toc: L1TocItem[] = [
                     label: 'Explain Slow Queries',
                     contentSite: 'docs',
                     url: '/docs/:version/tutorial/explain-slow-queries',
+                  },
+                  {
+                    label: 'Projection and Query Performance',
+                    contentSite: 'docs',
+                    url: '/docs/:version/core/project-optimization',
                   },
                   {
                     label: 'Database Profiler',

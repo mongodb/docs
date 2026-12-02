@@ -411,7 +411,7 @@ export const toc: L1TocItem[] = [
                     contentSite: 'mck',
                     url: '/docs/kubernetes/:version/tutorial/secure-oidc-auth',
                     versions: {
-                      includes: ['current', 'upcoming', 'v1.15'],
+                      includes: ['current', 'upcoming'],
                     },
                   },
                 ],
@@ -457,7 +457,7 @@ export const toc: L1TocItem[] = [
                     contentSite: 'mck',
                     url: '/docs/kubernetes/:version/tutorial/manage-database-users-oidc',
                     versions: {
-                      includes: ['current', 'upcoming', 'v1.15'],
+                      includes: ['current', 'upcoming'],
                     },
                   },
                 ],
@@ -596,7 +596,7 @@ export const toc: L1TocItem[] = [
                     contentSite: 'mck',
                     url: '/docs/kubernetes/:version/tutorial/multi-cluster-secure-oidc-auth',
                     versions: {
-                      includes: ['current', 'upcoming', 'v1.15'],
+                      includes: ['current', 'upcoming'],
                     },
                   },
                 ],
@@ -854,7 +854,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'mck',
                 url: '/docs/kubernetes/:version/reference/mongodb-role-specification',
                 versions: {
-                  includes: ['current', 'upcoming', 'v1.15'],
+                  includes: ['current', 'upcoming'],
                 },
               },
               {
