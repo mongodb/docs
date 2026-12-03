@@ -1126,6 +1126,11 @@ export const toc: L1TocItem[] = [
                 url: '/docs/ops-manager/:version/tutorial/mongodb-agent-functions',
               },
               {
+                label: 'Binary Paths',
+                contentSite: 'ops-manager',
+                url: '/docs/ops-manager/:version/tutorial/access-binaries-stable-paths',
+              },
+              {
                 label: 'Settings',
                 contentSite: 'ops-manager',
                 url: '/docs/ops-manager/:version/reference/mongodb-agent-settings',
