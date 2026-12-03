@@ -9,7 +9,7 @@ Inspect Agent Execution Traces
    :values: tutorial
 
 .. meta::
-   :description: Learn how to inspect execution traces on the MongoDB Agentic AI Platform. View sessions, runs, and steps to debug latency and errors.
+   :description: Learn how to inspect execution traces on the MongoDB Agentic AI Platform. View sessions, runs, and steps to debug latency and errors, and export traces to observability tools.
    :keywords: observability, debugging, sessions, runs, steps, arize
 
 .. contents:: On this page
@@ -305,6 +305,98 @@ find the specific step responsible:
   review". High review time means the run was paused in the
   human-in-the-loop review queue, not actually running slowly. To
   learn more, see :ref:`agent-engine-human-in-the-loop`.
+
+Tracing Best Practices
+----------------------
+
+The following sections describe practices for obtaining reliable traces
+without exposing sensitive data or adding unnecessary overhead.
+
+Model One Trace per User Request
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each trace should represent one top-level agent execution or user
+request. Within a trace, create spans for meaningful operations,
+such as agent and workflow steps, model calls, tool calls, retrieval,
+and memory reads and writes.
+
+Avoid creating a separate trace for each internal operation. Doing
+so can make it harder to reconstruct an agent's actions for a single request.
+
+Preserve Trace Context
+~~~~~~~~~~~~~~~~~~~~~~
+
+Preserve World Wide Web Consortium (W3C) trace context across every
+component that handles a request. When
+context propagates across the request path, the platform links the
+spans for a single request into one trace. Without this context, each component
+records a separate trace, and you might not be able to reconstruct the full request.
+
+Use Standard Attributes
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Use standard OpenTelemetry, OpenInference, and generative AI (GenAI) attributes, such
+as ``service.name``, ``session.id``, and ``execution.id``. Include
+attributes for model identity, token usage, and tool name. Standard
+attributes help tracing backends and other tools interpret your spans
+without custom mapping. Because semantic conventions for GenAI
+continue to evolve, review your attribute choices when you upgrade
+your instrumentation libraries.
+
+To correlate traces with logs, match ``trace_id`` and ``span_id``
+values to execution logs. Log entries carry execution and session
+identifiers, so you can search runtime logs by the same values that
+appear in a trace. To learn more about runtime logs, see
+:ref:`agent-engine-monitor`.
+
+Limit Sensitive Data in Traces
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Prompt, completion, tool, retrieval, and memory content can contain
+sensitive data. Capture metadata by default, and make prompt and
+completion capture an explicit opt-in. Redact or hash sensitive
+fields before you export data.
+
+To limit overhead, avoid high-cardinality attributes such as raw user
+or request identifiers. High-cardinality attributes increase storage
+cost and make traces harder to group and compare.
+
+Sample Based on Environment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Configure sampling settings for each environment. Use always-on sampling in
+development and QA environments so that every trace is available
+while you debug. In production environments, use parent-based sampling so that
+spans inherit the sampling decision of their parent.
+
+Add Custom Spans for Important Work
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Framework auto-instrumentation handles standard LangChain and
+LangGraph operations. Add custom spans only for important
+application-specific work.
+
+The following code example uses Python to add a span named ``"custom_operation"``
+to the trace. This span records the value of the ``execution_id`` in an
+attribute named ``"execution.id"``.
+
+.. code-block:: python
+
+   with tracer.start_as_current_span("custom_operation") as span:
+       span.set_attribute("execution.id", execution_id)
+
+Export Traces to External Backends
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+You can export spans to an external tracing backend by using the
+OpenTelemetry Protocol (OTLP). You can enable OTLP exports and configure its
+settings on a project level. Exporting is off by default and requires an
+HTTPS endpoint. To configure an export, see
+:ref:`Export Traces to Arize <agentic-platform-inspect-traces-export>`.
+
+External delivery might be best-effort. If the platform drops spans,
+a trace might be incomplete. Use tracing health metrics to determine
+whether dropped spans affect your traces.
 
 .. _agentic-platform-inspect-traces-export:
 

@@ -1,8 +1,8 @@
 .. _agent-engine-monitor:
 
-=================
-Monitor the Agent
-=================
+=================================
+Monitor Agent Health and Activity
+=================================
 
 .. facet::
    :name: genre
@@ -24,7 +24,7 @@ Overview
 In this guide, you can learn how to monitor your agent's performance and
 your deployment's health. 
 
-Agent sandboxes produce logs during execution that you can use to
+Agent pods produce logs during execution that you can use to
 monitor agent behavior and diagnose issues. You can retrieve these logs
 in the following ways:
 
@@ -38,13 +38,10 @@ in the following ways:
 
 To check the :ref:`live health of your deployed agent
 <agent-engine-monitor-workspace-health>`, use the ``agentengine status`` command or the
-workspace health card in the {+platform-short+} UI.
+workspace health card in the platform UI.
 
 To debug latency or unexpected behavior in a specific agent run, see
 :ref:`agent-engine-inspect-traces`.
-
-To learn how to view usage and health metrics for your project and
-workspaces, see :ref:`agent-engine-monitoring-ui`.
 
 .. _agent-engine-monitor-runtime-logs:
 
@@ -54,29 +51,7 @@ View Agent Runtime Logs
 The {+mdb-ai-platform+} captures stdout/stderr output, ``print()``
 statements, ``logging`` calls, and framework debug output from
 your deployed agents and stores them in S3. You can retrieve these logs
-by using the {+platform-short+} UI, the API, or the CLI.
-
-.. _agent-engine-monitor-runtime-logs-ui:
-
-Use the UI
-~~~~~~~~~~
-
-To view logs on the UI, perform the following steps:
-
-1. Select :guilabel:`Workspaces` from the left navigation bar
-   and click the workspace you want to view.
-#. Click the :guilabel:`Logs` tab to open an interactive log
-   viewer.
-#. Adjust the period of time you want to view by selecting the
-   :guilabel:`15m`, :guilabel:`1h`, or :guilabel:`6h` button.
-   You can also change the time zone by using the time zone selector.
-   To view logs for a longer period of time, use the
-   :ref:`log export feature <agent-engine-monitor-log-export>`.
-#. Select options from the :guilabel:`Level`, :guilabel:`Source`, and
-   :guilabel:`Service` dropdown menus to filter the logs. Then, click
-   :guilabel:`Search` to apply the filters. Level and source
-   filters return exact matches, so selecting ``INFO`` returns only
-   ``INFO`` entries, not ``INFO`` and higher severities.
+by using the API or the CLI.
 
 .. _agent-engine-monitor-runtime-logs-api:
 
@@ -87,10 +62,18 @@ Query agent runtime logs by using the following endpoint:
 
 .. code-block:: none
 
-   GET /api/v1/projects/{id}/agent-logs
+   GET /api/v1/agent-logs
 
-Pass the object ID of the project to query as the ``{id}`` value.
-The caller must belong to that project's organization.
+The following header is required:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Header
+     - Description
+   * - ``X-Project-ID``
+     - The ObjectID of the project to query. Must belong to the caller's organization.
 
 The following query parameters are available:
 
@@ -106,15 +89,13 @@ The following query parameters are available:
      - Workspace identifier to retrieve logs for.
    * - ``start_time``
      - No
-     - RFC3339 start time. Defaults to one hour ago. The range between
-       ``start_time`` and ``end_time`` cannot exceed six hours.
+     - RFC3339 start time. Defaults to one hour ago.
    * - ``end_time``
      - No
      - RFC3339 end time. Defaults to now.
    * - ``level``
      - No
-     - Log level to match exactly. This parameter accepts
-       ``DEBUG``, ``INFO``, ``WARNING``, or ``ERROR``.
+     - Minimum log level to return: ``DEBUG``, ``INFO``, ``WARNING``, or ``ERROR``.
    * - ``execution_id``
      - No
      - Filter by execution ID (exact match).
@@ -123,36 +104,24 @@ The following query parameters are available:
      - Filter by session ID (exact match).
    * - ``source``
      - No
-     - Filter by log source: ``stdout``, ``stderr``,
-       ``python-logging``, or ``node-logging``.
+     - Filter by log source: ``stdout``, ``stderr``, or ``python-logging``.
    * - ``service``
      - No
-     - Filter by service: ``agent`` or ``tool``.
+     - Filter by service: ``agent-execution-runtime`` or ``tool-executor``.
    * - ``search``
      - No
-     - Case-insensitive substring match on the ``message`` or ``bootId``
-       field.
+     - Case-insensitive substring match on the ``message`` field.
    * - ``limit``
      - No
      - Maximum number of entries to return. Defaults to ``500``, maximum ``5000``.
    * - ``cursor``
      - No
      - Opaque pagination cursor returned by a previous response.
-   * - ``order``
-     - No
-     - Sort order for results. This parameter accepts ``asc`` or
-       ``desc``. Defaults to ``asc``.
-   * - ``tail``
-     - No
-     - Boolean that specifies whether to return the most recent entries
-       instead of paginating from the start of the time range. Cannot be
-       combined with the ``cursor`` parameter.
 
 Results are paginated by using a cursor. Each response includes a
-``nextCursor`` field, unless the response is the last page,
-and a ``hasMore`` boolean. To retrieve the following page, pass the
-value of ``nextCursor`` as the ``cursor`` parameter in your next
-request.
+``nextCursor`` field and a ``hasMore`` boolean. Pass the value of
+``nextCursor`` as the ``cursor`` parameter in your next request to
+retrieve the following page.
 
 Each log entry in the ``logs`` array contains the following fields:
 
@@ -169,24 +138,17 @@ Each log entry in the ``logs`` array contains the following fields:
    * - ``message``
      - Log message content.
    * - ``source``
-     - Origin of the log: ``stdout``, ``stderr``, ``python-logging``, or
-       ``node-logging``.
+     - Origin of the log: ``stdout``, ``stderr``, or ``python-logging``.
    * - ``service``
      - Service that produced the log.
-   * - ``tenantId``
-     - Tenant that owns the running agent.
    * - ``executionId``
      - Execution associated with the log entry.
    * - ``sessionId``
      - Session associated with the log entry.
    * - ``workspaceId``
      - Workspace associated with the log entry.
-   * - ``traceId``
-     - Trace identifier associated with the log entry.
-   * - ``bootId``
-     - Identifier for the pod boot that produced the log entry.
    * - ``logger``
-     - Logger name, if the log originated from a ``logging`` call.
+     - Python logger name, if the log originated from a ``logging`` call.
    * - ``podName``
      - Kubernetes pod that produced the log.
    * - ``fields``
@@ -203,12 +165,10 @@ Use the following CLI command to retrieve agent runtime logs:
 
    agentengine logs [flags]
 
-The command resolves the workspace from the current directory's
-``.agentengine/`` state file. To target a different workspace,
-pass either the ``--context`` flag with a named context, or pass
-the ``--workspace-id`` flag together with ``--project-id``,
-``--org-id``, and ``--base-url``. For more information about
-managing workspaces, see :ref:`agent-engine-manage-workspaces`.
+The command resolves the workspace from the current directory's ``.agentengine/``
+state file. Use ``--workspace-id`` to target a specific workspace explicitly.
+For more information about managing workspaces, see
+:ref:`agent-engine-manage-workspaces`.
 
 The following flags are available:
 
@@ -223,16 +183,14 @@ The following flags are available:
    * - ``--execution-id``
      - Filter by execution ID.
    * - ``--source``
-     - Filter by source sandbox: ``agent`` or ``tool``. Accepts a
-       comma- or space-separated list.
+     - Filter by source service: ``aer`` or ``tool-pod``.
    * - ``--level``
-     - Log level to match exactly: ``debug``, ``info``, ``warn``, or
-       ``error``. Accepts a comma- or space-separated list.
+     - Minimum log level: ``debug``, ``info``, ``warn``, or ``error``.
    * - ``--grep``
      - Case-insensitive substring search on log messages. Not a glob or regex.
    * - ``--since``
      - Start time as a duration (for example, ``30m``, ``2h``) or RFC3339 timestamp.
-       Defaults to ``1h``. Maximum ``6h``.
+       Defaults to ``1h``.
    * - ``--until``
      - End time as a duration or RFC3339 timestamp. Defaults to now.
    * - ``--tail``
@@ -246,21 +204,9 @@ The following flags are available:
    * - ``--json``
      - Output logs as JSON instead of human-readable format.
    * - ``--workspace-id``
-     - Workspace ID to target. Must be combined with ``--project-id``,
-       ``--org-id``, and ``--base-url``, or used in a directory with a
-       registered workspace.
-   * - ``--project-id``
-     - Project ID. Used with ``--workspace-id``.
-   * - ``--org-id``
-     - Organization ID. Used with ``--workspace-id``.
-   * - ``--base-url``
-     - Platform base URL. Used with ``--workspace-id``.
-   * - ``--workspace``
-     - In a monorepo, selects a specific workspace by name from the root
-       ``agent.yaml``.
+     - Override the platform workspace ID.
    * - ``--context``
-     - Named platform target to use instead of a workspace ID. Run
-       ``agentengine context list`` to see your available contexts.
+     - Named local context from the ``.agentengine/state.json`` file.
 
 Examples
 ````````
@@ -279,12 +225,11 @@ The following command tails live logs as they are written:
 
    agentengine logs --follow
 
-The following command retrieves only error-level logs from the agent sandbox
-service:
+The following command retrieves only error-level logs from the agent execution runtime (AER) service:
 
 .. code-block:: sh
 
-   agentengine logs --source agent --level error
+   agentengine logs --source aer --level error
 
 The following command searches for a substring in logs from the last 30 minutes:
 
@@ -298,104 +243,13 @@ The following command retrieves all logs from the last six hours:
 
    agentengine logs --all --since 6h
 
-.. _agent-engine-monitor-log-export:
-
-Export Raw Runtime Logs
------------------------
-
-To view runtime logs for a period longer than six hours,
-you can export the raw logs for either the agent or tool service.
-Exported logs include up to 24 hours of data, and you can
-download them as a gzip-compressed JSON Lines file.
-
-Use the UI
-~~~~~~~~~~
-
-To export raw runtime logs from the UI, perform the following
-steps:
-
-1. Select :guilabel:`Workspaces` from the left navigation bar
-   and click the workspace you want to view.
-#. Click the :guilabel:`Logs` tab to open an interactive log
-   viewer.
-#. Click :guilabel:`Export` to open the raw export dialog.
-#. From the :guilabel:`Service` dropdown menu, select :guilabel:`Agent`
-   or :guilabel:`Tool`.
-#. From the :guilabel:`Time period` dropdown menu, select a preset
-   range of the previous 6, 12, or 24 hours, or specify a custom
-   range. A custom range cannot exceed 24 hours. Then, choose
-   your time zone from the :guilabel:`Time zone` dropdown menu.
-#. Click :guilabel:`Export` to download the log file.
-
-Use the CLI
-~~~~~~~~~~~
-
-Use the following CLI command to export raw runtime logs:
-
-.. code-block:: sh
-
-   agentengine logs export --service <agent|tool> [flags]
-
-The following flags are available:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 75
-
-   * - Flag
-     - Description
-   * - ``--service``
-     - *(Required)* Runtime service to export. You can specify ``agent`` or ``tool``.
-   * - ``--since``
-     - Start time, which you can pass as a duration or RFC3339
-       timestamp. Defaults to ``24h``. The range between the ``--since``
-       and ``--until`` values cannot exceed 24 hours.
-   * - ``--until``
-     - End time as a duration or RFC3339 timestamp. Defaults to the current time.
-   * - ``-o``, ``--output``
-     - Output file path. Defaults to
-       ``agent-logs-<service>-<end-time>.jsonl.gz``. The command does
-       not overwrite an existing file at this path.
-   * - ``--workspace-id``
-     - Workspace ID to target. Must be combined with ``--project-id``,
-       ``--org-id``, and ``--base-url``, or used in a directory with a
-       registered workspace.
-   * - ``--project-id``
-     - Project ID. Used with ``--workspace-id``.
-   * - ``--org-id``
-     - Organization ID. Used with ``--workspace-id``.
-   * - ``--base-url``
-     - Platform base URL. Used with ``--workspace-id``.
-   * - ``--workspace``
-     - In a monorepo, selects a specific workspace by name from the root
-       ``agent.yaml``.
-   * - ``--context``
-     - Named platform target to use instead of a workspace ID. Run
-       ``agentengine context list`` to see your available contexts.
-
-The command writes the download atomically, so an unsuccessful or
-interrupted export does not leave a partial file at the destination.
-
-The following command exports the previous 24 hours of agent service logs:
-
-.. code-block:: sh
-
-   agentengine logs export --service agent
-
-The following command exports six hours of tool service logs to a
-specified file:
-
-.. code-block:: sh
-
-   agentengine logs export --service tool --since 6h --output logs.jsonl.gz
-
 .. _agent-engine-monitor-log-format:
 
 Log Format
 ----------
 
-Agent sandboxes emit logs as structured JSON records. The
-following table describes the fields in each record:
+Agent pods emit logs as structured JSON records. The following table describes
+the fields in each record:
 
 .. list-table::
    :header-rows: 1
@@ -417,7 +271,8 @@ following table describes the fields in each record:
      - Human-readable log message text
 
    * - ``service``
-     - Source of the log, which can be ``agent`` or ``tool``
+     - Pod kind that emitted the log, which can be ``Agent Execution Runtime`` or
+       ``Tool Execution Runtime``
 
    * - ``tenantId``
      - Identifier for the tenant that owns the running agent
@@ -471,7 +326,7 @@ The {+mdb-ai-platform+} records a structured event log for each deployment,
 capturing every state transition from creation through completion. You can use
 the deploy event log to trace deployment behavior, investigate failures, and
 verify that expected lifecycle transitions occurred. You can access the event
-log by using the {+platform-short+} UI, the CLI, or the API.
+log by using the platform UI, the CLI, or the API.
 
 Each event contains the following fields:
 
@@ -485,8 +340,7 @@ Each event contains the following fields:
      - The category or stage of the lifecycle transition that triggered the
        event. Possible values are: ``lifecycle``, ``secret_sync``,
        ``cr_create``, ``oe_rollout``, ``aer_rollout``, ``tool_pod_rollout``,
-       ``memory_rollout``, ``deploy_diagnostic``, and
-       ``post_deploy_health``.
+       and ``post_deploy_health``.
    * - ``component``
      - The deployment component associated with the event.
    * - ``reason``
@@ -499,11 +353,12 @@ Each event contains the following fields:
 Use the UI
 ~~~~~~~~~~
 
-The {+platform-short+} UI shows an **Event Log** tab on the Deployment
-page for all deployments, both active and completed.
+The platform UI shows an **Event Log** tab on the Deployment page
+for all deployments, both active and completed.
 
-- For **active deployments**, which are ``pending``, ``in_progress``, or
-  ``cleaning_up``, events stream in real time through SSE.
+- For **active deployments**, which are either ``pending`` or ``in_progress``, events stream in
+  real time through SSE. A **Streaming** indicator appears while the connection is
+  active.
 - For **completed deployments**, the card loads the full event history from the
   REST endpoint.
 
@@ -529,11 +384,10 @@ To query deployment events directly, use the following API endpoint:
 
 .. code-block:: none
 
-   GET /api/v1/projects/{project_id}/deployments/{deployment_id}/events
+   GET /v1/deployments/:deployment_id/events
 
-Results are paginated by using a cursor. Use the ``after`` and
-``limit`` query parameters to control pagination. ``limit`` defaults
-to ``100`` and cannot exceed ``100``.
+Results are paginated. Use the ``page`` and ``page_size`` query parameters to
+control pagination. The default page size is 20.
 
 .. _agent-engine-monitor-workspace-health:
 
@@ -548,11 +402,11 @@ when the health was last checked.
 Use the UI
 ~~~~~~~~~~
 
-The workspace overview page in the {+platform-short+} UI includes a
-**Live Deployment Health** card. The card shows per-component health,
-including status, ready replicas, and reason. You can click **Refresh**
-to re-fetch the current health at any time. A **Last checked at**
-timestamp shows when the health was last retrieved.
+The workspace overview page in the platform UI includes a **Live Deployment
+Health** card. The card shows per-component health, including status, ready
+replicas, and reason. You can click **Refresh** to re-fetch the current health
+at any time. A **Last checked at** timestamp shows when the health was last
+retrieved.
 
 Use the CLI
 ~~~~~~~~~~~
@@ -563,37 +417,27 @@ To view the live health of your deployed agent, run the following command:
 
    agentengine status
 
-The command calls the workspace health endpoint and renders the
-results as a summary, as shown in the following example:
+The command calls the workspace health endpoint and renders the results as a
+table. The output includes the status, number of ready replicas, and reason for
+each component, as shown in the following example:
 
 .. code-block:: none
    :copyable: false
 
-   ✓ my-agent is ready
+   Component                Status     Ready    Reason
+   Orchestration Engine     available  1/1      —
+   Agent Execution Runtime  available  1/1      —
+   Tool Execution Runtime   available  1/1      —
+   Memory                   available  1/1      —
 
-   summary
-     deployment:  deploy-55996f39 (succeeded 21h ago)
-     readiness:   4/4 components ready
-     health:      healthy (checked just now)
-     invoke:      https://<base-url>/api/v1/projects/<project-id>/workspaces/<workspace-id>/invoke
-     stream:      https://<base-url>/api/v1/projects/<project-id>/workspaces/<workspace-id>/invokeStream
-     dashboard:   https://<base-url>/project/<project-id>/workspaces/<workspace-id>/deployments
-
-   components
-     Orchestration Engine      healthy (2 replicas)  [scope: project]
-     Agent Sandbox             healthy (4 replicas)  [scope: workspace]
-     Tool Sandbox              healthy (4 replicas)  [scope: workspace]
-     Secrets                   healthy  [scope: workspace]
-
-Pass the ``--verbose`` flag to include additional deployment and
-runtime details, or pass ``--json`` to output the full status as JSON.
+   Last checked: 2026-05-20T10:32:15Z
 
 .. _agent-engine-monitor-policy-denials:
 
 View Policy Denials
 -------------------
 
-The :guilabel:`Monitoring` page in the {+platform-short+} UI includes a
+The :guilabel:`Observability` page in the platform UI includes a
 :guilabel:`Policy denials` tile. The tile shows how many calls the
 :ref:`Policy Engine <agent-engine-policy-engine>` denied over a time
 window that you select. You can use the tile to find agents that a policy blocks
@@ -606,9 +450,6 @@ produces and the denials that the execution and session budget policies
 produce. The tile does not count the denials that the
 ``AUTHORIZED_MODELS`` policy type produces. To learn more about each
 policy type, see :ref:`agent-engine-policy-types`.
-
-To learn more about the :guilabel:`Monitoring` page, see
-:ref:`agent-engine-monitoring-ui`.
 
 .. _agent-engine-monitor-cli-logs:
 
@@ -637,17 +478,6 @@ The following table lists the log locations by platform:
 
    * - Windows
      - ``%LOCALAPPDATA%\agentengine\Logs\``
-
-To override the log file path, use the ``--log-file`` flag or
-the ``AGENTENGINE_LOG_FILE`` environment variable. The following
-environment variables also control logging behavior:
-
-- ``AGENTENGINE_LOG_LEVEL`` sets file verbosity
-- ``AGENTENGINE_NO_LOG`` disables file logging
-- ``AGENTENGINE_LOG_MAX_FILES`` sets the number of retained log
-  files
-- ``AGENTENGINE_NO_LOG_PRUNE`` disables automatic retention
-  pruning
 
 List CLI Log Files
 ~~~~~~~~~~~~~~~~~~
@@ -691,5 +521,5 @@ Additional Resources
 --------------------
 
 To learn more about the API endpoints discussed in this guide, see
-the `API documentation <https://www.mongodb.com/docs/api/doc/agentengine>`__.
+the `API documentation <https://dochub.mongodb.org/core/agentic-platform-api>`__.
 
