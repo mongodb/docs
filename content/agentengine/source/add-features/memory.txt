@@ -181,6 +181,18 @@ shows the available memory configuration options and their default options:
      extraction:
        enabled: []
 
+     # Memory service capacity.
+     capacity:
+       # Number of memory service copies to run. Valid range: 1 to 10.
+       min_replicas: 1
+       # Accepted (1 to 10, and not lower than min_replicas), but has
+       # no effect today. There is no autoscaling for the memory
+       # service.
+       max_replicas: 1
+
+To set the number of memory service copies, see
+:ref:`agent-engine-memory-availability`.
+
 To upload and sync memory configuration for a deployed project, see
 :ref:`agent-engine-manage-memory`.
 
@@ -445,6 +457,63 @@ following steps:
       stored configuration is not yet synced, the ``agentengine deploy``
       command syncs the configuration as part of the next deploy
       process.
+
+.. _agent-engine-memory-availability:
+
+Configure Memory Availability
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Agent Engine runs one memory service for each project. By default, the
+project runs one copy of the memory service. With only one copy of the
+memory service, memory is unavailable for a short window during deploys,
+crashes, and during node maintenance. To keep memory available during
+these events, run two or more copies of the memory service.
+
+Having two or more copies of the memory service provides the following
+benefits:
+
+- Deploys replace copies one at a time, and at least one copy always
+  handles memory requests.
+- Losing one copy doesn't take memory offline for the project.
+- Node maintenance never takes all memory copies down at once.
+
+To run more than one copy of the memory service, perform the following
+steps:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Set the ``capacity.min_replicas`` setting in your ``project-config.yaml`` file.
+
+      In the ``memory:`` section, set the ``capacity.min_replicas``
+      setting to a number from ``1`` to ``10``. If you omit this
+      setting, the project runs one copy. The following example runs
+      three copies of the memory service:
+
+      .. code-block:: yaml
+
+         memory:
+           capacity:
+             min_replicas: 3
+
+   .. step:: Store the updated configuration.
+
+      Run the following command from your project root:
+
+      .. code-block:: bash
+
+         agentengine memory configure
+
+The replica count is a per-project setting. The platform doesn't pass
+it to the memory service. To learn how to apply updated memory
+settings to a running deployment, see :ref:`Configure Memory
+<agent-engine-manage-memory>`.
+
+.. note::
+
+   The ``capacity.max_replicas`` setting accepts a number from ``1`` to
+   ``10`` that is not lower than ``capacity.min_replicas``, but it
+   currently has no effect.
 
 .. _agent-engine-custom-memory-types:
 
