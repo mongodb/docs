@@ -271,5 +271,124 @@ public class QueryData
         // :snippet-end:
         return planetNames.ToList();
     }
+
+    public List<Planet> FilterByString()
+    {
+        var db = _db;
+
+        // :snippet-start: filter-string-method
+        var planets = db.Planets.Where(p => p.name.StartsWith("J"));
+
+        foreach (var p in planets)
+        {
+            Console.WriteLine(p.name);
+        }
+        // :snippet-end:
+        return planets.ToList();
+    }
+
+    public List<string> SelectProjection()
+    {
+        var db = _db;
+
+        // :snippet-start: select-projection
+        var planets = db.Planets
+            .Select(p => new { p.name, p.orderFromSun })
+            .OrderBy(p => p.orderFromSun)
+            .ToList();
+
+        foreach (var p in planets)
+        {
+            Console.WriteLine($"{p.orderFromSun}: {p.name}");
+        }
+        // :snippet-end:
+        return planets.Select(p => $"{p.orderFromSun}: {p.name}").ToList();
+    }
+
+    public bool AllExample()
+    {
+        var db = _db;
+
+        // :snippet-start: all
+        var allHaveOrder = db.Planets.All(p => p.orderFromSun > 0);
+
+        Console.WriteLine("All planets have a positive order: " + allHaveOrder);
+        // :snippet-end:
+        return allHaveOrder;
+    }
+
+    public Planet SingleExample()
+    {
+        var db = _db;
+
+        // :snippet-start: single
+        var earth = db.Planets.Single(p => p.name == "Earth");
+
+        Console.WriteLine(earth.name);
+        // :snippet-end:
+        return earth;
+    }
+
+    public List<Planet> UnionExample()
+    {
+        var db = _db;
+
+        // :snippet-start: union
+        var gasGiants = db.Planets.Where(p => p.orderFromSun > 4);
+        var rockyPlanets = db.Planets.Where(p => p.orderFromSun < 5);
+
+        var allPlanets = gasGiants
+            .Union(rockyPlanets)
+            .OrderBy(p => p.orderFromSun);
+
+        foreach (var p in allPlanets)
+        {
+            Console.WriteLine(p.name);
+        }
+        // :snippet-end:
+        return allPlanets.ToList();
+    }
+
+    public List<bool> DistinctExample()
+    {
+        var db = _db;
+
+        // :snippet-start: distinct
+        var hasRingValues = db.Planets
+            .Select(p => p.hasRings)
+            .Distinct();
+
+        foreach (var value in hasRingValues)
+        {
+            Console.WriteLine("Has rings: " + value);
+        }
+        // :snippet-end:
+        return hasRingValues.ToList();
+    }
+
+    public List<string> ExceptIntersectInMemory()
+    {
+        var db = _db;
+
+        // :snippet-start: except-intersect
+        var nearPlanets = db.Planets
+            .Where(p => p.orderFromSun < 6)
+            .Select(p => p.name)
+            .ToList();
+
+        var rockyPlanets = db.Planets
+            .Where(p => p.orderFromSun < 5)
+            .Select(p => p.name)
+            .ToList();
+
+        var difference = nearPlanets.Except(rockyPlanets).ToList();
+        var intersection = nearPlanets.Intersect(rockyPlanets).ToList();
+        // :snippet-end:
+        return
+        [
+            $"Except: {string.Join(",", difference)}",
+            $"Intersect: {string.Join(",", intersection)}"
+        ];
+    }
 }
 // :replace-end:

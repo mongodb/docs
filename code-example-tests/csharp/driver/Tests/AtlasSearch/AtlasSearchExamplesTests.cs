@@ -617,9 +617,16 @@ public class AtlasSearchExamplesTests
         var solutionRoot = $"{Directory.GetCurrentDirectory()}/../../../../";
         var outputLocation = "../../../content/code-examples/tested/csharp/driver/AtlasSearch/OutputFiles/MetaScoreOutput.txt";
         var fullPath = Path.Combine(solutionRoot, outputLocation);
+
+        // Three titles tie for the top score, so the single result can be any of
+        // them. Ignore the title in the file comparison and verify it separately.
         Expect.That(bsonResult)
-            .WithIgnoredFields("_id", "genres", "year", "rated", "imdb", "plot_embedding", "score", "scoreDetails", "paginationToken")
+            .WithIgnoredFields("_id", "genres", "year", "rated", "imdb", "plot_embedding", "score", "scoreDetails", "paginationToken", "title")
             .ShouldMatch(fullPath);
+
+        var topTitles = new[] { "Bright Future", "Future Weather", "The Future" };
+        Expect.That(topTitles.Contains(bsonResult[0]["title"].AsString)).ShouldMatch(true);
+        Expect.That(bsonResult[0]["score"].AsDouble > 0).ShouldMatch(true);
     }
 
     [Test]

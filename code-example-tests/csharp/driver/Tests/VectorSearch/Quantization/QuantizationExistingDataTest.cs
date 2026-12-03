@@ -24,6 +24,12 @@ public class QuantizationExistingDataTest
     {
         var connectionString = Env.GetString("CONNECTION_STRING",
             "Env variable not found. Verify you have a .env file with a valid connection string.");
+        var voyageApiKey = Env.GetString("VOYAGE_API_KEY", "");
+        if (string.IsNullOrEmpty(voyageApiKey))
+        {
+            Assert.Ignore("VOYAGE_API_KEY not set. Skipping quantization tests.");
+        }
+
         _client = new MongoClient(connectionString);
         _collection = _client.GetDatabase("sample_airbnb").GetCollection<BsonDocument>("listingsAndReviews");
         _embeddingsFilePath = Path.Combine(Path.GetTempPath(), $"quantization-existing-data-{Guid.NewGuid()}.json");

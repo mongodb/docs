@@ -229,6 +229,66 @@ public class QueryDataTests
         Expect.That(nameProperty?.GetElementName()).ShouldMatch("name");
     }
 
+    [Test]
+    [Description("Filters planets by using a string method in Where().")]
+    public void TestFilterByString()
+    {
+        var result = new QueryData(DbName).FilterByString();
+        Expect.That(string.Join(",", result.Select(p => p.name))).ShouldMatch("Jupiter");
+    }
+
+    [Test]
+    [Description("Projects planet fields into an anonymous type by using Select().")]
+    public void TestSelectProjection()
+    {
+        var result = new QueryData(DbName).SelectProjection();
+        Expect.That(string.Join(",", result)).ShouldMatch(
+            "1: Mercury,2: Venus,3: Earth,4: Mars,5: Jupiter,6: Saturn,7: Uranus,8: Neptune");
+    }
+
+    [Test]
+    [Description("Checks whether all planets match a predicate by using All().")]
+    public void TestAll()
+    {
+        var result = new QueryData(DbName).AllExample();
+        Expect.That(result).ShouldMatch(true);
+    }
+
+    [Test]
+    [Description("Finds one planet by using Single().")]
+    public void TestSingle()
+    {
+        var result = new QueryData(DbName).SingleExample();
+        Expect.That(result.name).ShouldMatch("Earth");
+    }
+
+    [Test]
+    [Description("Combines two queries by using Union().")]
+    public void TestUnion()
+    {
+        var result = new QueryData(DbName).UnionExample();
+        Expect.That(string.Join(",", result.Select(p => p.name))).ShouldMatch(
+            "Mercury,Venus,Earth,Mars,Jupiter,Saturn,Uranus,Neptune");
+    }
+
+    [Test]
+    [Description("Removes duplicate values from a projection by using Distinct().")]
+    public void TestDistinct()
+    {
+        var result = new QueryData(DbName).DistinctExample();
+        result.Sort();
+        Expect.That(string.Join(",", result)).ShouldMatch("False,True");
+    }
+
+    [Test]
+    [Description("Finds the difference and intersection of two materialized sets in memory.")]
+    public void TestExceptIntersectInMemory()
+    {
+        var result = new QueryData(DbName).ExceptIntersectInMemory();
+        Expect.That(string.Join(" | ", result)).ShouldMatch(
+            "Except: Jupiter | Intersect: Mercury,Venus,Earth,Mars");
+    }
+
     private static string FullPath(string fileName)
     {
         var solutionRoot = $"{Directory.GetCurrentDirectory()}/../../../../";
