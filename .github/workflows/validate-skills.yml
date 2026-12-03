@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - ".claude/skills/**"
+      # Changes to the validation itself must also be validated.
+      - ".github/workflows/validate-skills.yml"
+      - ".github/scripts/validate-skills.sh"
+      - ".github/scripts/skill-validator-nonstrict.txt"
 
 jobs:
   validate:
@@ -33,11 +37,7 @@ jobs:
       - name: Validate all skills
         run: |
           echo "## All Skills" >> "$GITHUB_STEP_SUMMARY"
-          FAILED=0
-          skill-validator check --allow-extra-frontmatter --strict --emit-annotations -o markdown .claude/skills/ \
-            > >(tee >(grep -v '^::' >> "$GITHUB_STEP_SUMMARY")) 2>&1 || FAILED=1
-          wait
-          exit $FAILED
+          bash .github/scripts/validate-skills.sh --all
 
       - name: "Check the people: table is consistent with OWNERS.yaml DRIs"
         run: |
