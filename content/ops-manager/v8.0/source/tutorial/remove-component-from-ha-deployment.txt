@@ -1,0 +1,99 @@
+.. _remove-component-from-ha-deployment:
+
+=====================================================
+Remove a Component from a Highly Available Deployment
+=====================================================
+
+.. meta::
+   :description: Remove an Ops Manager Application server or a Backup Daemon from a highly available deployment and clean up its metadata from the Application Database.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+A :ref:`highly available <ops-manager-configure-high-avail>`
+|onprem| deployment runs multiple |application| servers behind a load
+balancer. It can also run multiple :ref:`Backup Daemons
+<manage-backup-daemon>`.
+When you scale down a deployment or retire a host, remove the component
+gracefully so that |onprem| stops routing work to it and clears its
+metadata from the :ref:`mms-application-database`.
+
+Remove an |application| Server
+------------------------------
+
+To remove an |application| server from a highly available deployment,
+complete the following steps.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Stop the |application| service on the server.
+
+      On the server that you want to remove, stop the |application|
+      service. To learn how to stop the service, see
+      :ref:`start-and-stop-application`.
+
+   .. step:: Remove the server from the load balancer.
+
+      If the |application| server is behind a load balancer, remove it
+      from the load balancer's pool of |application| hosts so that the
+      load balancer no longer routes requests to it.
+
+   .. step:: Remove the server from the :guilabel:`Overview` page.
+
+      Wait until |onprem| marks the stopped server as down. On the
+      :ref:`Overview page <admin-console-general-overview>`, hover over
+      the down server and click the :guilabel:`X` that appears. This
+      removes the server from the list and deletes its registration
+      from the :ref:`mms-application-database`.
+
+Remove a Backup Daemon
+----------------------
+
+To remove a :ref:`Backup Daemon <backup-daemon>` from a highly
+available deployment, complete the following steps.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Move the Backup Daemon jobs to another daemon.
+
+      Move all Backup Daemon jobs that run on this daemon to another
+      daemon so that |onprem| continues to back up the associated
+      deployments. To move the jobs, use the :guilabel:`Move all heads`
+      link on the :ref:`Daemons page <daemons-interface>`. For detailed
+      steps, see :ref:`move-jobs-from-one-daemon-to-another`.
+
+      You cannot delete a daemon while backup jobs are still bound to
+      it. Moving the jobs to another daemon satisfies this requirement.
+
+   .. step:: Stop the Backup Daemon service on the server.
+
+      On the server that you want to remove, stop the Backup Daemon
+      service. To learn how to stop the service, see
+      :ref:`manage-backup-daemon`.
+
+   .. step:: Wait until |onprem| marks the daemon as down.
+
+      A Backup Daemon pings |onprem| every 10 seconds. If |onprem|
+      receives no pings for 10 minutes, it considers the daemon down.
+
+   .. step:: Remove the daemon from the :guilabel:`Overview` page.
+
+      On the :ref:`Overview page <admin-console-general-overview>`,
+      hover over the down daemon and click the :guilabel:`X` that
+      appears. This removes the daemon from the list and deletes its
+      process registration from the :ref:`mms-application-database`,
+      but does not delete the daemon's configuration.
+
+   .. step:: Delete the daemon configuration.
+
+      On the :ref:`Daemons page <daemons-interface>`, click
+      :guilabel:`Delete Daemon` for the removed daemon, then click
+      :guilabel:`Delete` to confirm. This deletes the daemon's
+      configuration from the :ref:`mms-application-database`.

@@ -111,6 +111,12 @@ const tocData: TocItem[] = [
                 url: '/docs/ops-manager/:version/tutorial/configure-backup-high-availability',
               },
               {
+                label: 'Remove a Component from a Highly Available Deployment',
+                contentSite: 'ops-manager',
+                url: '/docs/ops-manager/:version/tutorial/remove-component-from-ha-deployment',
+                versions: { excludes: ['v7.0'] },
+              },
+              {
                 label: 'Back Up and Restore Ops Manager',
                 contentSite: 'ops-manager',
                 url: '/docs/ops-manager/:version/tutorial/nav/back-up-ops-manager',
