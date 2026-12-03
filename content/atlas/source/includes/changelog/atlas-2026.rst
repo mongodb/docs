@@ -51,6 +51,41 @@ November 2026
   search tools, persistent sessions, and long-term memory for
   Python agents.
 
+- Introduces the :ref:`Vercel AI SDK <vercel-ai>` integration for
+  TypeScript, which adds persistent memory to the AI agents and
+  conversational applications you build, stored in MongoDB.
+
+- Improves common password detection for new {+service+} passwords.
+  Passwords that contain product-related terms, such as
+  ``mongopassword``, are now rejected. See
+  :ref:`password requirements <atlas-faq-access>`.
+
+- Introduces the
+  :ref:`Strands Harness SDK Integration <strands>`, which gives AI
+  agents persistent memory and session continuity. The integration
+  stores agent sessions in MongoDB and uses {+avs+} to recall past
+  interactions, so agents can resume complex tasks without losing
+  context.
+
+- Adds support for
+  :ref:`multi-cloud <deploy-across-multiple-cloud-providers>`
+  {+gen-2-clusters+} that span |aws| and {+gcp+}, giving you better
+  price-performance and higher availability.
+
+- Adds support for :ref:`adaptive capacity
+  <google-gcp-adaptive-capacity>` for both Gen1 and Gen2 clusters in
+  {+gcp+}. When the preferred instance type is temporarily out of
+  capacity, {+service+} attempts to provision an alternative instance
+  type when capacity is available, or to move your existing cluster to
+  one, to help keep your clusters available.
+
+- General Availability: Introduces configurable
+  :ref:`private endpoint connection strings
+  <private-endpoint-connection-strings-resource>` for |service|
+  {+clusters+}. After you opt in your project, you can use multiple
+  private endpoints across regions, helping your applications stay
+  reachable through regional changes and failover.
+
 .. _atlas_2026_10:
 
 October 2026
@@ -549,4 +584,4 @@ January 2026
   with data exfiltration prevention policies enabled.
 
 
-.. last-run: 2026-11-04
+.. last-run: 2026-11-18
