@@ -48,4 +48,7 @@ export type ConfigEnvironmentVariables = Partial<{
 	UNIFIED_TOC_JSON_PATH: string;
 	// Content tree this site builds, e.g. "manual" or "pymongo-driver/current"
 	DOCS_PROJECT: string;
+	// Locale this site builds, e.g. "es". Unset builds English from content/.
+	// The content repo is derived: 10gen/docs-mdx-<locale>.
+	DOCS_LOCALE: string;
 }>;

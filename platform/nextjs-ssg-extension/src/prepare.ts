@@ -26,8 +26,10 @@ import { buildPrefixList } from "./prefix-map/buildPrefixList";
 import { getDirNameToPrefix } from "./prefix-map/mapFilesToUrlPaths";
 import { runMdxConversionForContentPaths } from "./parse/runMdxConversion";
 import { resolvePathsToBuild } from "./util/resolvePathsToBuild";
-import { APP_DIR, ENVS_TO_RUN } from "./constants";
+import { APP_DIR } from "./constants";
+import { isLocaleBuild, shouldPublishArtifacts } from "./handleEnvs";
 import { logDiskMetrics } from "./util/diskMetrics";
+import { fetchLocaleContent } from "./locale/fetchLocaleContent";
 
 const TOML_SEARCH_MAX_DEPTH = 5;
 
@@ -36,6 +38,23 @@ export const createAllContentData = (): AllContentData => ({
 	pathsToBuild: [],
 	docsPaths: {},
 });
+
+/** The locale content to fetch instead of parsing RST, or null for an English
+ *  build. `scope` is the top-level content directory, which the locale repo
+ *  mirrors (`content-mdx/<scope>/...`). */
+export const resolveLocaleScope = (config: {
+	DOCS_PROJECT?: string;
+	DOCS_LOCALE?: string;
+}): { locale: string; scope: string } | null => {
+	if (!isLocaleBuild(config.DOCS_LOCALE)) return null;
+	const locale = config.DOCS_LOCALE as string;
+	if (!config.DOCS_PROJECT) {
+		throw new Error(
+			`DOCS_LOCALE is set to "${locale}" but DOCS_PROJECT is missing; a locale build needs DOCS_PROJECT to resolve the content scope.`,
+		);
+	}
+	return { locale, scope: config.DOCS_PROJECT.split("/")[0] };
+};
 
 /** Parses content, converts it to MDX, and writes the prefix maps and TOC
  *  that docs-site's `next build` reads. Mutates `configEnvironment` and
@@ -62,6 +81,8 @@ export const prepare = async ({
 
 	await updateConfig({ configEnvironment, dbEnvVars });
 
+	const localeScope = resolveLocaleScope(configEnvironment);
+
 	const parserVersion = await getParserVersion({
 		buildEnvironment: configEnvironment.ENV as string,
 		dbEnvVars,
@@ -80,14 +101,36 @@ export const prepare = async ({
 		console.log(`Found ${contentDirectories.length} snooty.toml files`);
 	}
 
-	await getParser({
-		run: utils.run,
-		cache: utils.cache,
-		expectedParserVersion: parserVersion,
-		environment: configEnvironment.ENV as Environments,
-	});
+	if (localeScope) {
+		const token = process.env.DOCS_MDX_REPO_TOKEN;
+		if (!token) {
+			throw new Error(
+				`DOCS_MDX_REPO_TOKEN is missing; a locale build ("${localeScope.locale}") must fetch translated MDX from the locale repo.`,
+			);
+		}
+		const { mdxOutputDir } = getRepoPaths(undefined, APP_DIR);
+		const { repo, ref, fileCount } = await fetchLocaleContent({
+			locale: localeScope.locale,
+			scope: localeScope.scope,
+			token,
+			destDir: mdxOutputDir,
+		});
+		console.log(
+			`[ssg-extension] Fetched ${fileCount} MDX file(s) from ${repo}@${ref} for locale "${localeScope.locale}" (scope "${localeScope.scope}")`,
+		);
+	} else {
+		await getParser({
+			run: utils.run,
+			cache: utils.cache,
+			expectedParserVersion: parserVersion,
+			environment: configEnvironment.ENV as Environments,
+		});
 
-	await logDiskMetrics("onPreBuild:after-parser", "parser fetched and cached");
+		await logDiskMetrics(
+			"onPreBuild:after-parser",
+			"parser fetched and cached",
+		);
+	}
 
 	const projectNames: ProjectNames =
 		await getAllProjectNames(contentDirectories);
@@ -118,32 +161,34 @@ export const prepare = async ({
 	);
 
 	if (allContentData.pathsToBuild) {
-		await runPrebuildModules({
-			netlifyPluginUtils: utils,
-			allContentData,
-			docsetsByProject: allContentData.docsetsByProject,
-			branchName: configEnvironment.BRANCH as string,
-			prId: configEnvironment.REVIEW_ID
-				? Number.parseInt(configEnvironment.REVIEW_ID, 10)
-				: undefined,
-			shouldRunPersistence: ENVS_TO_RUN.includes(configEnvironment.ENV ?? ""),
-		});
+		if (!localeScope) {
+			await runPrebuildModules({
+				netlifyPluginUtils: utils,
+				allContentData,
+				docsetsByProject: allContentData.docsetsByProject,
+				branchName: configEnvironment.BRANCH as string,
+				prId: configEnvironment.REVIEW_ID
+					? Number.parseInt(configEnvironment.REVIEW_ID, 10)
+					: undefined,
+				shouldRunPersistence: shouldPublishArtifacts(configEnvironment),
+			});
 
-		await logDiskMetrics(
-			"onPreBuild:after-prebuild-modules",
-			`prebuild modules ran for ${allContentData.pathsToBuild.length} path(s)`,
-		);
+			await logDiskMetrics(
+				"onPreBuild:after-prebuild-modules",
+				`prebuild modules ran for ${allContentData.pathsToBuild.length} path(s)`,
+			);
 
-		const { mdxOutputDir: mdxOutputPath } = getRepoPaths(undefined, APP_DIR);
-		await runMdxConversionForContentPaths({
-			allContentData,
-			mdxOutputPath,
-		});
+			const { mdxOutputDir: mdxOutputPath } = getRepoPaths(undefined, APP_DIR);
+			await runMdxConversionForContentPaths({
+				allContentData,
+				mdxOutputPath,
+			});
 
-		await logDiskMetrics(
-			"onPreBuild:after-mdx-conversion",
-			"AST→MDX conversion complete",
-		);
+			await logDiskMetrics(
+				"onPreBuild:after-mdx-conversion",
+				"AST→MDX conversion complete",
+			);
+		}
 
 		const { generatedDir } = getRepoPaths(undefined, APP_DIR);
 		await fs.mkdir(generatedDir, { recursive: true });

@@ -58,6 +58,8 @@ export const updateConfig = async ({
   configEnvironment.DEPLOY_ID = process.env.DEPLOY_ID;
   configEnvironment.REVIEW_ID = process.env.REVIEW_ID;
   configEnvironment.REPOSITORY_URL = process.env.REPOSITORY_URL;
+  configEnvironment.DOCS_LOCALE = process.env.DOCS_LOCALE;
+  configEnvironment.DOCS_PROJECT = process.env.DOCS_PROJECT;
   const rawBranch = process.env.HEAD ?? '';
   const sanitized = rawBranch.replace(/[^a-zA-Z0-9-_]/g, '-');
   // Netlify blob store names must be ≤ 64 bytes; branch stores are named

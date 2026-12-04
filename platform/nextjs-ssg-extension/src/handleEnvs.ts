@@ -5,10 +5,23 @@ import {
   type SnootyDBName,
   FRONTEND_SITE_NAME,
 } from './util/databaseConnection/types';
+import { ENVS_TO_RUN } from './constants';
+import type { ConfigEnvironmentVariables } from './util/configEnvironment';
 
 export const isLocalDevelopment = () => {
   return !!process.env.NETLIFY_LOCAL;
 };
+
+/** True when this build targets a locale other than English. `DOCS_LOCALE`
+ *  unset, empty, or "en-us" all mean the ordinary English build. */
+export const isLocaleBuild = (locale?: string): boolean => !!locale && locale !== 'en-us';
+
+/** Persistence and the onSuccess publish steps run in these environments only,
+ *  and never for a locale build: a locale site must not overwrite the English
+ *  search manifests, llms.txt or offline bundles for the same docset. */
+export const shouldPublishArtifacts = (
+  config: Pick<ConfigEnvironmentVariables, 'ENV' | 'DOCS_LOCALE'>,
+): boolean => ENVS_TO_RUN.includes(config.ENV ?? '') && !isLocaleBuild(config.DOCS_LOCALE);
 
 /** Determine which environment the build will run in
  * @returns The environment the build will run in: stg, prd, dotcomstg, dotcomprd

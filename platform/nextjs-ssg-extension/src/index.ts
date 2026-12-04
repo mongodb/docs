@@ -6,13 +6,13 @@ import {
 import { handleSearchManifests } from "./searchManifests/index";
 import { handleOfflineDownloads } from "./offline-docs/index";
 import { createAllContentData, prepare } from "./prepare";
-import { ENVS_TO_RUN } from "./constants";
+import { shouldPublishArtifacts } from "./handleEnvs";
 import { handleLlmsTxt, handleRootLlmsTxt } from "./llms-txt/index";
 import { getFileChanges } from "./github/processFileChanges";
 import { logDiskMetrics } from "./util/diskMetrics";
 
 const extension = new Extension({
-  isEnabled: envVarToBool(process.env.NEXTJS_SSG_EXTENSION_ENABLED),
+	isEnabled: envVarToBool(process.env.NEXTJS_EXTENSION_ENABLED),
 });
 
 const allContentData = createAllContentData();
@@ -40,7 +40,7 @@ extension.addBuildEventHandler(
 			"deploy succeeded; starting post-build publish steps",
 		);
 
-		if (ENVS_TO_RUN.includes(configEnvironment.ENV ?? "")) {
+		if (shouldPublishArtifacts(configEnvironment)) {
 			console.log(
 				`Generating search manifest for version ${JSON.stringify(
 					allContentData.pathsToBuild,
