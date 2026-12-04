@@ -1,0 +1,265 @@
+.. _om-api-update-irg-project-settings:
+
+==================================================
+Update 30-Minute Response Settings for One Project
+==================================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Turn 30-Minute Response Support on or off for one Ops Manager project or change its project-wide logs-as-metrics minimum severity. Requires the Global Owner role.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Turn 30-Minute Response Support on or off for one project, change
+the project's :ref:`logs-as-metrics
+<om-telemetry-irg-log-metrics>` minimum severity, or both. A field
+that you omit keeps its current value. 30-Minute Response Support
+is the project-level setting for the :abbr:`30-Minute IRG
+(30-Minute Initial Response Goal)` add-on.
+
+.. important::
+
+   This feature is available starting in |mms| 9.0.3 and 8.0.29.
+
+Required Roles
+--------------
+
+This resource requires an |api| key that has the
+:authrole:`Global Owner` role.
+
+Request
+-------
+
+Send a ``PATCH`` request to the following endpoint:
+
+.. include:: /includes/api/base-api-uri.rst
+
+.. code-block:: http
+
+   PATCH /groups/{PROJECT-ID}/telemetry/irg
+
+.. important::
+
+   Turning the project off also turns off 30-Minute Response
+   Support, and with it logs as metrics, for every deployment in
+   the project. Each deployment you turn on again starts a new
+   72-hour qualification window.
+
+Request Path Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+30-Minute Response Support requires all of the following request
+path parameters.
+
+.. list-table::
+   :widths: 20 14 11 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - PROJECT-ID
+     - string
+     - Required
+     - Unique 24-hexadecimal digit string that identifies the
+       project.
+
+Request Query Parameters
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+This endpoint accepts the following query parameters:
+
+.. include:: /includes/api/base-query-single-parameters.rst
+
+Request Body Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Specify at least one of the following fields:
+
+.. list-table::
+   :widths: 25 12 12 51
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - enabled
+     - boolean
+     - Conditional
+     - Set to ``true`` to turn on 30-Minute Response Support for the
+       project, or ``false`` to turn it off for the project and
+       every deployment in it. Required unless you set
+       ``logsAsMetrics.minSeverity``.
+
+   * - logsAsMetrics
+     - object
+     - Optional
+     - Logs-as-metrics settings that apply to every deployment in
+       the project.
+
+   * - logsAsMetrics.minSeverity
+     - string
+     - Conditional
+     - Lowest log severity that the MongoDB Agent converts into
+       metrics. Accepted values are ``WARN``, ``ERROR``, and
+       ``FATAL``. At least one deployment in the project must have
+       logs as metrics turned on. You cannot combine it with
+       ``"enabled": false``. Required unless you set ``enabled``.
+
+|mms| applies ``logsAsMetrics.minSeverity`` before ``enabled``, so
+if the severity change fails, the project's opt-in stays as it was.
+Changing the severity publishes the project's automation
+configuration; setting the severity already in effect publishes
+nothing.
+
+Response
+--------
+
+The response JSON document has the same fields as
+:ref:`om-api-get-irg-project-settings`, with the values after the
+update:
+
+.. list-table::
+   :widths: 30 15 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Description
+
+   * - enabled
+     - boolean
+     - Flag that indicates whether 30-Minute Response Support is
+       turned on for the project.
+
+   * - logsAsMetrics
+     - object
+     - Logs-as-metrics settings that apply to every deployment in
+       the project.
+
+   * - logsAsMetrics.minSeverity
+     - string
+     - Lowest log severity that the MongoDB Agent converts into
+       metrics, for every deployment in the project that has logs
+       as metrics turned on. |mms| returns one of ``WARN``,
+       ``ERROR``, or ``FATAL``, and ``null`` while no deployment in
+       the project has logs as metrics turned on. Defaults to
+       ``WARN`` when logs as metrics is first turned on.
+
+Errors
+------
+
+In addition to the standard :ref:`Ops Manager API errors
+<atlas-api-error-codes>`, this endpoint can return the following
+error codes:
+
+.. list-table::
+   :widths: 40 12 48
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Error Code
+     - HTTP Code
+     - Cause
+
+   * - ``MISSING_ATTRIBUTE``
+     - 400
+     - The request sets neither ``enabled`` nor
+       ``logsAsMetrics.minSeverity``.
+
+   * - ``INVALID_ATTRIBUTE``
+     - 400
+     - The request sets ``logsAsMetrics.minSeverity`` together with
+       ``"enabled": false``.
+
+   * - ``IRG_NOT_ENABLED_FOR_INSTANCE``
+     - 403
+     - The request sets ``"enabled": true`` or
+       ``logsAsMetrics.minSeverity``, and 30-Minute Response Support
+       isn't turned on for this |mms| instance.
+
+   * - ``IRG_LICENSE_RESTRICTED``
+     - 403
+     - The request sets ``"enabled": true`` or
+       ``logsAsMetrics.minSeverity``, and the |mms| license has
+       expired or is missing.
+
+   * - ``IRG_TOGGLE_IN_PROGRESS``
+     - 409
+     - Another 30-Minute Response Support settings update is in
+       progress for this project. Retry the request.
+
+   * - ``IRG_LOGS_AS_METRICS_NOT_CONFIGURED``
+     - 409
+     - The request sets ``logsAsMetrics.minSeverity``, and no
+       deployment in the project has logs as metrics turned on.
+
+   * - ``GROUP_IN_RESTORATION_MODE``
+     - 409
+     - The project is in restoration mode, so its automation
+       configuration cannot change.
+
+   * - ``AUTOMATION_CONFIG_CONCURRENT_MODIFICATION``
+     - 409
+     - Another user or session published automation changes at the
+       same time. Retry the request.
+
+Example Request
+---------------
+
+Use ``curl`` to send a ``PATCH`` request to the following endpoint:
+
+.. code-block:: sh
+
+   curl --user "{PUBLIC-KEY}:{PRIVATE-KEY}" --digest \
+        --header "Accept: application/json" \
+        --header "Content-Type: application/json" \
+        --include \
+        --request PATCH \
+        "https://{+opsmgr-url+}/api/public/v1.0/groups/{PROJECT-ID}/telemetry/irg?pretty=true" \
+        --data '{
+          "enabled": true,
+          "logsAsMetrics": {
+            "minSeverity": "ERROR"
+          }
+        }'
+
+Example Response
+----------------
+
+The following examples show the response headers and the response body of a successful request.
+
+Response Header
+~~~~~~~~~~~~~~~
+
+The following headers show an unauthorized response and a successful response:
+
+.. include:: /includes/api/api-headers/401.rst
+
+.. include:: /includes/api/api-headers/200.rst
+
+Response Body
+~~~~~~~~~~~~~
+
+The following example shows the response body:
+
+.. code-block:: json
+
+   {
+     "enabled": true,
+     "logsAsMetrics": {
+       "minSeverity": "ERROR"
+     }
+   }

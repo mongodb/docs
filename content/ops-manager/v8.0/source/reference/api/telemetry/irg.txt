@@ -1,0 +1,163 @@
+.. _api-telemetry-irg:
+
+=================================================
+30-Minute Response Support API Resource Reference
+=================================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Use the Ops Manager API to turn 30-Minute Response Support on or off for projects and deployments and check whether a deployment qualifies for a 30-minute initial response goal.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+The 30-Minute Response Support resource lets a project's deployments
+qualify for the :abbr:`30-Minute IRG (30-Minute Initial Response
+Goal)` add-on from MongoDB Support. When you turn it on
+for a deployment, |mms| starts sending Support Telemetry for
+that deployment, and the deployment qualifies after 72 hours of
+healthy telemetry delivery. :ref:`Logs as metrics
+<om-telemetry-irg-log-metrics>` is an optional,
+per-deployment setting that has the MongoDB Agent turn log entries
+at or above a minimum severity into metrics.
+
+Use these endpoints to script the opt-in instead of using the |mms|
+UI, and to check whether a deployment qualifies. To learn about the
+feature, see :ref:`om-telemetry-irg`.
+
+.. important::
+
+   This feature is available starting in |mms| 9.0.3 and 8.0.29.
+
+.. note::
+
+   Groups and projects are synonymous terms. Your ``{PROJECT-ID}``
+   is the same as your project ID. For existing groups, your
+   group/project ID remains the same. The endpoints use the term
+   group, as stated in each resource path.
+
+Required Roles
+--------------
+
+The endpoints require an |api| key with the following roles:
+
+.. list-table::
+   :widths: 50 50
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Endpoint
+     - Required Role
+
+   * - All ``GET`` endpoints
+     - :authrole:`Project Read Only`
+
+   * - Update 30-Minute Response Settings for One Project
+     - :authrole:`Global Owner`
+
+   * - Update 30-Minute Response Settings for One Deployment
+     - :authrole:`Project Owner`
+
+A request from an |api| key without the required role returns
+``401 Unauthorized``.
+
+Endpoints
+---------
+
+The following endpoints are available for the 30-Minute Response Support resource:
+
+.. list-table::
+   :widths: 10 50 40
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Method
+     - Endpoint
+     - Description
+
+   * - ``GET``
+     - ``/groups/{PROJECT-ID}/telemetry/irg``
+     - Get 30-Minute Response Settings for One Project.
+
+   * - ``PATCH``
+     - ``/groups/{PROJECT-ID}/telemetry/irg``
+     - Update 30-Minute Response Settings for One Project.
+
+   * - ``GET``
+     - ``/groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}``
+     - Get 30-Minute Response Settings for One Deployment.
+
+   * - ``PATCH``
+     - ``/groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}``
+     - Update 30-Minute Response Settings for One Deployment.
+
+   * - ``GET``
+     - ``/groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}/status``
+     - Get 30-Minute Response Status for One Deployment.
+
+.. _om-api-irg-deployment-ids:
+
+Deployment IDs
+--------------
+
+The deployment endpoints take the ID of a deployment that |mms|
+sends telemetry for. ``{DEPLOYMENT-ID}`` must be one of the
+following:
+
+- The cluster ID of a sharded cluster, a replica set that is not
+  part of a sharded cluster, or a ``mongot`` cluster. To find it, use
+  the Get All Clusters endpoint (``GET /groups/{PROJECT-ID}/clusters``).
+- The host ID of a standalone ``mongod`` that has reported its
+  MongoDB version. To find it, use the Get All Hosts endpoint
+  (``GET /groups/{PROJECT-ID}/hosts``).
+
+Any other ID, such as the ID of a shard, a config server replica
+set, a disabled host, or a deployment in another project, returns
+``404`` with the error code ``IRG_DEPLOYMENT_NOT_FOUND``.
+
+License Requirement
+-------------------
+
+Turning on 30-Minute Response Support or logs as metrics, or
+changing the logs-as-metrics minimum severity, requires an active
+|mms| license. While the license is expired or missing, a request
+that sets ``enabled`` to ``true``, turns on ``logsAsMetrics``, or
+sets ``logsAsMetrics.minSeverity`` returns ``403`` with the error
+code ``IRG_LICENSE_RESTRICTED``, and |mms| changes nothing. Requests
+that turn a setting off, and all ``GET`` requests, keep working.
+During the license grace period, every request works as usual.
+
+.. code-block:: json
+
+   {
+     "detail": "This Ops Manager does not currently have an active license. Install or renew a license key, then try again.",
+     "error": 403,
+     "errorCode": "IRG_LICENSE_RESTRICTED",
+     "parameters": [],
+     "reason": "Forbidden"
+   }
+
+Activity Feed Events
+--------------------
+
+Each request that changes an opt-in records an Activity Feed event
+for the project: ``IRG_PROJECT_ENABLED``,
+``IRG_PROJECT_DISABLED``, ``IRG_DEPLOYMENT_ENABLED``, or
+``IRG_DEPLOYMENT_DISABLED``. The deployment events include the
+deployment ID. A request that repeats the current setting, or that
+fails, records no event.
+
+Learn More
+----------
+
+- :ref:`30-Minute Initial Response Goal <om-telemetry-irg>` for how
+  the add-on works
+- :ref:`Manage Support Telemetry
+  <om-telemetry-irg-support-telemetry>` to opt in through the |mms|
+  UI
+- :ref:`license-keys` to manage the license that this resource
+  requires

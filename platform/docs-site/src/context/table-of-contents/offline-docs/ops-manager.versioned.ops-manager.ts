@@ -3214,6 +3214,36 @@ export const toc: L1TocItem[] = [
                         contentSite: 'ops-manager',
                         url: '/docs/ops-manager/:version/reference/api/telemetry/toggle-status',
                       },
+                      {
+                        label: '30-Minute Response Support API',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg',
+                      },
+                      {
+                        label: 'Get 30-Minute Response Settings for One Project',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg/get-project-settings',
+                      },
+                      {
+                        label: 'Update 30-Minute Response Settings for One Project',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg/update-project-settings',
+                      },
+                      {
+                        label: 'Get 30-Minute Response Settings for One Deployment',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg/get-deployment-settings',
+                      },
+                      {
+                        label: 'Update 30-Minute Response Settings for One Deployment',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg/update-deployment-settings',
+                      },
+                      {
+                        label: 'Get 30-Minute Response Status for One Deployment',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/telemetry/irg/get-deployment-status',
+                      },
                     ],
                   },
                   {

@@ -1,0 +1,323 @@
+.. _om-api-get-irg-deployment-status:
+
+================================================
+Get 30-Minute Response Status for One Deployment
+================================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Retrieve whether one Ops Manager deployment qualifies for 30-Minute Response Support, the hours left in its qualification window, and its logs-as-metrics health.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Retrieve whether one deployment qualifies for 30-Minute Response
+Support, how many hours remain in its qualification window, and the
+health of its :ref:`logs-as-metrics
+<om-telemetry-irg-log-metrics>` delivery. 30-Minute Response Support
+is the deployment-level setting for the :abbr:`30-Minute IRG
+(30-Minute Initial Response Goal)` add-on.
+
+.. important::
+
+   This feature is available starting in |mms| 9.0.3 and 8.0.29.
+
+Required Roles
+--------------
+
+This resource requires an |api| key that has the
+:authrole:`Project Read Only` role.
+
+Request
+-------
+
+Send a ``GET`` request to the following endpoint:
+
+.. include:: /includes/api/base-api-uri.rst
+
+.. code-block:: http
+
+   GET /groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}/status
+
+Request Path Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+30-Minute Response Support requires all of the following request
+path parameters.
+
+.. list-table::
+   :widths: 20 14 11 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - PROJECT-ID
+     - string
+     - Required
+     - Unique 24-hexadecimal digit string that identifies the
+       project.
+
+   * - DEPLOYMENT-ID
+     - string
+     - Required
+     - Unique identifier of the deployment. See
+       :ref:`om-api-irg-deployment-ids`.
+
+Request Query Parameters
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+This endpoint accepts the following query parameters:
+
+.. include:: /includes/api/base-query-single-parameters.rst
+
+Request Body Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+This endpoint doesn't use HTTP request body parameters.
+
+Response
+--------
+
+The response JSON document includes the following fields:
+
+.. list-table::
+   :widths: 30 15 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Description
+
+   * - enabled
+     - boolean
+     - Flag that indicates whether 30-Minute Response Support is
+       turned on for the deployment. |mms| returns ``false`` when
+       ``status`` is ``NOT_ENROLLED`` or ``DISABLED``.
+
+   * - status
+     - string
+     - Qualification status of the deployment. See
+       :ref:`om-api-irg-qualification-statuses`.
+
+   * - hoursRemaining
+     - integer
+     - Hours left in the 72-hour qualification window. |mms|
+       returns a value only when ``status`` is
+       ``ELIGIBLE_IN_X_HOURS`` or ``COLLECTING_WITH_WARNINGS``, and
+       ``null`` otherwise.
+
+   * - logsAsMetrics
+     - object
+     - Logs-as-metrics status of the deployment. See
+       :ref:`om-api-irg-logs-as-metrics-object`.
+
+.. _om-api-irg-qualification-statuses:
+
+Qualification Statuses
+----------------------
+
+|mms| evaluates telemetry delivery once per telemetry cycle. A cycle
+is healthy when |mms| sent the deployment's telemetry, collected
+data from at least one of its nodes, and monitoring was running.
+``status`` returns one of the following values:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Value
+     - Description
+
+   * - ``NOT_ENROLLED``
+     - 30-Minute Response Support has never been turned on for the
+       deployment.
+
+   * - ``DISABLED``
+     - 30-Minute Response Support is turned off for the deployment.
+
+   * - ``ELIGIBLE_IN_X_HOURS``
+     - The deployment is in its 72-hour qualification window and
+       its telemetry cycles have been mostly healthy so far.
+       ``hoursRemaining`` holds the hours left.
+
+   * - ``COLLECTING_WITH_WARNINGS``
+     - The deployment is in its 72-hour qualification window, but
+       some of its telemetry cycles so far were not healthy.
+       ``hoursRemaining`` holds the hours left.
+
+   * - ``ACTION_NEEDED``
+     - Recent telemetry is not healthy enough. The deployment does
+       not qualify until you resolve the issue.
+
+   * - ``ELIGIBLE_WITH_WARNINGS``
+     - The deployment completed its 72-hour window and qualifies,
+       but some of its cycles in the last 72 hours were not healthy.
+
+   * - ``ELIGIBLE``
+     - The deployment qualifies. Its telemetry cycles in the last
+       72 hours were mostly healthy.
+
+.. _om-api-irg-logs-as-metrics-object:
+
+Logs as Metrics Embedded Object
+-------------------------------
+
+The ``logsAsMetrics`` object reports delivery from the MongoDB
+Agents on the deployment's machines over the last day. |mms| counts
+delivery in hourly buckets, so the window covers the last 23 to 24
+hours.
+
+.. list-table::
+   :widths: 40 15 45
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Description
+
+   * - logsAsMetrics.status
+     - string
+     - Logs-as-metrics health of the deployment. ``DISABLED``: logs
+       as metrics is not in effect for the deployment. ``DEGRADED``:
+       the deployment has no machines, a machine has not delivered
+       in the last 15 minutes or never has, or more than 5% of a
+       machine's deliveries reported errors from one source.
+       ``ENABLED``: none of those apply.
+
+   * - logsAsMetrics.minSeverity
+     - string
+     - Project-wide minimum severity in effect: ``WARN``, ``ERROR``,
+       or ``FATAL``. ``null`` when ``logsAsMetrics.status`` is
+       ``DISABLED``.
+
+   * - logsAsMetrics.omLogsDerivedMetricsActive
+     - boolean
+     - Flag that reflects the |mms| setting
+       ``mms.telemetry.nrt.irg.omLogsDerivedMetrics.enabled``.
+
+   * - logsAsMetrics.hosts
+     - array of objects
+     - One element per machine that runs a process of the
+       deployment. Empty when ``logsAsMetrics.status`` is
+       ``DISABLED``.
+
+   * - logsAsMetrics.hosts[n].hostname
+     - string
+     - Hostname of the machine, as |mms| stores it.
+
+   * - logsAsMetrics.hosts[n].calls
+     - integer
+     - Number of logs-as-metrics deliveries that the MongoDB Agent
+       on this machine made in the window.
+
+   * - logsAsMetrics.hosts[n].lastCallAt
+     - string
+     - Timestamp in ISO 8601 date and time format in UTC of the
+       machine's most recent delivery. ``null`` if the machine has
+       not delivered in the window.
+
+   * - logsAsMetrics.hosts[n].errors
+     - object
+     - Number of deliveries in the window that reported errors, per
+       source.
+
+   * - logsAsMetrics.hosts[n].errors.mongod
+     - integer
+     - Deliveries that reported ``mongod`` errors. ``null`` if the
+       machine runs no ``mongod`` for this deployment.
+
+   * - logsAsMetrics.hosts[n].errors.mongos
+     - integer
+     - Deliveries that reported ``mongos`` errors. ``null`` if the
+       machine runs no ``mongos`` for this deployment.
+
+   * - logsAsMetrics.hosts[n].errors.agent
+     - integer
+     - Deliveries that reported MongoDB Agent errors.
+
+Errors
+------
+
+In addition to the standard :ref:`Ops Manager API errors
+<atlas-api-error-codes>`, this endpoint can return the following
+error codes:
+
+.. include:: /includes/api/telemetry/irg-deployment-not-found.rst
+
+Example Request
+---------------
+
+Use ``curl`` to send a ``GET`` request to the following endpoint:
+
+.. code-block:: sh
+
+   curl --user "{PUBLIC-KEY}:{PRIVATE-KEY}" --digest \
+        --header "Accept: application/json" \
+        --include \
+        --request GET \
+        "https://{+opsmgr-url+}/api/public/v1.0/groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}/status?pretty=true"
+
+Example Response
+----------------
+
+The following examples show the response headers and the response body of a successful request.
+
+Response Header
+~~~~~~~~~~~~~~~
+
+The following headers show an unauthorized response and a successful response:
+
+.. include:: /includes/api/api-headers/401.rst
+
+.. include:: /includes/api/api-headers/200.rst
+
+Response Body
+~~~~~~~~~~~~~
+
+The following example shows the response body:
+
+.. code-block:: json
+
+   {
+     "enabled": true,
+     "hoursRemaining": 51,
+     "logsAsMetrics": {
+       "hosts": [
+         {
+           "calls": 534,
+           "errors": {
+             "agent": 0,
+             "mongod": 0,
+             "mongos": null
+           },
+           "hostname": "mongo-0.example.net",
+           "lastCallAt": "2026-11-11T10:42:30Z"
+         },
+         {
+           "calls": 531,
+           "errors": {
+             "agent": 0,
+             "mongod": 2,
+             "mongos": null
+           },
+           "hostname": "mongo-1.example.net",
+           "lastCallAt": "2026-11-11T10:41:58Z"
+         }
+       ],
+       "minSeverity": "WARN",
+       "omLogsDerivedMetricsActive": false,
+       "status": "ENABLED"
+     },
+     "status": "ELIGIBLE_IN_X_HOURS"
+   }

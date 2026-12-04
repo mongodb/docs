@@ -1,0 +1,273 @@
+.. _om-api-update-irg-deployment-settings:
+
+=====================================================
+Update 30-Minute Response Settings for One Deployment
+=====================================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Turn 30-Minute Response Support, logs as metrics, or both on or off for one deployment in an Ops Manager project. This endpoint requires an API key with the Project Owner role.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Turn 30-Minute Response Support, :ref:`logs as metrics
+<om-telemetry-irg-log-metrics>`, or both on or off for one
+deployment. A field that you omit keeps its current value.
+30-Minute Response Support is the deployment-level setting for the
+:abbr:`30-Minute IRG (30-Minute Initial Response Goal)` add-on.
+
+.. important::
+
+   This feature is available starting in |mms| 9.0.3 and 8.0.29.
+
+Required Roles
+--------------
+
+This resource requires an |api| key that has the
+:authrole:`Project Owner` role.
+
+Request
+-------
+
+Send a ``PATCH`` request to the following endpoint:
+
+.. include:: /includes/api/base-api-uri.rst
+
+.. code-block:: http
+
+   PATCH /groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}
+
+Before you turn on 30-Minute Response Support for a deployment, turn
+it on for the project with
+:ref:`om-api-update-irg-project-settings`. Keep the following in
+mind:
+
+- Turning on 30-Minute Response Support starts the deployment's
+  72-hour qualification window. Sending ``"enabled": true`` for a
+  deployment that already has it on does not restart the window.
+- Turning off 30-Minute Response Support also turns off logs as
+  metrics for the deployment. If you turn it on again later, a new
+  72-hour window starts.
+- Logs as metrics requires 30-Minute Response Support for the
+  deployment, either already on or turned on in the same request.
+  It is supported only for deployments that automation manages,
+  other than ``mongot`` clusters.
+- Changing logs as metrics publishes the project's automation
+  configuration. If you turn both settings on in one request and the
+  logs-as-metrics change fails, |mms| turns 30-Minute Response
+  Support back off for the deployment and records no Activity Feed
+  event.
+
+Request Path Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+30-Minute Response Support requires all of the following request
+path parameters.
+
+.. list-table::
+   :widths: 20 14 11 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - PROJECT-ID
+     - string
+     - Required
+     - Unique 24-hexadecimal digit string that identifies the
+       project.
+
+   * - DEPLOYMENT-ID
+     - string
+     - Required
+     - Unique identifier of the deployment. See
+       :ref:`om-api-irg-deployment-ids`.
+
+Request Query Parameters
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+This endpoint accepts the following query parameters:
+
+.. include:: /includes/api/base-query-single-parameters.rst
+
+Request Body Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Specify at least one of the following fields:
+
+.. list-table::
+   :widths: 25 12 12 51
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - enabled
+     - boolean
+     - Conditional
+     - Set to ``true`` to turn on 30-Minute Response Support for the
+       deployment, or ``false`` to turn it off. Required unless you
+       set ``logsAsMetrics``.
+
+   * - logsAsMetrics
+     - boolean
+     - Conditional
+     - Set to ``true`` to turn on logs as metrics for the
+       deployment, or ``false`` to turn it off. You cannot combine
+       ``true`` with ``"enabled": false``. Required unless you set
+       ``enabled``.
+
+Response
+--------
+
+The response JSON document has the same fields as
+:ref:`om-api-get-irg-deployment-settings`, with the values after the
+update:
+
+.. list-table::
+   :widths: 25 15 60
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Description
+
+   * - enabled
+     - boolean
+     - Flag that indicates whether 30-Minute Response Support is
+       turned on for the deployment.
+
+   * - logsAsMetrics
+     - boolean
+     - Flag that indicates whether logs as metrics is in effect for
+       the deployment. |mms| returns ``true`` only when
+       30-Minute Response Support is turned on for both the project
+       and the deployment, and the published automation
+       configuration includes the deployment in its logs-as-metrics
+       settings.
+
+Errors
+------
+
+In addition to the standard :ref:`Ops Manager API errors
+<atlas-api-error-codes>`, this endpoint can return the following
+error codes:
+
+.. list-table::
+   :widths: 40 12 48
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Error Code
+     - HTTP Code
+     - Cause
+
+   * - ``MISSING_ATTRIBUTE``
+     - 400
+     - The request sets neither ``enabled`` nor ``logsAsMetrics``.
+
+   * - ``INVALID_ATTRIBUTE``
+     - 400
+     - The request sets ``"logsAsMetrics": true`` together with
+       ``"enabled": false``.
+
+   * - ``IRG_DEPLOYMENT_NOT_FOUND``
+     - 404
+     - ``{DEPLOYMENT-ID}`` is not a deployment in the project. See
+       :ref:`om-api-irg-deployment-ids`.
+
+   * - ``IRG_NOT_ENABLED_FOR_INSTANCE``
+     - 403
+     - The request turns a setting on, and 30-Minute Response
+       Support is not enabled for this |mms| instance.
+
+   * - ``IRG_NOT_ENABLED_FOR_PROJECT``
+     - 403
+     - The request turns a setting on, and 30-Minute Response
+       Support is not turned on for the project.
+
+   * - ``IRG_LICENSE_RESTRICTED``
+     - 403
+     - The request turns a setting on, and the |mms| license is
+       expired or missing.
+
+   * - ``IRG_TOGGLE_IN_PROGRESS``
+     - 409
+     - Another 30-Minute Response Support settings update is in
+       progress for this project. Retry the request.
+
+   * - ``IRG_LOGS_AS_METRICS_REQUIRES_IRG``
+     - 409
+     - The request sets ``"logsAsMetrics": true``, and
+       30-Minute Response Support is off for the deployment.
+
+   * - ``IRG_LOGS_AS_METRICS_NOT_SUPPORTED``
+     - 409
+     - The request sets ``"logsAsMetrics": true`` for a deployment
+       that automation does not manage, or for a ``mongot`` cluster.
+
+   * - ``GROUP_IN_RESTORATION_MODE``
+     - 409
+     - The project is in restoration mode, so its automation
+       configuration cannot change.
+
+   * - ``AUTOMATION_CONFIG_CONCURRENT_MODIFICATION``
+     - 409
+     - Another user or session published automation changes at the
+       same time. Retry the request.
+
+Example Request
+---------------
+
+Use ``curl`` to send a ``PATCH`` request to the following endpoint:
+
+.. code-block:: sh
+
+   curl --user "{PUBLIC-KEY}:{PRIVATE-KEY}" --digest \
+        --header "Accept: application/json" \
+        --header "Content-Type: application/json" \
+        --include \
+        --request PATCH \
+        "https://{+opsmgr-url+}/api/public/v1.0/groups/{PROJECT-ID}/telemetry/irg/deployments/{DEPLOYMENT-ID}?pretty=true" \
+        --data '{
+          "enabled": true,
+          "logsAsMetrics": true
+        }'
+
+Example Response
+----------------
+
+The following examples show the response headers and the response body of a successful request.
+
+Response Header
+~~~~~~~~~~~~~~~
+
+The following headers show an unauthorized response and a successful response:
+
+.. include:: /includes/api/api-headers/401.rst
+
+.. include:: /includes/api/api-headers/200.rst
+
+Response Body
+~~~~~~~~~~~~~
+
+The following example shows the response body:
+
+.. code-block:: json
+
+   {
+     "enabled": true,
+     "logsAsMetrics": true
+   }
