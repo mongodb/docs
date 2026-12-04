@@ -1,0 +1,337 @@
+.. _om-telemetry-irg-troubleshooting:
+
+============================================
+Troubleshoot 30-Minute Initial Response Goal
+============================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Fix unhealthy Support Telemetry for the 30-Minute Initial Response Goal in Ops Manager, including license, Monitoring, and connectivity issues that block eligibility.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Use this page to fix the :guilabel:`Action needed` status, a
+``Degraded`` log-derived metrics status, and other issues that stop a
+deployment from qualifying for the 30-Minute Initial Response Goal
+(:abbr:`30-Minute IRG (30-Minute Initial Response Goal)`). To learn
+about the add-on, see :ref:`30-Minute Initial Response Goal
+<om-telemetry-irg>`.
+
+Prerequisite Checks
+-------------------
+
+Before you troubleshoot a specific status, confirm the following:
+
+- **License.** Go to :guilabel:`Admin`, then
+  :guilabel:`License Key Manager`, and check the overall status. If
+  it is ``Expired`` or ``Unlicensed``, install a valid license key.
+  See :ref:`license-keys-get-and-install`.
+- **Instance setting.** Confirm that
+  ``mms.telemetry.nrt.irg.enabled`` is ``true``. If it is ``false``,
+  enabling returns "30-minute response support is not enabled for
+  this Ops Manager instance."
+- **Role.** Confirm that you have the role that the change requires.
+  See :ref:`Roles and Permissions
+  <om-telemetry-irg-roles-and-permissions>`.
+- **Monitoring.** Open the deployment's metrics in |mms| and confirm
+  that Monitoring is collecting current data.
+
+Banners and Messages
+--------------------
+
+The :guilabel:`Deployment` > :guilabel:`Processes` page shows the
+following dismissible banners when deployments need attention.
+There is no banner when telemetry is healthy; the deployment's badge
+shows :guilabel:`Eligible` instead.
+
+.. list-table::
+   :widths: 55 45
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Banner
+     - When it appears
+
+   * - :guilabel:`Action needed` (red): "One or more deployments
+       require attention to continue qualifying for 30-minute
+       response support. Review the recommended actions and take
+       the necessary steps to address the identified issues."
+     - 30-Minute Response Support is on for the project and at
+       least one deployment shows :guilabel:`Action needed`. See
+       :ref:`Fix an Action Needed Status
+       <om-telemetry-irg-troubleshooting-action-needed>`.
+
+   * - :guilabel:`Log-derived metrics not received` (yellow):
+       "Log-derived metrics aren't being received for one or more
+       deployments. Review the recommended actions to address the
+       issues. This doesn't affect your Support Telemetry
+       eligibility."
+     - At least one deployment's log-derived metrics are
+       ``Degraded``. A matching warning icon appears before the
+       deployment's badge. See :ref:`Log-Derived Metrics Show
+       Degraded
+       <om-telemetry-irg-troubleshooting-degraded>`.
+
+Common Issues and Resolutions
+-----------------------------
+
+The following sections address the statuses and messages that the
+feature displays when something is wrong:
+
+The Project Toggle Is Disabled or Unavailable
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If you cannot turn on 30-Minute Response Support for a project:
+
+- Confirm that you have the :authrole:`Global Owner` role.
+- Check the license status. If it is ``Expired`` or ``Unlicensed``,
+  install a valid license key.
+- Confirm that ``mms.telemetry.nrt.irg.enabled`` is ``true``.
+
+The Deployment Shows Disabled and I Cannot Enable It
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Confirm that you have the :authrole:`Project Owner` role. Other
+roles can see the status but cannot change it. Then:
+
+- If you see :guilabel:`Monitoring Required`, enable Monitoring for
+  the deployment, then try again.
+- If you see :guilabel:`License inactive`, install or renew the
+  license key, then try again.
+- If you see "Another IRG setting update is already in progress for
+  this project," wait a minute and try again.
+
+The Deployment Shows Eligible in [X] Hours
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The deployment is in its 72-hour qualification period and telemetry
+is healthy. No action is needed. The remaining hours count down as
+healthy telemetry is delivered.
+
+The Deployment Shows a Warning
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A yellow :guilabel:`Eligible in [X] hours` or :guilabel:`Eligible`
+badge means some recent five-minute cycles were not healthy. The issue
+might resolve on its own. To keep the deployment on track, follow
+the steps in :ref:`Fix an Action Needed Status
+<om-telemetry-irg-troubleshooting-action-needed>`.
+
+.. _om-telemetry-irg-troubleshooting-action-needed:
+
+Fix an Action Needed Status
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:guilabel:`Action needed` means that the expected five-minute cycles in
+the trailing 72 hours were not all healthy. A cycle is unhealthy
+when |mms| could not deliver it to MongoDB, collected no data from
+the deployment's nodes, or Monitoring was down.
+
+.. procedure::
+
+   .. step:: Check the license
+
+      Go to :guilabel:`Admin`, then :guilabel:`License Key Manager`.
+      You may also see a license warning banner. Support Telemetry
+      stops sending when the status is ``Expired`` or
+      ``Unlicensed``. If it is, install a valid license key.
+
+   .. step:: Check Monitoring
+
+      Open the deployment's metrics in |mms| and confirm that
+      Monitoring is collecting current data. Check for any open
+      :guilabel:`Monitoring Agent Down` or
+      :guilabel:`Automation Agent Down` alerts if configured, and
+      resolve them.
+
+   .. step:: Check connectivity to MongoDB
+
+      From each |mms| host, confirm outbound HTTPS to
+      ``cloud.mongodb.com`` on port 443, including the path
+      ``/api/private/unauth/enterpriseAdvanced/telemetry/nrt-metrics``.
+
+   .. step:: Check the |mms| log
+
+      Check ``mms0.log`` for the messages listed in
+      :ref:`Support Telemetry Log Messages
+      <om-telemetry-irg-troubleshooting-log-messages>`.
+
+   .. step:: Fix the cause
+
+      For example, fix firewall rules, TLS inspection, agent
+      connectivity, or the license.
+
+   .. step:: Wait for recovery
+
+      |mms| resends failed cycles from the last three days
+      automatically, every 30 minutes. Once delivery is healthy
+      again, the status recovers. Cycles that were never delivered
+      still count as unhealthy.
+
+.. _om-telemetry-irg-troubleshooting-degraded:
+
+Log-Derived Metrics Show Degraded
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``Degraded`` means at least one host has not reported for more than
+15 minutes, or more than 5% of a host's reports in the last 24 hours
+flagged errors. It does not affect Support Telemetry status.
+
+- Confirm that the MongoDB Agent is running on every host of the
+  deployment and can reach |mms|. Check for open
+  :guilabel:`Automation Agent Down` alerts.
+- Confirm that the agents and ``mongod``/``mongos`` log at ``WARN``
+  or lower.
+- Confirm that the MongoDB Agent version supports log-derived
+  metrics. See the requirements in :ref:`Log-Derived Metrics for
+  Support Telemetry <om-telemetry-irg-log-metrics>`.
+- Check the MongoDB Agent log for errors reading ``mongod``/
+  ``mongos`` logs.
+
+I Enabled Log-Derived Metrics but Nothing Changed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The change is a draft until you deploy it.
+
+.. procedure::
+
+   .. step:: Look for the Review & Deploy banner
+
+      Look for the :guilabel:`Review & Deploy` banner at the top of
+      the page.
+
+   .. step:: Deploy the drafted change
+
+      Click :guilabel:`Review & Deploy` and deploy the change.
+
+   .. step:: Confirm the deployed setting
+
+      Reopen :guilabel:`Support Telemetry Settings`. The checkbox
+      reflects the deployed setting.
+
+Saving Log-Derived Metrics Fails
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When |mms| cannot save your log-derived metrics change, it displays
+one of the following messages:
+
+.. list-table::
+   :widths: 55 45
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Message
+     - Fix
+
+   * - Log-derived metrics require Support Telemetry to be enabled
+       for the deployment
+     - Enable Support Telemetry for the deployment first.
+
+   * - Log-derived metrics can't be enabled for this deployment
+     - The deployment type is not supported.
+
+   * - Another session or user has already published changes
+     - Discard the drafted changes and try again.
+
+   * - Invalid log metrics settings: ...
+     - See :ref:`Validation <om-telemetry-irg-log-metrics-validation>`.
+
+Log-Derived Metrics Disappeared After I Changed the Deployment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Deleting, converting, or unmanaging a deployment, or renaming a
+standalone, removes its log-derived metrics setting. Disabling
+Support Telemetry does the same. Enable Support Telemetry and
+log-derived metrics again for the deployment. See :ref:`Enable
+Log-Derived Metrics for a Deployment
+<om-telemetry-irg-log-metrics-enable-deployment>`.
+
+An Eligible Deployment Lost Eligibility After I Converted or Rebuilt It
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Converting a deployment, for example from a replica set to a sharded
+cluster, can create a new deployment ID. The new deployment starts
+with Support Telemetry disabled. Enable it, then wait 72 hours for
+it to qualify.
+
+Verify Resolution
+-----------------
+
+After you fix the cause, confirm that:
+
+- The deployment's status badge counts down
+  :guilabel:`Eligible in [X] hours`, or shows :guilabel:`Eligible`.
+- The :guilabel:`Action needed` banner no longer appears on the
+  :guilabel:`Deployment` > :guilabel:`Processes` page.
+- The log-derived metrics status shows :guilabel:`Sharing in
+  progress` and no warning icon precedes the badge.
+
+Diagnostics to Collect
+----------------------
+
+If you need to escalate to MongoDB Support, collect the following:
+
+- The deployment ID and the project ID.
+- The license status from :guilabel:`Admin` >
+  :guilabel:`License Key Manager`.
+- The value of ``mms.telemetry.nrt.irg.enabled``.
+- Recent ``mms0.log`` entries. For the messages that matter, see
+  :ref:`Support Telemetry Log Messages
+  <om-telemetry-irg-troubleshooting-log-messages>`.
+- Recent MongoDB Agent logs from the affected hosts.
+
+.. _om-telemetry-irg-troubleshooting-log-messages:
+
+Support Telemetry Log Messages
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The following ``mms0.log`` messages relate to Support Telemetry
+delivery:
+
+.. list-table::
+   :widths: 55 45
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Log message
+     - Description
+
+   * - ``License is enforced; skipping NRT telemetry.``
+     - The license status does not allow Support Telemetry, so
+       |mms| is not sending it.
+
+   * - ``Unable to send the NRT payload.``
+     - The send to MongoDB failed.
+
+   * - ``NRT payload send failed after 3 attempts; saving for
+       backfill.``
+     - |mms| stored the cycle and retries it within 30 minutes.
+
+   * - ``NRT cycle cannot be delivered verifiably; dropping it.``
+     - |mms| could not sign the cycle, so it did not send it.
+
+Support Escalation
+------------------
+
+If the issue persists after you complete these steps, open a support
+case in the `MongoDB Support Portal <https://support.mongodb.com>`__.
+For deployments that are eligible, follow the steps in
+:ref:`Open a Severity 1 Support Case
+<om-telemetry-irg-support-telemetry-support-case>`.
+
+Learn More
+----------
+
+- :ref:`30-Minute Initial Response Goal <om-telemetry-irg>` for
+  how the add-on works
+- :ref:`Manage Support Telemetry
+  <om-telemetry-irg-support-telemetry>` for enablement procedures
+  and eligibility statuses
+- :ref:`Log-Derived Metrics for Support Telemetry
+  <om-telemetry-irg-log-metrics>` for validation messages and the
+  automation configuration block

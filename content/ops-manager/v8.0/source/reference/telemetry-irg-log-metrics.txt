@@ -1,0 +1,272 @@
+.. _om-telemetry-irg-log-metrics:
+
+=========================================
+Log-Derived Metrics for Support Telemetry
+=========================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :description: Turn warning and error log entries into counts for MongoDB Support with Log-Derived Metrics, an optional addition to Support Telemetry in Ops Manager.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Log-derived metrics are an optional addition to Support Telemetry,
+which powers the :abbr:`30-Minute IRG (30-Minute Initial Response
+Goal)` add-on. Instead of sending log files, |mms| and the MongoDB
+Agent turn warning and error log entries into counts, classified by
+severity, component, and type of failure. They come from:
+
+- MongoDB Agent logs (automation, monitoring, and backup).
+- ``mongod`` and ``mongos`` logs.
+- |mms| application logs, when you turn on
+  :guilabel:`Enable Log-Derived Metrics for Ops Manager`.
+
+Log-derived metrics do not send raw log lines, exception text, stack
+traces, query text, credentials, connection strings, or user names.
+They never affect eligibility, the :guilabel:`Support telemetry`
+badge, or the :guilabel:`Action needed` banner.
+
+Log-derived metrics give MongoDB Support a view of errors and
+warnings, not
+just performance. For example, they show a spike in replication or
+authentication errors on a node during an incident, without you
+collecting and uploading log files.
+
+Requirements and Limitations
+----------------------------
+
+Log-derived metrics have the following requirements and limitations:
+
+- Support Telemetry is enabled for the project and the deployment.
+- The MongoDB Agent version supports log-derived metrics:
+  108.0.29.9148-1 or later on |mms| 8.0.29, or 109.0.3.9449-1 or
+  later on |mms| 9.0.3.
+- The deployment is a replica set, sharded cluster, or standalone
+  managed by the MongoDB Agent. Log-derived metrics are not
+  available for MongoDB Search (``mongot``), monitoring-only
+  deployments, or air-gapped environments.
+- The agents and ``mongod``/``mongos`` log at ``WARN`` or lower.
+  If they log at a higher severity, |mms| marks log-derived metrics
+  as degraded. You set the log level.
+- For MongoDB Controllers for Kubernetes (MCK)-managed deployments, control log-derived metrics from
+  |mms|, not MCK custom resources.
+
+.. _om-telemetry-irg-log-metrics-enable-deployment:
+
+Enable Log-Derived Metrics for a Deployment
+-------------------------------------------
+
+The ``logMetrics`` setting is part of the project's automation
+configuration, so enabling it creates a draft that you deploy.
+
+.. procedure::
+
+   .. step:: Enable Support Telemetry for the deployment.
+
+      See :ref:`om-telemetry-irg-support-telemetry-enable`.
+
+   .. step:: Open the Support Telemetry settings.
+
+      Go to :guilabel:`Deployment`, then :guilabel:`Processes`.
+      Click the deployment's :guilabel:`Support telemetry` info
+      icon, then :guilabel:`Open Settings`.
+
+   .. step:: Select Log-Derived Metrics.
+
+      Select :guilabel:`Log-Derived Metrics`.
+      :guilabel:`Metrics (NRT)` stays selected and is marked
+      :guilabel:`Required`.
+
+   .. step:: Deploy the change.
+
+      Click :guilabel:`Confirm`, then :guilabel:`Review & Deploy` at
+      the top of the page. The ``logMetrics`` setting appears in the
+      changes. Click :guilabel:`Confirm & Deploy`.
+
+After you deploy, the dialog shows :guilabel:`Sharing in progress`.
+The checkbox always shows the deployed setting, so a draft appears
+there only after you deploy it.
+
+To turn log-derived metrics off, clear :guilabel:`Log-Derived
+Metrics` and deploy the change. Disabling Support Telemetry for the
+deployment, or turning off 30-Minute Response Support for the
+project, also removes log-derived metrics automatically with
+nothing to deploy.
+
+Enable Log-Derived Metrics for Ops Manager
+------------------------------------------
+
+.. procedure::
+
+   .. step:: Open the data collection settings
+
+      As a Global Owner, go to :guilabel:`Project Settings`, then
+      :guilabel:`Data Collection`.
+
+   .. step:: Enable the setting
+
+      Turn on :guilabel:`Enable Log-Derived Metrics for Ops
+      Manager`. |mms| then counts ``WARN`` and ``ERROR`` entries
+      from its own logs.
+
+The setting has the following considerations:
+
+- The setting applies to the whole |mms| installation, so changing
+  it in one project changes it everywhere.
+- You can turn it on only after at least one deployment has
+  log-derived metrics enabled.
+- It does not change the automation configuration, so there is
+  nothing to deploy.
+- When it is on, the Support Telemetry Settings dialog shows
+  :guilabel:`OM Logs Enabled`.
+
+Automation Configuration
+------------------------
+
+Enabling log-derived metrics for a deployment changes the project's
+automation configuration. When you click :guilabel:`Review &
+Deploy`, the changes include a ``logMetrics`` block that lists the
+deployments sending log-derived metrics. The MongoDB Agent reads
+this block to decide which deployments to collect from. This section
+describes the block so that you recognize it when you review the
+change.
+
+.. list-table::
+   :widths: 20 12 68
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Field
+     - Type
+     - Description
+
+   * - ``enabled``
+     - boolean
+     - Whether log-derived metrics are on for the project.
+
+   * - ``minSeverity``
+     - string
+     - Lowest severity collected: ``WARN``, ``ERROR``, or ``FATAL``.
+       Defaults to ``WARN``. The UI always uses ``WARN``; set
+       another value through the :ref:`public API
+       <om-api-update-irg-project-settings>`.
+
+   * - ``deployments``
+     - array
+     - Deployments that send log-derived metrics. Each entry has a
+       ``type`` (``replicaSet``, ``shardedCluster``, or
+       ``standalone``) and a ``name``.
+
+.. code-block:: json
+
+   "logMetrics": {
+     "enabled": true,
+     "minSeverity": "WARN",
+     "deployments": [
+       { "type": "replicaSet", "name": "myReplicaSet" },
+       { "type": "shardedCluster", "name": "myShardedCluster" }
+     ]
+   }
+
+Change this block only through the Support Telemetry settings or
+the dedicated :ref:`30-Minute Response Support API
+<api-telemetry-irg>`.
+
+.. important::
+
+   The automation configuration API does not return ``logMetrics``
+   and rejects requests that include it. Tools that read and write
+   back the automation configuration, such as MCK, leave it
+   unchanged.
+
+While a deployment is in suspended mode, the MongoDB Agent does not
+collect log-derived metrics for it. You can still save the setting
+through |mms|. The agent applies the setting when you remove the
+suspended mode for that deployment. Until then, the deployment's
+log-derived metrics status shows ``DEGRADED``.
+
+.. _om-telemetry-irg-log-metrics-validation:
+
+Validation
+~~~~~~~~~~
+
+When a saved change is invalid, |mms| rejects it with
+:guilabel:`Invalid log metrics settings` and one of these messages:
+
+.. list-table::
+   :widths: 50 50
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Message
+     - Cause
+
+   * - logMetrics settings require logMetrics to be enabled
+     - The block has settings but ``enabled`` is not ``true``.
+
+   * - deployments must not be empty when logMetrics is enabled
+     - No deployment is listed.
+
+   * - logMetrics deployments must not contain null entries
+     - The list has an empty entry.
+
+   * - Unknown logMetrics deployment type: [type]
+     - The type is not ``replicaSet``, ``shardedCluster``, or
+       ``standalone``.
+
+   * - duplicate logMetrics deployment [name] of type [type]
+     - The same deployment is listed twice.
+
+   * - logMetrics deployment [name] of type [type] does not match
+       any [type] in the deployment
+     - The deployment does not exist, or a standalone entry names a
+       process that is not a standalone ``mongod``.
+
+   * - logMetrics deployment [name] of type [type] requires NRT
+       telemetry to be enabled for the deployment
+     - Support Telemetry is not enabled for that deployment.
+
+Log-Derived Metrics Status
+--------------------------
+
+Log-derived metrics report the following statuses:
+
+.. list-table::
+   :widths: 30 30 40
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Status
+     - Where it appears
+     - Description
+
+   * - :guilabel:`Sharing in progress` (green)
+     - Support Telemetry Settings dialog
+     - Log-derived metrics are enabled and being received.
+
+   * - ``Degraded`` (yellow)
+     - Settings dialog, a warning icon before the
+       :guilabel:`Support telemetry` badge, and a page banner
+     - A host has not reported for more than 15 minutes, more than
+       5% of a host's reports in the last 24 hours flagged errors,
+       or no host has reported yet.
+
+   * - :guilabel:`OM Logs Enabled` (green)
+     - Support Telemetry Settings dialog
+     - :guilabel:`Enable Log-Derived Metrics for Ops Manager` is on.
+
+Learn More
+----------
+
+- :ref:`Manage Support Telemetry
+  <om-telemetry-irg-support-telemetry>` to enable Support Telemetry
+  and its settings dialog
+- :ref:`Troubleshoot 30-Minute Initial Response Goal
+  <om-telemetry-irg-troubleshooting>` to fix a ``Degraded`` status
+- :ref:`30-Minute Response Support API <api-telemetry-irg>` to
+  manage log-derived metrics through the API

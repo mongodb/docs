@@ -3205,7 +3205,7 @@ export const toc: L1TocItem[] = [
                     url: '/docs/ops-manager/:version/reference/api/telemetry',
                     items: [
                       {
-                        label: 'Retrieve Telemetry Data',
+                        label: 'Retrieve Telemetry Collection Details',
                         contentSite: 'ops-manager',
                         url: '/docs/ops-manager/:version/reference/api/telemetry/get-data',
                       },
@@ -3937,17 +3937,43 @@ export const toc: L1TocItem[] = [
                   {
                     label: 'Product Usage Telemetry',
                     contentSite: 'ops-manager',
+                    collapsible: true,
                     url: '/docs/ops-manager/:version/reference/telemetry-overview',
+                    items: [
+                      {
+                        label: 'Telemetry (8.0.27 and Earlier)',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/telemetry-8-0-27',
+                      },
+                      {
+                        label: 'Telemetry Troubleshooting',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/telemetry-troubleshooting',
+                      },
+                    ],
                   },
                   {
-                    label: 'Telemetry (8.0.27 and Earlier)',
+                    label: '30-Minute Initial Response Goal',
                     contentSite: 'ops-manager',
-                    url: '/docs/ops-manager/:version/reference/telemetry-8-0-27',
-                  },
-                  {
-                    label: 'Telemetry Troubleshooting',
-                    contentSite: 'ops-manager',
-                    url: '/docs/ops-manager/:version/reference/telemetry-troubleshooting',
+                    collapsible: true,
+                    url: '/docs/ops-manager/:version/reference/telemetry-irg',
+                    items: [
+                      {
+                        label: 'Manage Support Telemetry',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/telemetry-irg-support-telemetry',
+                      },
+                      {
+                        label: 'Log-Derived Metrics for Support Telemetry',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/telemetry-irg-log-metrics',
+                      },
+                      {
+                        label: 'Troubleshoot 30-Minute Initial Response Goal',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/telemetry-irg-troubleshooting',
+                      },
+                    ],
                   },
                 ],
               },
