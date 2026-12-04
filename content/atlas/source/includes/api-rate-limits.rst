@@ -1,4 +1,4 @@
-.. Last updated: August 13, 2026 at 2:51 PM EDT
+.. Last updated: December 4, 2026 at 4:21 PM EST
 
 .. _api-rate-limits-ai-model-apis:
 
@@ -143,24 +143,6 @@ Alerts
 * **GET** ``/api/atlas/v2/groups/{groupId}/alerts/{alertId}/alertConfigs``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/alerts/{alertId}``
 
-.. _api-rate-limits-atlas-search-deployments:
-
-Atlas Search Deployments
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Scope:** GROUP
-
-**Capacity:** 1200
-
-**Refill:** 500/60s
-
-**Endpoints:**
-
-* **DELETE** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/search/deployment``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/search/deployment``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/search/deployment``
-* **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/search/deployment``
-
 .. _api-rate-limits-atlas-search-indexes:
 
 Atlas Search Indexes
@@ -239,14 +221,6 @@ Cloud Backups
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/shardedCluster/{snapshotId}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/shardedClusters``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/{snapshotId}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/{snapshotId}/databases``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/{snapshotId}/databases/{databaseName}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/{snapshotId}/databases/{databaseName}/collections``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/{snapshotId}/databases/{databaseName}/collections/{collectionName}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/collectionRestoreJobs``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/collectionRestoreJobs/{jobId}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/collectionRestoreJobs/{jobId}/collections``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/collectionRestoreJobs/{jobId}/collections/{sourceNamespace}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/restoreJobs``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/restoreJobs/{jobId}``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/backup/exportBuckets/{exportBucketId}``
@@ -257,7 +231,6 @@ Cloud Backups
 * **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/exports``
 * **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/restoreJobs``
 * **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots``
-* **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/collectionRestoreJobs``
 * **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/restoreJobs``
 * **PUT** ``/api/atlas/v2/groups/{groupId}/backupCompliancePolicy``
 
@@ -690,7 +663,6 @@ Invoices
 
 **Endpoints:**
 
-* **GET** ``/api/atlas/v2/orgs/{orgId}/associatedInvoices``
 * **GET** ``/api/atlas/v2/orgs/{orgId}/billing/costExplorer/usage/{token}``
 * **GET** ``/api/atlas/v2/orgs/{orgId}/invoices``
 * **GET** ``/api/atlas/v2/orgs/{orgId}/invoices/pending``
@@ -709,6 +681,7 @@ Invoices
 
 **Endpoints:**
 
+* **GET** ``/api/atlas/v2/skuServices``
 * **GET** ``/api/atlas/v2/skus``
 * **GET** ``/api/atlas/v2/skus/{skuId}``
 
@@ -767,29 +740,8 @@ Maintenance Windows
 **Endpoints:**
 
 * **DELETE** ``/api/atlas/v2/groups/{groupId}/maintenanceWindow``
-* **GET** ``/api/atlas/v2/groups/{groupId}/maintenanceWindow``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/maintenanceWindow``
 * **POST** ``/api/atlas/v2/groups/{groupId}/maintenanceWindow/autoDefer``
 * **POST** ``/api/atlas/v2/groups/{groupId}/maintenanceWindow/defer``
-
-.. _api-rate-limits-metric-integrations:
-
-Metric Integrations
-~~~~~~~~~~~~~~~~~~~
-
-**Scope:** GROUP
-
-**Capacity:** 1200
-
-**Refill:** 500/60s
-
-**Endpoints:**
-
-* **DELETE** ``/api/atlas/v2/groups/{groupId}/metricIntegrations/{metricIntegrationId}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/metricIntegrations``
-* **GET** ``/api/atlas/v2/groups/{groupId}/metricIntegrations/{metricIntegrationId}``
-* **POST** ``/api/atlas/v2/groups/{groupId}/metricIntegrations``
-* **PUT** ``/api/atlas/v2/groups/{groupId}/metricIntegrations/{metricIntegrationId}``
 
 .. _api-rate-limits-mongodb-cloud-users:
 
@@ -855,8 +807,6 @@ Monitoring And Logs
 **Endpoints:**
 
 * **GET** ``/api/atlas/v2/groups/{groupId}/hosts/{processId}/fts/metrics``
-* **GET** ``/api/atlas/v2/groups/{groupId}/hosts/{processId}/fts/metrics/indexes/{databaseName}/{collectionName}/measurements``
-* **GET** ``/api/atlas/v2/groups/{groupId}/hosts/{processId}/fts/metrics/indexes/{databaseName}/{collectionName}/{indexName}/measurements``
 * **GET** ``/api/atlas/v2/groups/{groupId}/hosts/{processId}/fts/metrics/measurements``
 * **GET** ``/api/atlas/v2/groups/{groupId}/processes``
 * **GET** ``/api/atlas/v2/groups/{groupId}/processes/{processId}``
@@ -931,6 +881,23 @@ Organization Delegation Settings
 * **GET** ``/api/atlas/v2/orgs/{orgId}/delegationSettings``
 * **PATCH** ``/api/atlas/v2/orgs/{orgId}/delegationSettings``
 
+.. _api-rate-limits-organization-maintenance:
+
+Organization Maintenance
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Scope:** ORGANIZATION
+
+**Capacity:** 500
+
+**Refill:** 250/60s
+
+**Endpoints:**
+
+* **GET** ``/api/atlas/v2/orgs/{orgId}/maintenanceSettings``
+* **PATCH** ``/api/atlas/v2/orgs/{orgId}/maintenanceSettings``
+* **POST** ``/api/atlas/v2/orgs/{orgId}/maintenanceSettings:reset``
+
 .. _api-rate-limits-organization-settings:
 
 Organization Settings
@@ -979,7 +946,6 @@ Organizations
 
 **Endpoints:**
 
-* **GET** ``/api/atlas/v2/orgs``
 * **POST** ``/api/atlas/v2/orgs``
 
 .. _api-rate-limits-performance-advisor:
@@ -1107,12 +1073,10 @@ Projects
 * **GET** ``/api/atlas/v2/groups/{groupId}/limits``
 * **GET** ``/api/atlas/v2/groups/{groupId}/limits/{limitName}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/mongoDBVersions``
-* **GET** ``/api/atlas/v2/groups/{groupId}/settings``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/invites``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/invites/{invitationId}``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/limits/{limitName}``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/settings``
 * **POST** ``/api/atlas/v2/groups/{groupId}/access``
 * **POST** ``/api/atlas/v2/groups/{groupId}/invites``
 * **POST** ``/api/atlas/v2/groups/{groupId}:migrate``
@@ -1152,10 +1116,24 @@ Push Based Log Exports
 * **POST** ``/api/atlas/v2/groups/{groupId}/pushBasedLogExport``
 * **PUT** ``/api/atlas/v2/groups/{groupId}/logIntegrations/{id}``
 
-.. _api-rate-limits-query-shape-insights:
+**Scope:** ORGANIZATION
 
-Query Shape Insights
-~~~~~~~~~~~~~~~~~~~~
+**Capacity:** 500
+
+**Refill:** 250/60s
+
+**Endpoints:**
+
+* **DELETE** ``/api/atlas/v2/orgs/{orgId}/logIntegrations/{logIntegrationId}``
+* **GET** ``/api/atlas/v2/orgs/{orgId}/logIntegrations``
+* **GET** ``/api/atlas/v2/orgs/{orgId}/logIntegrations/{logIntegrationId}``
+* **POST** ``/api/atlas/v2/orgs/{orgId}/logIntegrations``
+* **PUT** ``/api/atlas/v2/orgs/{orgId}/logIntegrations/{logIntegrationId}``
+
+.. _api-rate-limits-query-sampling:
+
+Query Sampling
+~~~~~~~~~~~~~~
 
 **Scope:** GROUP
 
@@ -1165,27 +1143,28 @@ Query Shape Insights
 
 **Endpoints:**
 
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapeInsights/summaries``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapeInsights/{queryShapeHash}/details``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes/{queryShapeHash}``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes/{queryShapeHash}``
+* **DELETE** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/querySampling/{namespace}``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/querySampling/{namespace}``
+* **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/querySampling``
 
-.. _api-rate-limits-rate-limits-inspection:
+.. _api-rate-limits-query-shape-insights:
 
-Rate Limits Inspection
-~~~~~~~~~~~~~~~~~~~~~~
+Query Shape Insights
+~~~~~~~~~~~~~~~~~~~~
 
-**Scope:** USER
+**Scope:** GROUP
 
-**Capacity:** 300
+**Capacity:** 100
 
 **Refill:** 100/60s
 
 **Endpoints:**
 
-* **GET** ``/api/atlas/v2/rateLimits``
-* **GET** ``/api/atlas/v2/rateLimits/{endpointSetId}``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapeInsights/summaries``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapeInsights/{queryShapeHash}/details``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes/{queryShapeHash}``
+* **PATCH** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/queryShapes/{queryShapeHash}``
 
 .. _api-rate-limits-remote-mcp-configurations:
 
@@ -1194,9 +1173,9 @@ Remote MCP Configurations
 
 **Scope:** GROUP
 
-**Capacity:** 10
+**Capacity:** 100
 
-**Refill:** 10/60s
+**Refill:** 100/60s
 
 **Endpoints:**
 
@@ -1212,9 +1191,9 @@ Remote MCP Configurations
 
 **Scope:** ORGANIZATION
 
-**Capacity:** 10
+**Capacity:** 100
 
-**Refill:** 10/60s
+**Refill:** 100/60s
 
 **Endpoints:**
 
@@ -1319,6 +1298,59 @@ Service Accounts
 * **POST** ``/api/atlas/v2/orgs/{orgId}/serviceAccounts/{clientId}/accessList``
 * **POST** ``/api/atlas/v2/orgs/{orgId}/serviceAccounts/{clientId}/secrets``
 
+.. _api-rate-limits-shard-key-analyzer:
+
+Shard Key Analyzer
+~~~~~~~~~~~~~~~~~~
+
+**Scope:** GROUP
+
+**Capacity:** 1200
+
+**Refill:** 500/60s
+
+**Endpoints:**
+
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardKeyAnalyses``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardKeyAnalyses/operations``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardKeyAnalyses/operations/{operationId}``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardKeyAnalyses/{analysisId}``
+* **POST** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardKeyAnalyses``
+
+.. _api-rate-limits-sharding-insights:
+
+Sharding Insights
+~~~~~~~~~~~~~~~~~
+
+**Scope:** GROUP
+
+**Capacity:** 1200
+
+**Refill:** 500/60s
+
+**Endpoints:**
+
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardMetrics``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardMetrics/{replicaSetName}``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardMetrics/{replicaSetName}/measurements``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardMetrics:listMeasurements``
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardingInsights``
+
+.. _api-rate-limits-sharding-recommendations:
+
+Sharding Recommendations
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Scope:** GROUP
+
+**Capacity:** 1200
+
+**Refill:** 500/60s
+
+**Endpoints:**
+
+* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/shardingRecommendations``
+
 .. _api-rate-limits-streams:
 
 Streams
@@ -1335,9 +1367,8 @@ Streams
 * **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/privateLinkConnections/{connectionId}``
 * **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/vpcPeeringConnections/{id}``
 * **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}``
-* **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}``
-* **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}/failoverConnections/{failoverConnectionId}``
 * **DELETE** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}``
+* **DELETE** ``/api/atlas/v2/groups/{groupId}/streamsWorkspacePrivateEndpoints/{endpointId}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/accountDetails``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/activeVpcPeeringConnections``
@@ -1347,26 +1378,17 @@ Streams
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/auditLogs``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections``
-* **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}/failoverConnections``
-* **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}/failoverConnections/{failoverConnectionId}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processors``
 * **GET** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}:downloadOperationalLogs``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/streams/privateLinkConnections/{connectionId}``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}``
-* **PATCH** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}/failoverConnections/{failoverConnectionId}``
 * **PATCH** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/privateLinkConnections``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/vpcPeeringConnections/{id}:accept``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/vpcPeeringConnections/{id}:reject``
-* **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections``
-* **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/connections/{connectionName}/failoverConnections``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}:start``
-* **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}:startWith``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams/{tenantName}/processor/{processorName}:stop``
 * **POST** ``/api/atlas/v2/groups/{groupId}/streams:withSampleConnections``
 
