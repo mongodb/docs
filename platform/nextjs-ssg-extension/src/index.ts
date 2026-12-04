@@ -12,7 +12,7 @@ import { getFileChanges } from "./github/processFileChanges";
 import { logDiskMetrics } from "./util/diskMetrics";
 
 const extension = new Extension({
-	isEnabled: envVarToBool(process.env.NEXTJS_EXTENSION_ENABLED),
+	isEnabled: envVarToBool(process.env.NEXTJS_SSG_EXTENSION_ENABLED),
 });
 
 const allContentData = createAllContentData();
