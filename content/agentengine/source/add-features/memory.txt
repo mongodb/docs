@@ -515,82 +515,89 @@ settings to a running deployment, see :ref:`Configure Memory
    ``10`` that is not lower than ``capacity.min_replicas``, but it
    currently has no effect.
 
-.. _agent-engine-custom-memory-types:
+..
+   TODO: Restore the "Declare Custom Memory Types" section after the
+   scope-versus-metadata naming changes reach production and public
+   availability is confirmed with the Agent Engine team. Custom memory
+   types are enabled only in dev, and production rejects them with an
+   HTTP 400. When restoring, also restore the cross-reference in
+   memory-types.txt.
+   .. _agent-engine-custom-memory-types:
 
-Declare Custom Memory Types
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   Declare Custom Memory Types
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Custom memory types store domain-specific records that don't correspond
-to the four built-in memory types. To declare and use custom memory
-types, perform the following steps:
+   Custom memory types store domain-specific records that don't correspond
+   to the four built-in memory types. To declare and use custom memory
+   types, perform the following steps:
 
-.. procedure::
-   :style: normal
+   .. procedure::
+      :style: normal
 
-   .. step:: Declare your custom types.
+      .. step:: Declare your custom types.
 
-      Add a ``custom_memory_types:`` block to the ``memory:`` section
-      of your ``project-config.yaml`` file. The following example
-      creates a custom ``customer_profile`` type:
+         Add a ``custom_memory_types:`` block to the ``memory:`` section
+         of your ``project-config.yaml`` file. The following example
+         creates a custom ``customer_profile`` type:
 
-      .. code-block:: yaml
+         .. code-block:: yaml
 
-         memory:
-           custom_memory_types:           # Custom memory types (max 5)
-             - name: customer_profile
-               collection: profiles
-               tags:
-                 - name: location
-                 - name: tier
-                 - name: profile.location  # One level of nested tag keys
+            memory:
+              custom_memory_types:           # Custom memory types (max 5)
+                - name: customer_profile
+                  collection: profiles
+                  tags:
+                    - name: location
+                    - name: tier
+                    - name: profile.location  # One level of nested tag keys
 
-      Each custom memory type has the following fields:
+         Each custom memory type has the following fields:
 
-      - ``name``: *(Required)* The type name. The value must start
-        with a lowercase letter and contain only lowercase letters,
-        numbers, and underscores. It cannot use any of the built-in
-        type names or exceed 64 characters in length.
-      - ``collection``: *(Required)* The collection in the project's
-        memory database that stores the type's records.
-      - ``tags``: *(Optional)* Filterable tag keys, up to ten per
-        type. A tag key can use dot notation to nest up to one level, such
-        as ``profile.location``. Tag values must be non-empty
-        strings, numbers, or booleans.
+         - ``name``: *(Required)* The type name. The value must start
+           with a lowercase letter and contain only lowercase letters,
+           numbers, and underscores. It cannot use any of the built-in
+           type names or exceed 64 characters in length.
+         - ``collection``: *(Required)* The collection in the project's
+           memory database that stores the type's records.
+         - ``tags``: *(Optional)* Filterable tag keys, up to ten per
+           type. A tag key can use dot notation to nest up to one level, such
+           as ``profile.location``. Tag values must be non-empty
+           strings, numbers, or booleans.
 
-   .. step:: Provision the new types.
+      .. step:: Provision the new types.
 
-      Run the following commands to upload the updated configuration
-      and apply it to the memory server, which provisions each new type:
+         Run the following commands to upload the updated configuration
+         and apply it to the memory server, which provisions each new type:
 
-      .. code-block:: bash
+         .. code-block:: bash
 
-         agentengine memory configure
-         agentengine memory apply
+            agentengine memory configure
+            agentengine memory apply
 
-      .. note::
+         .. note::
 
-         After you upload a configuration that declares a custom memory type,
-         you cannot edit or remove the type's collection or tag set. To
-         change a type, declare a new type name instead.
+            After you upload a configuration that declares a custom memory type,
+            you cannot edit or remove the type's collection or tag set. To
+            change a type, declare a new type name instead.
 
-   .. step:: Read and write custom memory records.
+      .. step:: Read and write custom memory records.
 
-      In your application, use the ``save()`` and ``retrieve()``
-      methods to write and read custom memory records:
+         In your application, use the ``save()`` and ``retrieve()``
+         methods to write and read custom memory records:
 
-      .. code-block:: python
+         .. code-block:: python
 
-         memory.save(
-             memory_type="customer_profile",
-             content="Prefers direct vendor onboarding contact.",
-             tags={"tier": "gold"},
-         )
-         hits = memory.retrieve(
-             memory_type="customer_profile",
-             query="How should we onboard this customer?",
-             tags={"tier": "gold"},
-             top_k=5,
-         )
+            memory.save(
+                memory_type="customer_profile",
+                content="Prefers direct vendor onboarding contact.",
+                tags={"tier": "gold"},
+            )
+            hits = memory.retrieve(
+                memory_type="customer_profile",
+                query="How should we onboard this customer?",
+                tags={"tier": "gold"},
+                top_k=5,
+            )
 
 .. _agent-engine-access-memory:
 
