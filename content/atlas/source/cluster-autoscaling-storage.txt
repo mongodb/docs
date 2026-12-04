@@ -1,8 +1,8 @@
 .. _cluster-autoscaling-storage:
 
-=====================================
+================================
 Auto-Scaling for Cluster Storage
-=====================================
+================================
 
 .. meta::
    :keywords: atlas ui, atlas infinite, atlas core
@@ -31,31 +31,43 @@ editions, see :ref:`cluster-autoscaling-compute-core` and
 
 .. _cluster-autoscaling-storage-atlas-core:
 
-Cluster Storage Auto-Scaling on {+atlas-core-full+}
----------------------------------------------------
+Storage Auto-Scaling on {+atlas-core-cluster+}s
+-----------------------------------------------
 
-|service| uses storage auto-scaling to help you automatically increase
-your {+cluster+} storage capacity. The following sections describe how
+|service| storage auto-scaling automatically increases your cluster's
+storage capacity in response to low disk space. The following sections describe how
 |service| scales storage on an {+atlas-core-cluster+} and how storage
 scaling can change the {+cluster+} tier.
 
 .. _howitworks-scale-cluster-storage:
 
-How Atlas Scales Cluster Storage on {+atlas-core-full+}
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+How Atlas Scales Cluster Storage
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-This section applies to {+atlas-core-cluster+}s. On an
-{+atlas-core-cluster+}, cluster storage is the disk
-attached to each node, and ``diskSizeGB`` sets its size.
-|service| enables {+cluster+} storage auto-scaling by default.
-|service| automatically increases {+cluster+} storage when disk space used
-reaches 90% for *any* node in the {+cluster+}.
+.. include:: /includes/facts/cluster-storage-definition-core.rst
+
+When :ref:`disk space used <disk-space-used-metric>` reaches 90% on any
+data-bearing node, |service| storage auto-scaling automatically
+increases cluster storage until disk usage on the original node lowers
+to 70%. To do this, |service| increases the disk size on every
+data-bearing node in the cluster.
 
 To opt out of cluster storage scaling, un-check the
 :guilabel:`Storage Scaling` checkbox in the :guilabel:`Auto-scale`
 section.
 
-The following considerations apply:
+.. important:: 
+   
+   During a cluster storage auto-scaling event, |service| might also 
+   scale your cluster tier to meet the required storage capacity, even if 
+   :ref:`cluster tier auto-scaling <cluster-autoscaling-compute-core>`
+   is disabled. To learn more, see :ref:`cluster-storage-autoscaling-parallel-tier-scaling`.
+
+Considerations 
+~~~~~~~~~~~~~~
+
+The following considerations apply to storage auto-scaling on
+{+atlas-core-cluster+}s:
 
 - |service| auto-scales {+cluster+} storage up only. You can manually
   reduce your {+cluster+} storage from the :ref:`Edit Cluster <scale-cluster>` page.
@@ -87,30 +99,25 @@ The following considerations apply:
 - After disk auto-scaling triggers, subsequent disk auto-scaling and
   manual disk scaling may be unavailable for a few hours.
 
-Cluster Tier and Cluster Storage Might Scale in Parallel on {+atlas-core-full+}
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- |service| manages the size of the oplog differently when storage
+  auto-scaling is enabled or disabled. To learn more, see :ref:`Oplog
+  Size Behavior <oplog-size-behavior>`.
 
-.. note::
+.. _cluster-storage-autoscaling-parallel-tier-scaling:  
 
-   This section applies to {+atlas-core-full+} only.
+Cluster Tier and Cluster Storage Might Scale in Parallel
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-This section describes {+atlas-core-cluster+} behavior. Because
-storage doesn't scale on {+atlas-infinite-cluster+}s, this parallel
-scaling behavior doesn't apply to them. To learn more, see
-:ref:`cluster-autoscaling-compute-infinite`.
+On an {+atlas-core-cluster+}, |service| might scale your cluster tier to
+meet the required storage capacity for storage auto-scaling. |service|
+can do this even if :ref:`cluster tier auto-scaling
+<cluster-autoscaling-compute-core>` is disabled.
 
-When |service| attempts to automatically scale your {+cluster+} storage
-capacity as part of auto-scaling, it might need to scale your storage outside of the bounds that
-your current {+cluster+} tier supports. To help ensure that your {+cluster+}
-doesn't experience any downtime, |service| scales your {+cluster+} tier
-(in addition to {+cluster+} storage) to accommodate the new storage capacity.
-
-.. note::
-
-  In an auto-scaling event, |service| might increase the {+cluster+} tier even if
-  :guilabel:`Cluster Tier Scaling` is disabled, if the current tier doesn't have
-  the required storage capacity.
-
+When storage auto-scaling triggers, |service| first attempts to scale
+your cluster storage within the bounds of your current cluster tier. If
+the target storage size is not supported by your current cluster tier,
+|service| then scales your cluster tier to the lowest tier that can
+accommodate the new storage capacity.
 
 On |azure|, if you enable auto-scaling on a {+cluster+} deployed in one of
 the :ref:`regions that support Extended Standard IOPS <microsoft-azure-storage-supported-regions>`,
@@ -167,27 +174,19 @@ current {+cluster+} tier and the configured maximum {+cluster+} tier:
 This auto-scaling logic reduces the downtime in cases when your storage
 settings don't match your workload.
 
-.. _oplog-considerations:
-
-Oplog Considerations on {+atlas-core-full+}
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-On an {+atlas-core-cluster+}, depending on whether you choose to
-use storage auto-scaling, |service| manages the oplog entries based
-on either the minimum oplog retention window, or the oplog size. To
-learn more, see :ref:`Oplog Size Behavior <oplog-size-behavior>`.
-|service| enables storage auto-scaling by default.
-
 .. _cluster-autoscaling-storage-atlas-infinite:
 
-Cluster Storage on {+atlas-infinite-full+}
+Storage Scaling on {+atlas-infinite-full+}
 ------------------------------------------
 
-Storage on an {+atlas-infinite-cluster+} grows with your data, so
-there is no storage auto-scaling to configure or opt out of. To
-control costs, you set a maximum storage size when you create or
-modify the {+cluster+}. |service| blocks writes when the {+cluster+}
-approaches that limit.
+On an {+atlas-infinite-cluster+}, storage scales automatically with your
+data. There is no separate storage auto-scaling setting to configure or
+opt out of.
+
+To limit storage costs, you can set a :ref:`max storage limit
+<atlas-infinite-max-storage-limit>` when you create or modify the
+{+cluster+}. |service| blocks writes when the {+cluster+} approaches
+that limit.
 
 .. important::
 
@@ -195,6 +194,6 @@ approaches that limit.
 
 - To learn how cluster storage works on an
   {+atlas-infinite-cluster+}, including how to set the maximum
-  storage size, see :ref:`atlas-infinite-max-storage-limit`.
+  storage size, see :ref:`atlas-infinite-storage`.
 - To review the storage |iops| and throughput values for each
   {+cluster+} tier, see :ref:`atlas-infinite-storage-iops-throughput-values`.

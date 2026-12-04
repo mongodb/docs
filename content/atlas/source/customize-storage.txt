@@ -1,8 +1,8 @@
 .. _create-cluster-storage:
 
-====================================
-Customize Atlas Core {+Cluster+} Storage
-====================================
+==============================================
+Customize Storage on an Atlas Core {+Cluster+}
+==============================================
 
 .. meta::
    :description: Customize storage capacity and IOPS for Atlas clusters, including options for auto-scaling, provisioned IOPS, and extended storage across cloud providers.
@@ -16,31 +16,26 @@ Customize Atlas Core {+Cluster+} Storage
 
 .. note::
 
-   {+atlas-infinite-full+} manages storage independently from compute
-   and scales it separately, so the storage configuration options on
-   this page apply to {+atlas-core-cluster+}s. To learn what
-   {+atlas-infinite-full+} supports, see
-   :ref:`atlas-infinite-availability`.
+   The storage configuration options described on this page are specific
+   to {+atlas-core-cluster+}s and do not apply to
+   {+atlas-infinite-full+} clusters. {+atlas-infinite-full+} manages
+   storage independently from compute. To learn more about storage on
+   {+atlas-infinite-cluster+}s, see :ref:`atlas-infinite-storage`.
 
-   On {+atlas-core-cluster+}s, storage performance scales with storage
-   capacity. On {+atlas-infinite-cluster+}s, the {+cluster+} tier determines
-   the storage |iops| and storage throughput values. To review the storage
-   performance for each tier, see
-   :ref:`atlas-infinite-storage-iops-throughput-values`.
+.. include:: /includes/infinite/fact-cluster-tiers-infinite-core-difference.rst
 
-Each cluster tier comes with a default set of resources.
-``M10+`` clusters provide the ability to customize
-your storage capacity.
-
-|service| provides the following storage configuration options,
-depending on the selected cloud provider and cluster tier.
+|service| provides the following storage configuration options on an
+{+atlas-core-cluster+}, depending on the selected cloud provider and
+cluster tier.
 
 .. _storage-class-ui:
 
 {+Cluster+} Class
 -------------
 
-``M40+`` clusters offer multiple options, including:
+On {+atlas-core-cluster+}s with cluster tier ``M40`` and above, you can
+select between the following storage classes to customize storage
+performance for your cluster:
 
 - :guilabel:`Low CPU`
 - :guilabel:`General`
@@ -88,12 +83,126 @@ performance. |service| provisions storage for NVMe clusters in gigabytes (GB).
 Storage Capacity
 ----------------
 
-To change the server data volume size, do one of the following tasks:
+.. include:: /includes/facts/cluster-storage-definition-core.rst
 
-- Move the slider until the text box displays your preferred disk size.
-- Specify the exact disk size in the text box.
+To increase the storage capacity of an {+atlas-core-cluster+}, increase
+the disk size on each data-bearing node, or :ref:`shard the cluster
+<atlas-cluster-sharding>` to add replica sets.
 
-For |azure|-specific instructions, see :ref:`change-storage-capacity-azure`.
+The cluster tier and cloud provider that you select determine the
+maximum disk size for each data-bearing node. To raise the maximum,
+increase your cluster tier. To review storage limits for your cluster
+tier, see the :guilabel:`Storage Range` column in the
+:guilabel:`Custom Storage Size` table for your cloud provider:
+
+- :ref:`AWS Storage Size <amazon-aws-configuration-options>`
+- :ref:`{+azure+} Storage Size <microsoft-azure-configuration-options>`
+- :ref:`{+gcp+} Storage Size <google-gcp-configuration-options>`
+
+.. _modify-storage-capacity:
+
+Configure Storage Capacity 
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Choose your preferred interface option and follow the procedure to
+configure storage capacity for an {+atlas-core-cluster+}. These
+procedures modify the disk size for each data-bearing node in the
+cluster.
+
+.. tabs::  
+
+   .. tab:: Atlas UI
+      :tabid: atlas-ui
+
+      .. procedure:: 
+         :style: normal
+
+         .. step:: Open the cluster configuration. 
+            
+            a. .. include:: /includes/nav/list-db-deployments-page.rst
+
+            #. For the cluster you want to modify, click the
+               :icon-fa5:`ellipsis-h` icon, and then select
+               :guilabel:`Edit Configuration`.
+
+         .. step:: Expand the :guilabel:`Cluster Tier` section.
+            
+            This section displays the available storage options for your
+            cluster tier and cloud provider.
+
+         .. step:: (Optional) Choose a new cluster tier.
+
+            Keep your current tier, or select a new cluster tier. This
+            determines the minimum and maximum values you can set for
+            the storage capacity and available |iops|.
+         
+         .. step:: Set the storage capacity.
+
+            Use the :guilabel:`Storage` slider to set the storage
+            capacity for each data-bearing node, or type a value in the
+            text box next to the slider.
+         
+         .. step:: Apply your changes.
+            
+            Click :guilabel:`Review Changes` to review your changes, then
+            click :guilabel:`Apply Changes` to apply them to your cluster.
+
+            |service| applies the :guilabel:`Storage` size that you
+            specified as the disk size for each electable, read-only,
+            and analytics node in the cluster.
+
+   .. tab:: {+atlas-admin-api+}
+      :tabid: atlas-admin-api
+
+      .. procedure:: 
+         :style: normal
+
+         .. step:: Get the current cluster configuration.
+
+            Use the :oas-atlas-op:`Get One Cluster in One Project
+            </getGroupCluster>` endpoint to retrieve the current
+            configuration of your cluster. Copy the full
+            ``replicationSpecs`` array from the response to use as the
+            basis for your update request.
+         
+         .. step:: Update the storage fields.
+
+            To create a JSON object for the update request:
+            
+            a. Paste the full ``replicationSpecs`` array that you copied
+               from the previous step into your request body. Each
+               ``replicationSpecs`` object represents one :term:`shard`.
+            #. In each ``replicationSpecs`` object, set ``diskSizeGB``
+               to the storage capacity, in gigabytes (GB), that you want
+               for that shard. Set the value in each of the following
+               objects that the shard includes:
+
+               - ``electableSpecs``
+               - ``readOnlySpecs``
+               - ``analyticsSpecs``
+               
+               Each object represents a different type of node. All
+               :term:`data-bearing nodes <data-bearing node>` in the
+               same shard must use the same disk size. Different shards
+               can use different disk sizes.
+            
+               .. include:: /includes/infinite/differentiate-diskSizeGB-shardSizeLimitGB.rst
+
+         .. step:: Update the disks sizes.
+
+            .. warning::
+
+               When you include ``replicationSpecs`` in a ``PATCH``
+               request, |service| treats the array as the cluster's
+               complete replication configuration. |service| removes
+               any shard or region configuration that you omit from
+               the request.
+
+            Send a ``PATCH`` request to the :oas-atlas-op:`Update One
+            Cluster in One Project </updateGroupCluster>` endpoint with
+            the edited JSON request body that you wrote. This returns 
+            the updated disk sizes in the ``effectiveReplicationSpecs``
+            array.
 
 Changes to storage capacity affect :ref:`cost <instance-size-costs>`.
 
@@ -652,8 +761,8 @@ Auto-Scale {+Cluster+} Tier and Storage Capacity
 
 .. include:: /includes/fact-auto-scaling-availability.rst
 
-For new clusters, |service| automatically enables {+cluster+} tier
-auto-scaling and storage auto-scaling.
+For new {+atlas-core-cluster+}s, |service| automatically enables
+{+cluster+} tier auto-scaling and storage auto-scaling.
 
 Use :guilabel:`Auto-scale` options to configure your {+cluster+} to
 automatically scale your {+cluster+} tier, storage capacity, or both in

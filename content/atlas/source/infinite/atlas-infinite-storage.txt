@@ -55,6 +55,15 @@ can hold. To change the cluster tier, see
    heavy load. If you have a large data set, especially one with a large
    number of collections, deploy to a higher cluster tier.
 
+Storage Performance
+-------------------
+
+Unlike storage capacity, storage performance on an
+{+atlas-infinite-cluster+} depends on the cluster tier. A higher cluster
+tier provides higher |iops| and storage throughput. To review the |iops|
+and storage throughput for each supported cluster tier, see
+:ref:`atlas-infinite-storage-iops-throughput-values`.
+
 .. _atlas-infinite-storage-model:
 
 How Storage Scales
@@ -173,15 +182,13 @@ the instructions in the sections below:
       storage limit in gigabytes, as a value from ``1`` (1 GB) to
       ``131072`` (128 TB).
 
-      If you don't set ``shardSizeLimitGB`` when you create an
-      {+atlas-infinite-cluster+}, the cluster can store up to 128 TB of
-      logical data. If you omit ``shardSizeLimitGB`` when you update an
-      existing {+atlas-infinite-cluster+}, {+service+} leaves the
-      current max storage limit unchanged.
+      If you omit ``storageConfig`` in a request body that includes
+      ``replicationSpecs``, {+service+} clears the max storage limit. As
+      a result, the cluster can store up to 128 TB.
 
       .. note::
 
-         Each entry in ``replicationSpecs[]`` represents a :term:`shard`
+         In a cluster configuration, each ``replicationSpecs`` object represents a :term:`shard`
          in an {+service+} cluster, and each entry in
          ``regionConfigs[]`` represents a region configuration in that
          shard. During public preview, {+atlas-infinite-cluster+}s
@@ -192,38 +199,46 @@ the instructions in the sections below:
 
       For example, the following request body to the
       :oas-atlas-op:`Create One Cluster </createGroupCluster>` endpoint
-      provisions an {+atlas-infinite-cluster+} with a max storage limit
-      of 98,304 GB (96 TB). The request body also sets the cluster tier
-      to ``M50`` and deploys the cluster in the ``US_EAST_1`` region.
+      deploys an ``M10`` {+atlas-infinite-cluster+} to ``US_EAST_1`` and
+      sets the max storage limit to 4096 GB (4 TB). The request also
+      enables auto-scaling for storage and compute.
 
       .. code-block:: json
          :caption: Example Request Body
+         :emphasize-lines: 11
 
-          {
-            "clusterType": "REPLICASET",
-            "databaseEdition": "INFINITE",
-            "name": "myCluster",
-            "replicationSpecs": [
-              {
-                "regionConfigs": [
-                  {
-                    "autoScaling": {
-                      "storageConfig": {
-                        "shardSizeLimitGB": 98304
-                      }
-                    },
-                    "electableSpecs": {
-                      "instanceSize": "M50",
-                      "nodeCount": 2
-                    },
-                    "priority": 7,
-                    "providerName": "AWS",
-                    "regionName": "US_EAST_1"
-                  }
-                ]
-              }
-            ]
-          }
+         {
+           "clusterType": "REPLICASET",
+           "databaseEdition": "INFINITE",
+           "name": "myInfiniteCluster",
+           "replicationSpecs": [
+             {
+               "regionConfigs": [
+                 {
+                   "autoScaling": {
+                     "storageConfig": {
+                       "shardSizeLimitGB": 4096
+                     },
+                     "compute": {
+                       "enabled": true,
+                       "maxInstanceSize": "M50_GEN_2",
+                       "scaleDownEnabled": false
+                     }
+                   },
+                   "electableSpecs": {
+                     "instanceSize": "M10",
+                     "nodeCount": 2
+                   },
+                   "priority": 7,
+                   "providerName": "AWS",
+                   "regionName": "US_EAST_1"
+                 }
+               ]
+             }
+           ]
+         }
+
+      .. include:: /includes/infinite/differentiate-diskSizeGB-shardSizeLimitGB.rst
 
    .. _atlas-infinite-view-max-storage-limit:
 
@@ -273,14 +288,15 @@ the instructions in the sections below:
       in One Project </listGroupClusters>` endpoint.
 
       If you set a limit, {+service+} returns that value in the
-      following field of the response body. If you don't set a limit,
-      {+service+} omits the ``storageConfig`` object from
-      ``replicationSpecs[]``:
+      following field of the response body: 
 
       ``replicationSpecs[].regionConfigs[].autoScaling.storageConfig.shardSizeLimitGB``
 
       {+service+} always reports the current, enforced max storage limit
-      in the following field of the response body. If you don't set a
-      limit, this field reports ``131072`` (128 TB):
+      in the following field of the response body:
 
       ``effectiveReplicationSpecs[].regionConfigs[].autoScaling.storageConfig.shardSizeLimitGB``
+
+      If you don't set a limit, {+service+} omits ``storageConfig`` from
+      ``replicationSpecs[]`` and sets ``shardSizeLimitGB`` in
+      ``effectiveReplicationSpecs[]`` to ``131072`` (128 TB).
