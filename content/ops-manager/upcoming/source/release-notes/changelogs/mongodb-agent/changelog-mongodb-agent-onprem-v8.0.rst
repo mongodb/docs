@@ -1,3 +1,11 @@
+.. _mongodb-108.0.29.9148-1:
+
+MongoDB Agent 108.0.29.9148-1
+-----------------------------
+
+:ref:`Released with Ops Manager 8.0.29 on 2026-12-03
+<opsmgr-server-8.0.29>`.
+
 .. _mongodb-108.0.28.9122-1:
 
 MongoDB Agent 108.0.28.9122-1
