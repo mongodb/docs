@@ -29,6 +29,7 @@
 
          - :alert:`Maintenance is scheduled <Maintenance is scheduled>`
          - :alert:`Maintenance started <Maintenance started>`
+         - :alert:`Maintenance window completed`
          - :alert:`Maintenance no longer needed <Maintenance no longer needed>`
          - :alert:`Maintenance has been auto-deferred <Maintenance has been auto-deferred>`
 
