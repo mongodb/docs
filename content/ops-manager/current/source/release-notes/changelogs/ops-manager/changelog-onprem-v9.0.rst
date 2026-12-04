@@ -1,3 +1,159 @@
+.. _opsmgr-server-9.0.3:
+
+|onprem| Server 9.0.3
+~~~~~~~~~~~~~~~~~~~~~
+
+*Released 2026-12-03*
+
+Improvements
+~~~~~~~~~~~~
+
+- Updates the {+mdbagent+} to
+  :ref:`109.0.3.9449-1 <mongodb-109.0.3.9449-1>`.
+- Updates JDK to `jdk-25.0.5.1+2
+  <https://adoptium.net/temurin/release-notes/?version=jdk-25.0.5.1+2>`__.
+- Introduces the 30-Minute Initial Response Goal, a deployment-based
+  add-on for Enterprise Advanced that customers can purchase for the
+  mission-critical deployments of their choice. For eligible Severity
+  1 cases, it provides a telemetry-backed initial response within 30
+  minutes, half the standard one-hour goal, so MongoDB Technical
+  Services can begin with actionable deployment context. Deployments
+  qualify after 72 hours of healthy Support Telemetry, collected
+  every five minutes. The add-on also includes a project-level API to
+  manage telemetry, missed-upload backfill, and optional
+  logs-as-metrics. The add-on sets an initial-response goal, not a
+  resolution-time commitment. To learn more, see
+  :ref:`om-telemetry-irg`.
+- Makes the following improvements to snapshot management:
+
+  - Lets you set snapshot retention to any value within the allowed
+    range in the UI and the API, instead of choosing from a fixed
+    list.
+  - Lets you view, recover, and protect soft-deleted snapshots from
+    the UI or the API, which removes the need for direct AppDB access
+    to manage expired or deleted snapshots.
+  - Adds support for creating a restore from an imported snapshot
+    through the API, which lets you script and automate
+    disaster-recovery restores for snapshot stores that use Object
+    Lock.
+
+- Makes the following improvements to {+mdbagent+} binary symlinks:
+
+  - Creates and maintains standardized ``mongodb``, ``mongosh``, and
+    ``mongodb-tools`` symlinks in its download directory, pointing at
+    the latest installed version of each component, so operators and
+    scripts have a stable path to managed binaries. To learn more,
+    see :ref:`access-binaries-stable-paths`.
+  - Uses the {+mdbagent+}'s ``mongosh`` symlink instead of the legacy
+    ``bin`` symlink for the ``mongosh`` command path in the connect
+    dialog.
+  - Replaces S3-specific log messages with provider-neutral wording.
+
+- Shows the deployment ID chip on the :guilabel:`Deployment
+  Clusters` page and updates the telemetry enablement UI.
+- Reduces |onprem| memory use and performance overhead when
+  processing discovery data from large deployments: agents that
+  support it now send a compact form
+  of that data by default, leaving out connection-pool statistics
+  |onprem| doesn't use, and |onprem| processes discovery data more
+  efficiently.
+- Uses the ``W1`` write concern by default for ping ingestion, which
+  reduces latency for HA AppDB setups where the default write concern
+  is majority.
+- Allows dots in replica set names, removing an overly strict
+  validation that prevented onboarding clusters with dots in their
+  replica set names.
+- Rejects monitoring-only imports of deployments that run unsupported
+  MongoDB versions.
+- Displays OS name and RAM information on the :guilabel:`Servers`
+  page for hosts running an arbiter alongside a data-bearing member.
+- Supports enabling the Prometheus per-project rate limit feature
+  flag through the ``conf-mms.properties`` setting, instead of only
+  through a manual AppDB entry.
+- Refactors the Direct-to-S3 snapshot compression path to use a
+  ``BlockCompressor`` interface that |onprem| selects by library
+  name through the ``d2s3Config.compressionLibrary`` setting. This
+  release registers only the Go standard-library gzip
+  implementation, so behavior is unchanged when the field is absent.
+- Upgrades the following components to address security
+  vulnerabilities:
+
+  - ``jackson-databind``, ``jackson-dataformat-cbor``, and
+    ``hibernate-validator``
+  - ``org.json:json`` from ``20231013`` to ``20260719``
+  - ``darkreader``, and Jetty dependencies that address vulnerable
+    ``asm`` transitive dependencies
+  - ``go-jose/go-jose/v4`` in the {+mdbagent+}
+
+Bug Fixes
+~~~~~~~~~
+
+- Fixes an issue where object-locked oplog slices were never purged
+  because staged deletion dropped the ``versionId`` before the
+  deferred delete, leaving non-current versions in |s3| indefinitely.
+- Fixes a backup agent panic when opening a cursor right after a
+  restore if the last cursor had no ``checkpointTimestamp`` field.
+- Fixes a cross-project restore data read and write vulnerability
+  through an unchecked restore ID in the third-party backup API.
+- Fixes a cross-project oplog read vulnerability through an unchecked
+  source project ID in the third-party restore API.
+- Requires authentication and a shared secret header for the |s3|
+  oplog-store test utility endpoints.
+- Fixes a backup daemon out-of-memory vulnerability caused by
+  unbounded collection info bulk loading during head-based initial
+  sync.
+- Fixes queryable restore dropping the source cluster's journal
+  compressor, which caused the queryable ``mongod`` to fail journal
+  recovery on snapshots from clusters running ``zlib`` or ``zstd``.
+- Fixes an issue where backup jobs caused a null-pointer exception
+  and wedged the daemon when a project was deleted with terminate
+  jobs still pending.
+- Fixes the oplog slice integrity check reporting ``UNKNOWN`` over a
+  gapped store when ``lastOplogPush`` was unset, which silently
+  masked a genuine gap.
+- Fixes an issue where ``WriteS3MetadataFilesJob`` permanently wedged
+  on object-locked |s3| buckets after a single transient error, which
+  caused snapshots to show "Object lock: No" indefinitely.
+- Fixes an issue where ``ClusterFCVChangeSvc`` threw a null-pointer
+  exception when ``ClusterStatus`` was missing for a sharded cluster
+  with a pending |fcv| change marker.
+- Fixes an issue where the public snapshots API returned HTTP 500 for
+  user errors on ``PATCH`` and ``DELETE`` operations. These requests
+  now return the appropriate 4xx status codes.
+- Fixes an issue where the pull-restore download endpoint returned
+  HTTP 500 instead of a 4xx status code for invalid or nonexistent
+  restore IDs.
+- Fixes an admin request forgery issue on the backup groom priority
+  page by URL-encoding ``groupId`` and ``rsId`` in the schedule
+  integrity ``POST`` request.
+- Fixes an issue where a slow preferred-hostname regular expression
+  in one project could stall monitoring and host discovery for every
+  project. |onprem| now limits how long it spends matching these
+  patterns. If a pattern doesn't finish matching within the limit,
+  |onprem| treats it as no match and logs a warning, so that
+  preferred hostname isn't applied to the host.
+- Fixes known telemetry issues involving gzip support, singleton
+  configuration, the deployment name for ``mongod`` deployments, and
+  monitoring toggle behavior.
+- Fixes the following CVEs:
+
+  - `CVE-2026-59171 <https://nvd.nist.gov/vuln/detail/CVE-2026-59171>`__
+  - `CVE-2026-71888 <https://nvd.nist.gov/vuln/detail/CVE-2026-71888>`__
+  - `CVE-2026-92706 <https://nvd.nist.gov/vuln/detail/CVE-2026-92706>`__
+  - `CVE-2026-93879 <https://nvd.nist.gov/vuln/detail/CVE-2026-93879>`__
+  - `CVE-2026-106554 <https://nvd.nist.gov/vuln/detail/CVE-2026-106554>`__
+  - `CVE-2026-110257 <https://nvd.nist.gov/vuln/detail/CVE-2026-110257>`__
+  - `CVE-2026-110258 <https://nvd.nist.gov/vuln/detail/CVE-2026-110258>`__
+  - `CVE-2026-110259 <https://nvd.nist.gov/vuln/detail/CVE-2026-110259>`__
+  - `CVE-2026-110260 <https://nvd.nist.gov/vuln/detail/CVE-2026-110260>`__
+  - `CVE-2026-110261 <https://nvd.nist.gov/vuln/detail/CVE-2026-110261>`__
+  - `CVE-2026-110262 <https://nvd.nist.gov/vuln/detail/CVE-2026-110262>`__
+  - `CVE-2026-110263 <https://nvd.nist.gov/vuln/detail/CVE-2026-110263>`__
+  - `CVE-2026-110270 <https://nvd.nist.gov/vuln/detail/CVE-2026-110270>`__
+  - `CVE-2026-110879 <https://nvd.nist.gov/vuln/detail/CVE-2026-110879>`__
+  - `CVE-2026-114938 <https://nvd.nist.gov/vuln/detail/CVE-2026-114938>`__
+  - `CVE-2026-116587 <https://nvd.nist.gov/vuln/detail/CVE-2026-116587>`__
+
 .. _opsmgr-server-9.0.2:
 
 |onprem| Server 9.0.2
