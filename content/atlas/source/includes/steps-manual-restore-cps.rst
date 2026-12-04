@@ -81,3 +81,10 @@
             .. code-block:: shell
       
                mongod --dbpath ~/Downloads/mongodb-snapshots/my-cluster-snapshot/
+
+   .. step:: Load the data into a live |service| {+cluster+}.
+
+      Run ``mongodump`` against the standalone :binary:`~bin.mongod`
+      instance from the previous step, then run ``mongorestore`` against
+      your destination |service| {+cluster+} to load the data. To learn
+      more, see :ref:`atlas-mongorestore`.
