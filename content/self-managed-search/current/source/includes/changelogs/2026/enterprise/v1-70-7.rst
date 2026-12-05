@@ -1,0 +1,116 @@
+Bug Fixes
+~~~~~~~~~
+
+- **JDK security upgrade.** Upgrades the bundled JDK from Temurin
+  21.0.11 to 21.0.13.1 to address a memory-corruption vulnerability in
+  the OpenJDK Base64 decoder (CVE-2026-114938).
+  *Fixed in v1.70.7.*
+
+- **Docker base image security updates.** The ``mongot`` Docker
+  images now use Red Hat Universal Base Image 9 (UBI9) 9.9 layers
+  that address ``curl`` and ``libcurl`` (CVE-2026-8932),
+  ``krb5-libs`` (CVE-2026-112316), and ``libbrotli``.
+  *Fixed in v1.70.7.*
+
+- **Security dependency upgrades.** Upgrades third-party libraries with
+  known vulnerabilities:
+  
+  - bcutil-fips upgraded to 2.1.8 (CVE-2026-71888)
+  - Jackson upgraded to 2.18.12 (CVE-2026-110879)
+  - OpenTelemetry upgraded to 1.67.0 (CVE-2026-118259)
+  - Objenesis upgraded to 3.6 (CVE-2026-116486)
+  - netty-tcnative upgraded to 2.0.84.Final (CVE-2026-116539)
+  - Conscrypt upgraded to 2.10.0 (CVE-2026-132784)
+  - commons-codec upgraded to 1.23.0 (CVE-2026-119078)
+  - ASM upgraded to 9.11 (CVE-2026-110257)
+  - json-smart upgraded to 2.6.1 (CVE-2026-113602)
+
+  *Fixed in v1.70.7.*
+
+- **Credential redaction in connection string errors.** As a
+  precaution, ``mongot`` now redacts the username and password from
+  connection string parse errors that it writes to the error log and
+  crash log. CVE-2026-129931 affects only SRV connection strings,
+  which v1.70.x doesn't support, so earlier v1.70.x releases aren't
+  affected. *Fixed in v1.70.7.*
+
+- **Missed index resyncs after collection lifecycle events.** ``mongot``
+  would drop change stream events that require ``mongot`` to resync an
+  index when lifecycle events immediately followed them, which left the
+  index out of sync. ``mongot`` now processes these events and resyncs
+  the index. *Fixed in v1.70.7.*
+
+- **Initial sync hangs after shutdown errors.** When an indexing
+  batch failed because of a shutdown error, a stale scheduled batch
+  could stay queued and cause a later collection scan to hang.
+  ``mongot`` now cancels the scheduled indexing work.
+  *Fixed in v1.70.7.*
+
+- **Replication failures caused by query settings.** When ``mongod``
+  rejected ``mongot`` replication queries because of a query settings
+  rejection filter, replication failed. ``mongot`` now retries
+  replication and reports an actionable message in the index status
+  until you remove the filter. *Fixed in v1.70.7.*
+
+- **Resource leaks when closing or dropping indexes.** Closing or
+  dropping an index, or a failure on one index partition, could leave
+  Lucene files, searchers, and scheduled refresh tasks open. Facet
+  queries could also fail if ``mongot`` released a searcher while
+  facet tasks were still running. ``mongot`` now releases these
+  resources reliably. *Fixed in v1.70.7.*
+
+- **Shutdown hangs.** ``mongot`` shutdown could hang while
+  replication connections were blocked on socket reads. ``mongot``
+  now closes its replication connections during shutdown.
+  *Fixed in v1.70.7.*
+
+- **Startup failure when the metrics port is busy.** ``mongot``
+  could fail to start when the Prometheus metrics port was
+  temporarily unavailable. ``mongot`` now retries binding the port
+  during startup. *Fixed in v1.70.7.*
+
+- **Incorrect vector rescoring.** During full-fidelity rescoring of
+  quantized vectors, ``mongot`` could score a candidate document that
+  had no vector by using the vector of a later document. ``mongot``
+  now scores each candidate with its own vector.
+  *Fixed in v1.70.7.*
+
+- **``in`` operator ignored additional paths.** An ``in`` query with a
+  single value and multiple paths matched only the first path. The
+  query now matches all specified paths. *Fixed in v1.70.7.*
+
+- **Errors on sharded queries with large results.** Intermediate
+  ``$search`` responses on sharded clusters could exceed the response
+  size limit and fail with an ``IllegalArgumentException``.
+  ``mongot`` now keeps these responses within the limit.
+  *Fixed in v1.70.7.*
+
+- **Errors for sequential autocomplete queries.** ``autocomplete``
+  queries that use ``sequential`` token order failed with an internal
+  error on string fields indexed without positions. These queries now
+  run correctly. *Fixed in v1.70.7.*
+
+- **Repeated warnings for missing indexes.** ``mongot`` logged a
+  ``No index in catalog`` warning for every query against an index
+  that doesn't exist, which could flood the logs when a client
+  retried in a loop. ``mongot`` now rate-limits this warning.
+  *Fixed in v1.70.7.*
+
+- **Incorrect server name validation message.** The error message
+  for the server name length limit said that names must be shorter
+  than 253 characters. Names of exactly 253 characters are valid,
+  and the message now says so. *Fixed in v1.70.7.*
+
+- **Unclear errors for full disks.** When ``mongot`` failed to create
+  an index directory, it could drop the underlying operating system
+  error, so disk-full failures were hard to diagnose. Directory
+  creation failures now report the original error.
+  *Fixed in v1.70.7.*
+
+Compatibility Notes
+~~~~~~~~~~~~~~~~~~~
+
+- **Stricter synonym mapping validation.** ``mongot`` now rejects a
+  synonym mapping that uses a base-only stock analyzer, such as
+  ``lucene.stop``. Previously, these mappings caused ``mongot`` to
+  crash and crash-loop on restart. *Introduced in v1.70.7.*
