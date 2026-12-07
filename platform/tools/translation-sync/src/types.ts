@@ -1,3 +1,5 @@
+import type { TocSummary } from './toc.js';
+
 export interface ManifestEntry {
   sourceSha256: string;
   translatedAt: string;
@@ -29,4 +31,5 @@ export interface SyncSummary {
   copied: string[];
   removed: string[];
   failures: SyncFailure[];
+  toc?: TocSummary;
 }

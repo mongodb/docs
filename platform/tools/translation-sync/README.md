@@ -61,6 +61,51 @@ translation time, and the backend and model used. The next run reads this file
 to decide what is unchanged; a scoped run keeps the entries of content outside
 its scope.
 
+## Table of contents
+
+Every sync, whatever its `--scope`, also translates the unified TOC. It reads
+`table-of-contents/toc.json` from the source clone `10gen/docs-mdx-en-us` and
+writes two files to the target.
+
+`toc.json` is not checked in to this repo. It is the English TOC built from
+`content/table-of-contents/` (`pnpm build` there writes `output/toc.json`). The
+`mdx-en-us-sync.yml` workflow builds it and pushes it to
+`table-of-contents/toc.json` in `10gen/docs-mdx-en-us`, next to `content-mdx/`.
+
+| File | Contents |
+|---|---|
+| `table-of-contents/toc.json` | The English tree with each `label` and `subTitle` translated. Every other field, including URLs, is unchanged. |
+| `table-of-contents/toc-strings.json` | The translation memory: a flat map from each English string to its translation, with sorted keys. |
+
+The pass deduplicates the TOC's strings and compares them with the memory.
+Strings missing from the memory are translated in batches of 100, strings the
+TOC no longer uses are dropped, and everything else is reused. An unchanged TOC
+makes no translation calls, and an edited label is the only string sent. The
+first run for a locale creates both files. Strings are trimmed before lookup, so
+labels that differ only in surrounding spaces share one translation and keep
+their spacing in the output.
+
+As with MDX, a glossary or model change does not retranslate existing strings
+on its own. Run with `--mode full` to retranslate every TOC string; a string
+that fails in a full run keeps its previous translation.
+
+Identifiers stay in English:
+
+- A label made entirely of identifiers is never sent for translation. That
+  covers operators (`$lookup`), methods (`db.killOp`, `listIndexes()`),
+  camelCase commands (`moveChunk`), and all-lowercase labels, which in the
+  title-cased TOC are commands and tool names (`find`, `mongodump`,
+  `atlas api`). The rules live in `src/toc-identifiers.ts`.
+- Identifiers inside a longer label (`Reduce $lookup Operations`) are passed to
+  `translation-service` as `non_translatable_terms`. A translation that drops
+  one is rejected.
+
+In an incremental run, a string that fails to translate is written in English
+and left out of the memory, so the next run retries it. If the source has no `toc.json`, the pass
+is skipped and the target's TOC files are left alone. The CLI prints a `toc:`
+line with `translated`, `reused` (strings taken from the memory without a call), `removed`, and
+`failed`.
+
 ## Failure policy
 
 Failures are isolated per file. A file whose translation fails is recorded in
@@ -89,8 +134,8 @@ Flags:
 | `--source` | Yes | — | Root of the English source clone (the repo that contains `content-mdx/`). |
 | `--target` | Yes | — | Root of the locale mirror clone. The manifest is written here. |
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
-| `--scope` | No | `voyageai` | Directory under `content-mdx/` to sync, or `""` for the whole tree. |
-| `--mode` | No | `incremental` | `incremental` translates only changed files; `full` translates everything in scope. |
+| `--scope` | No | `voyageai` | Directory under `content-mdx/` to sync, or `""` for the whole tree. The TOC is synced regardless. |
+| `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
 | `--backend` | No | `openai` | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. |
 | `--model` | No | `gpt-5.5` | Model forwarded to the LLM backends. A `claude-*` model requires `--backend anthropic`; the CLI defaults `--backend` to `openai`, so a `claude-*` model alone still goes through the OpenAI path. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |

@@ -1,18 +1,27 @@
 import { translateMdx, RebuildError, type TranslateFn } from 'translation-mdx-adapter';
-import { translate, type TranslationBackend } from '@mongodb-docs/translation-service';
+import { translate, type TranslateResponse, type TranslationBackend } from '@mongodb-docs/translation-service';
+
+export function requestTranslation(
+  backend: TranslationBackend,
+  targetLocale: string,
+  payload: Record<string, string>,
+  nonTranslatableTerms: string[],
+): Promise<TranslateResponse> {
+  return translate(
+    {
+      source_locale: 'en-us',
+      target_locale: targetLocale,
+      content_type: 'platform_strings',
+      payload,
+      non_translatable_terms: nonTranslatableTerms,
+    },
+    { backend },
+  );
+}
 
 export function makeTranslateFn(backend: TranslationBackend, targetLocale: string): TranslateFn {
   return async (payload, nonTranslatableTerms) => {
-    const res = await translate(
-      {
-        source_locale: 'en-us',
-        target_locale: targetLocale,
-        content_type: 'platform_strings',
-        payload,
-        non_translatable_terms: nonTranslatableTerms,
-      },
-      { backend },
-    );
+    const res = await requestTranslation(backend, targetLocale, payload, nonTranslatableTerms);
     const failed = Object.entries(res.errors);
     if (failed.length > 0) {
       const [key, error] = failed[0]!;

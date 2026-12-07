@@ -7,6 +7,7 @@ import { makeTranslateFn, translateMdxFile } from './batch.js';
 import { planSync } from './detect.js';
 import { MANIFEST_FILENAME, emptyManifest, readManifest, sha256File, writeManifest } from './manifest.js';
 import { translateReferencesJson } from './references.js';
+import { TOC_PATH, makeTocTranslateFn, syncToc, tocTranslateFnFrom, type TocTranslateFn } from './toc.js';
 import type { ManifestEntry, SyncSummary } from './types.js';
 
 export interface SyncOptions {
@@ -24,6 +25,7 @@ export interface SyncOptions {
 
 export interface SyncDeps {
   translateFn?: TranslateFn;
+  tocTranslateFn?: TocTranslateFn;
   now?: () => Date;
 }
 
@@ -115,6 +117,31 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     if (!options.dryRun) fs.rmSync(path.join(options.targetRoot, rel), { force: true });
     delete files[rel];
     summary.removed.push(rel);
+  }
+
+  const tocTranslateFn =
+    deps.tocTranslateFn ?? (backend ? makeTocTranslateFn(backend, options.locale) : tocTranslateFnFrom(translateFn));
+  try {
+    summary.toc = await syncToc(
+      {
+        sourceRoot: options.sourceRoot,
+        targetRoot: options.targetRoot,
+        locale: options.locale,
+        mode: options.mode,
+        dryRun: options.dryRun,
+      },
+      tocTranslateFn,
+    );
+    const failed = summary.toc.failures;
+    if (failed.length > 0) {
+      const first = failed[0]!;
+      summary.failures.push({
+        file: TOC_PATH,
+        error: `${failed.length} strings failed to translate; first: "${first.source}" ${first.error}`,
+      });
+    }
+  } catch (error) {
+    summary.failures.push({ file: TOC_PATH, error: error instanceof Error ? error.message : String(error) });
   }
 
   if (!options.dryRun) {

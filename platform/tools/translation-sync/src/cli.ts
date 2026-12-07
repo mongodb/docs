@@ -86,6 +86,15 @@ export async function main(argv: string[]): Promise<number> {
       `translated=${summary.translated.length} copied=${summary.copied.length} ` +
         `removed=${summary.removed.length} failed=${summary.failures.length}\n`,
     );
+
+    const { toc } = summary;
+    if (toc?.status === 'synced') {
+      process.stdout.write(
+        `toc: translated=${toc.translated} reused=${toc.reused} ` +
+          `removed=${toc.removed} failed=${toc.failures.length}\n`,
+      );
+    }
+
     for (const failure of summary.failures) {
       process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
     }

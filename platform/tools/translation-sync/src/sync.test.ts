@@ -7,6 +7,7 @@ import { BackendName } from '@mongodb-docs/translation-service';
 import * as batch from './batch.js';
 import { runSync } from './sync.js';
 import { emptyManifest, readManifest, writeManifest } from './manifest.js';
+import { TOC_PATH, type TocTranslateFn } from './toc.js';
 
 vi.mock('./batch.js', async () => {
   const actual = await vi.importActual<typeof batch>('./batch.js');
@@ -149,6 +150,47 @@ describe('runSync', () => {
     const f = fixture();
     await runSync(opts(f), { translateFn: esFn });
     expect(vi.mocked(batch.translateMdxFile)).not.toHaveBeenCalled();
+  });
+
+  it('translates the TOC alongside the MDX', async () => {
+    const f = fixture();
+    fs.mkdirSync(path.join(f.sourceRoot, 'table-of-contents'));
+    fs.writeFileSync(path.join(f.sourceRoot, TOC_PATH), JSON.stringify([{ label: 'Overview', url: '/docs/x' }]));
+    const summary = await runSync(opts(f), { translateFn: esFn });
+
+    expect(summary.toc).toMatchObject({ status: 'synced', translated: 1 });
+    expect(summary.failures).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(f.targetRoot, TOC_PATH), 'utf8'))).toEqual([
+      { label: 'es:Overview', url: '/docs/x' },
+    ]);
+  });
+
+  it('reports TOC string failures as one failure entry', async () => {
+    const f = fixture();
+    fs.mkdirSync(path.join(f.sourceRoot, 'table-of-contents'));
+    fs.writeFileSync(
+      path.join(f.sourceRoot, TOC_PATH),
+      JSON.stringify([{ label: 'Overview' }, { label: 'Get Started' }]),
+    );
+    const failing: TocTranslateFn = async (payload) => ({
+      translations: Object.fromEntries(Object.keys(payload).map((k) => [k, null])),
+      errors: Object.fromEntries(Object.keys(payload).map((k) => [k, 'TRANSLATION_FAILED: boom'])),
+    });
+    const summary = await runSync(opts(f), { translateFn: esFn, tocTranslateFn: failing });
+
+    expect(summary.failures).toEqual([
+      { file: TOC_PATH, error: '2 strings failed to translate; first: "Get Started" TRANSLATION_FAILED: boom' },
+    ]);
+  });
+
+  it('records an unreadable TOC as a failure without affecting the MDX', async () => {
+    const f = fixture();
+    fs.mkdirSync(path.join(f.sourceRoot, 'table-of-contents'));
+    fs.writeFileSync(path.join(f.sourceRoot, TOC_PATH), '{"not": "an array"}');
+    const summary = await runSync(opts(f), { translateFn: esFn });
+
+    expect(summary.failures).toEqual([{ file: TOC_PATH, error: `${TOC_PATH} must be a JSON array of TOC items` }]);
+    expect(summary.translated).toContain('content-mdx/voyageai/index.mdx');
   });
 
   it('uses translateMdxFile with the selected backend when no translateFn is injected', async () => {
