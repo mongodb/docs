@@ -20,8 +20,25 @@ Review Deployment Options
    :depth: 2
    :class: singlecol
 
-The following sections describe deployment options for {+avs+} on
-{+service+}.
+The following sections describe deployment options for {+avs+}.
+
+Regardless of deployment type, your documents stay in your MongoDB
+cluster and the collection is the source of truth. {+avs+} builds
+its index from the collection and keeps it in sync automatically
+through :ref:`changeStreams`. The index is a derived copy of the
+indexed fields, not a second copy of your database. To learn more,
+see :ref:`avs-types-vector-search-considerations`.
+
+Where the search process (``mongot``) runs depends on your
+environment:
+
+- For testing and prototyping on |service|, the database and
+  search processes run on the same nodes.
+- For production on |service|, we recommend dedicated Search Nodes,
+  which run only the search process, so your search workload is
+  isolated from your database workload.
+- For self-managed deployments, you run ``mongot`` yourself, on
+  the same hosts as ``mongod`` or on separate hosts.
 
 You can structure your cluster with different deployment
 types, cloud providers, and cluster tiers to meet the needs of a
@@ -387,10 +404,13 @@ Size Your Search Nodes for Production
 
 {+avs+} holds the entire index in memory, so you need to ensure there's
 enough memory for the {+avs+} index and :abbr:`JVM (Java virtual
-machine)`. Search nodes allow for workload isolation without data
-isolation, and almost 90% of their RAM allocation can be used to store
-the vector data and indexes in memory, with the leftover being used for
-the JVM. 
+machine)`. Search Nodes isolate your search workload from your
+database workload, but your documents stay in your cluster. Search
+Nodes run only ``mongot`` and store only the index files: the indexed
+fields, including vector embeddings, plus any ``storedSource`` fields
+you configure. They don't store full documents. Almost 90% of their
+RAM allocation can be used to store the vector data and indexes in
+memory, with the leftover being used for the JVM.
 
 Each index is a combination of the vectors being indexed and additional
 metadata. The index size is primarily determined by the size of the
