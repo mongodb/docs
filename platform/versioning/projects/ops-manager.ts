@@ -9,7 +9,7 @@ export default defineDocset({
 		{ name: "upcoming", label: "Upcoming", noIndexing: true, offlineUrl: "https://www.mongodb.com/docs/offline/ops-manager-upcoming.tar.gz" },
 		{ name: "current", label: "Version 9.0 (current)", stable: true, offlineUrl: "https://www.mongodb.com/docs/offline/ops-manager-current.tar.gz" },
 		{ name: "v8.0", label: "Version 8.0", offlineUrl: "https://www.mongodb.com/docs/offline/ops-manager-v8.0.tar.gz" },
-		{ name: "v7.0", label: "Version 7.0", active: false, eol: "link" },
+		{ name: "v7.0", label: "Version 7.0", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/ops-manager-v7.0.tar.gz" },
 		{ name: "v6.0", label: "Version 6.0", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/ops-manager-v6.0.tar.gz" },
 		{ name: "v1.1", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/mms-docs-v1.1.tar.gz" },
 		{ name: "v1.2", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/mms-docs-v1.2.tar.gz" },
