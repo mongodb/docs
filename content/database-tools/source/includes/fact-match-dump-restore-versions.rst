@@ -21,11 +21,15 @@ To change your feature compatibility version, see
    upgrade your deployment, see the :manual:`upgrade documentation
    </release-notes/{+server-version+}-upgrade>`.
 
-   This guarantee does not apply to metadata, archive, or oplog replay 
-   files. If you try to restore these files using different 
-   source and destination deployment versions, the ``mongorestore`` 
-   process could result in failure, silent failure, or corrupted 
+   This guarantee does not apply to metadata, archive, or oplog replay
+   files. If you try to restore these files using different
+   source and destination deployment versions, the ``mongorestore``
+   process could result in failure, silent failure, or corrupted
    metadata.
+
+Other than individual BSON file restores, MongoDB does not support
+cross-version dump and restore. If you restore a full dump and the major and
+minor versions of your deployments differ, the restored data may be corrupted.
 
 In addition, ensure that you are using the same version of
 ``mongorestore`` to load the data files as the version of ``mongodump``
