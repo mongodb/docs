@@ -89,7 +89,8 @@ payload values) throw `RequestValidationError`, which carries every
 (`validateRequest`, `normalize`, `protectSegments`, `validateOutput`,
 `buildResponse`), the protection helpers, the `OpenAiBackend`,
 `AnthropicBackend`, and `AwsTranslateBackend` classes and their helpers, the
-prompt constants, and all wire types
+prompt builders (`buildGlossaryRules`, `buildUserPrompt`),
+the per-locale rules (`locale-prompts.ts`), and all wire types
 are importable. Only `translate()`, the backends, and the error classes are
 intended as the stable surface; treat the rest as internal.
 

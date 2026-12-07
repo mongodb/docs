@@ -38,6 +38,19 @@ describe("buildAnthropicRequest", () => {
     expect(body.messages[0]?.role).toBe("user");
   });
 
+  it("sends a locale with no rules of its own the generic glossary block", () => {
+    const body = buildAnthropicRequest(
+      {
+        ...batch,
+        target_locale: "ja-jp",
+        term_sheet: [{ term: "access", options: [{ option: "アクセス", definition: "to connect" }] }],
+      },
+      config,
+    );
+    expect(body.messages[0]?.content).not.toContain("acceder");
+    expect(body.messages[0]?.content).toContain("Glossary terms");
+  });
+
   it("carries the batch as key/value JSON in the user message", () => {
     const body = buildAnthropicRequest(batch, config);
     const userText = body.messages[0]?.content ?? "";

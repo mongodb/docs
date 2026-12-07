@@ -18,6 +18,7 @@ export * from "./translate.js";
 export * from "./backends/stub-backend.js";
 export * from "./backends/errors.js";
 export * from "./backends/llm/transport.js";
+export * from "./backends/llm/locale-prompts.js";
 export * from "./backends/llm/prompt.js";
 export * from "./backends/llm/config.js";
 export * from "./backends/llm/translation-schema.js";

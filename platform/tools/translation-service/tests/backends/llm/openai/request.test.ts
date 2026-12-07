@@ -37,4 +37,17 @@ describe("buildOpenAiRequest", () => {
     expect(userText).toContain("from en to es");
     expect(userText).toContain('[{"key":"docs_home","value":"__PROT1__ Home"}]');
   });
+
+  it("sends a locale with no rules of its own the generic glossary block", () => {
+    const body = buildOpenAiRequest(
+      {
+        ...batch,
+        target_locale: "ja-jp",
+        term_sheet: [{ term: "access", options: [{ option: "アクセス", definition: "to connect" }] }],
+      },
+      config,
+    );
+    expect(body.input[1]?.content[0]?.text).not.toContain("acceder");
+    expect(body.input[1]?.content[0]?.text).toContain("Glossary terms");
+  });
 });
