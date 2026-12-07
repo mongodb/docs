@@ -54,6 +54,12 @@ export interface DriftReport {
 }
 
 const ROOT_LLMS_KEY = 'docs/llms.txt';
+
+/**
+ * llms.txt files the site serves that are not generated from content/, so
+ * the published set can never contain them. Linking to them is intentional.
+ */
+export const EXTERNALLY_PUBLISHED_KEYS: readonly string[] = ['docs/api/llms.txt'];
 const PART_FILENAME = /^(.+)-(\d+)-llms\.txt$/;
 const PART_LABEL = /\(Part\s+(\d+)\s+of\s+(\d+)\)/i;
 
@@ -157,7 +163,7 @@ export function detectDrift(input: DetectDriftInput): DriftReport {
     .filter((key) => !linkedUrls.has(keyToUrl(key)))
     .map((key) => ({ key, url: keyToUrl(key), project: projectForKey(key) }));
 
-  const publishedUrls = new Set(projectKeys.map(keyToUrl));
+  const publishedUrls = new Set([...projectKeys, ...EXTERNALLY_PUBLISHED_KEYS].map(keyToUrl));
   const deadLinks = [...linkedUrls].filter(
     (url) => isDocsUrl(url) && url.endsWith('llms.txt') && !publishedUrls.has(url),
   );

@@ -119,6 +119,16 @@ describe('detectDrift', () => {
     expect(report.hasDrift).toBe(false);
   });
 
+  it('does not call a link dead when its file is published outside content/', () => {
+    const withApiLink = ROOT.replace(
+      '## Browse by area',
+      '## Browse by area\n\n* [MongoDB REST APIs](https://www.mongodb.com/docs/api/llms.txt)',
+    );
+    const report = detectDrift({ rootLlmsContent: withApiLink, publishedKeys: PUBLISHED, landingPages: LANDING });
+    expect(report.deadLinks).toEqual([]);
+    expect(report.hasDrift).toBe(false);
+  });
+
   it('treats a landing link whose page is gone as drift', () => {
     const report = detectDrift({ rootLlmsContent: ROOT, publishedKeys: PUBLISHED, landingPages: [] });
     expect(report.deadLandingLinks).toEqual(['https://www.mongodb.com/docs/get-started.md']);
