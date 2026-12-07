@@ -62,11 +62,10 @@ For writers drafting release notes for specific MongoDB products.
 
 ## Ticket Workflows
 
-Skills for triage duty and batch ticket completion.
+Skills for triage duty and ticket-driven fixes.
 
 | Skill | What it does |
 |---|---|
-| `/captain-v2` | Batch workflow for completing small DOCSP Jira tickets via sage-bot |
 | `/mercury-fix` | Turn a Mercury mismatch ticket into a reviewable docs edit |
 | `/triage` | Run triage duty for CET/Cloud, Server, or Drivers/DBX |
 

@@ -7,7 +7,7 @@ argument-hint: "<PR_NUMBER>"
 
 # Generate Staging Preview Links
 
-This skill generates staging preview links for a MongoDB docs pull request. It is called by the open-pr and captain-v2 skills after a PR is created or identified, but can also be invoked standalone to refresh staging links on an existing PR.
+This skill generates staging preview links for a MongoDB docs pull request. It is called by the open-pr skill after a PR is created or identified, but can also be invoked standalone to refresh staging links on an existing PR.
 
 ## Inputs
 

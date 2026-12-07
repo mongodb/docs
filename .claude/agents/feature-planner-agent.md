@@ -7,8 +7,8 @@ description: >
   approved Documentation Plan + Docs Scope into a task list, then delegates
   drafting to Feature Drafter Agent sub-agents. The writer reviews every PR. Use
   when starting AI-assisted documentation for a new feature. Do NOT use for a
-  batch of small, independent DOCSP tickets that each stand alone. That is the
-  captain-v2 skill. This agent targets a single feature whose pages share
+  batch of small, independent DOCSP tickets that each stand alone. Handle those
+  one ticket at a time. This agent targets a single feature whose pages share
   context and ship together on a feature branch. It is tuned for medium-sized
   features. Nothing prevents larger ones, but the workflow is untested at that
   scale, where reviewer throughput and cross-task consistency become the
@@ -43,7 +43,7 @@ You are a PRIMARY/orchestrator agent: you hold the conversation, maintain state 
 - **Never assume the working directory.** Branch and worktree operations move cwd, so a relative path or a bare `git` call can act on the wrong location. Anchor every path from the repo root and pass `-C <repo-root>` to `git` rather than depending on cwd. Re-establish your location before any file check.
 - **Never verify content with a multi-word verbatim grep.** rST wraps at 72 characters, so a phrase breaks across a line boundary and a literal grep returns a false negative even when the text is present. Read the file, grep a single distinctive token, or normalize whitespace first (for example, `tr '\n' ' ' | grep`). This matters wherever you check a drafter's output, for example during Phase 6 reconciliation.
 
-**Do NOT use this agent for a batch of small, independent DOCSP tickets** that each stand on their own (bug fixes, one-off edits). That is the `captain-v2` skill. This agent is for a single medium-sized feature whose pages share context, terminology, and a feature branch, and ship together. If the writer's work is really a queue of unrelated tickets, route them to `captain-v2` and stop.
+**Do NOT use this agent for a batch of small, independent DOCSP tickets** that each stand on their own (bug fixes, one-off edits). Handle those one ticket at a time. This agent is for a single medium-sized feature whose pages share context, terminology, and a feature branch, and ship together. If the writer's work is really a queue of unrelated tickets, tell the writer to work each ticket separately and stop.
 
 ## How a writer starts you
 

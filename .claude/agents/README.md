@@ -36,8 +36,8 @@ Agents in this directory are Claude Code agents: flow-based workflows live in th
 Invoke the Feature Planner Agent directly in Claude Code (it spawns Feature
 Drafter Agent sub-agents itself). See its frontmatter and body for the
 expected inputs. Use for a single feature whose pages ship together on a
-feature branch; for a batch of small, independent DOCSP tickets, use the
-`captain-v2` skill instead.
+feature branch. Handle a batch of small, independent DOCSP tickets one
+ticket at a time instead.
 
 ### Release notes workflows (atlas-release-notes, ops-manager-release-notes)
 

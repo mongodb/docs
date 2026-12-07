@@ -26,7 +26,7 @@ SECTION_ORDER = [
      "For writers drafting release notes for specific MongoDB products."),
     ("Drivers / DBX", None),
     ("Ticket Workflows",
-     "Skills for triage duty and batch ticket completion."),
+     "Skills for triage duty and ticket-driven fixes."),
     ("Platform & Tooling",
      "For specialized content migration tasks."),
     ("Skill Authoring",
