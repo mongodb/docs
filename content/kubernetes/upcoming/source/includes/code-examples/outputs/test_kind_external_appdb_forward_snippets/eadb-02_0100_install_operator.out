@@ -1,6 +1,6 @@
 Release "mongodb-kubernetes" does not exist. Installing it now.
 NAME: mongodb-kubernetes
-LAST DEPLOYED: Tue Nov 24 10:53:43 2026
+LAST DEPLOYED: Fri Dec  4 13:49:54 2026
 NAMESPACE: mongodb
 STATUS: deployed
 REVISION: 1
@@ -38,13 +38,13 @@ community:
     version: 4.4.0
 database:
   name: mongodb-kubernetes-database
-  version: 1.16.0
+  version: 1.17.0
 initDatabase:
   name: mongodb-kubernetes-init-database
-  version: 1.16.0
+  version: 1.17.0
 initOpsManager:
   name: mongodb-kubernetes-init-ops-manager
-  version: 1.16.0
+  version: 1.17.0
 managedSecurityContext: false
 mongodb:
   appdbAssumeOldFormat: false
@@ -102,7 +102,7 @@ operator:
   vaultSecretBackend:
     enabled: false
     tlsSecretRef: ""
-  version: 1.16.0
+  version: 1.17.0
   watchedResources:
   - mongodb
   - opsmanagers
@@ -110,6 +110,7 @@ operator:
   - mongodbcommunity
   - mongodbsearch
   - voyageais
+  - voyagerouters
   webhook:
     installClusterRole: true
     name: ""
@@ -136,6 +137,10 @@ search:
   name: mongodb-enterprise-search
   repo: quay.io/mongodb
   version: 1.70.1
+security:
+  managedCertificate:
+    allowedIssuers: []
+    enabled: false
 versionUpgradeHook:
   name: mongodb-kubernetes-operator-version-upgrade-post-start-hook
   version: 1.0.10
@@ -164,6 +169,13 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mongodb-kubernetes-ops-manager
+  namespace: mongodb
+---
+# Source: mongodb-kubernetes/templates/database-roles.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mongodb-kubernetes-metrics-forwarder
   namespace: mongodb
 ---
 # Source: mongodb-kubernetes/templates/operator-sa.yaml
@@ -306,6 +318,21 @@ rules:
       - delete
       - get
 ---
+# Source: mongodb-kubernetes/templates/database-roles.yaml
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: mongodb-kubernetes-metrics-forwarder
+  namespace: mongodb
+rules:
+  - apiGroups:
+      - ''
+    resources:
+      - pods
+    verbs:
+      - get
+      - list
+---
 # Source: mongodb-kubernetes/templates/operator-roles-base.yaml
 kind: Role
 apiVersion: rbac.authorization.k8s.io/v1
@@ -405,6 +432,9 @@ rules:
       - voyageais
       - voyageais/finalizers
       - voyageais/status
+      - voyagerouters
+      - voyagerouters/finalizers
+      - voyagerouters/status
 ---
 # Source: mongodb-kubernetes/templates/operator-roles-pvc-resize.yaml
 kind: Role
@@ -438,6 +468,21 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mongodb-kubernetes-appdb
+    namespace: mongodb
+---
+# Source: mongodb-kubernetes/templates/database-roles.yaml
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: mongodb-kubernetes-metrics-forwarder
+  namespace: mongodb
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mongodb-kubernetes-metrics-forwarder
+subjects:
+  - kind: ServiceAccount
+    name: mongodb-kubernetes-metrics-forwarder
     namespace: mongodb
 ---
 # Source: mongodb-kubernetes/templates/operator-roles-base.yaml
@@ -500,7 +545,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mongodb-kubernetes-operator
-          image: "quay.io/mongodb/mongodb-kubernetes:1.16.0"
+          image: "quay.io/mongodb/mongodb-kubernetes:1.17.0"
           imagePullPolicy: Always
           args:
             - -watch-resource=mongodb
@@ -509,6 +554,7 @@ spec:
             - -watch-resource=mongodbcommunity
             - -watch-resource=mongodbsearch
             - -watch-resource=voyageais
+            - -watch-resource=voyagerouters
             - -watch-resource=clustermongodbroles
           command:
             - /usr/local/bin/mongodb-kubernetes-operator
@@ -539,7 +585,7 @@ spec:
             # Migration dry-run job image.
             # Optional: it can be resolved from the API server.
             - name: MDB_OPERATOR_IMAGE
-              value: "quay.io/mongodb/mongodb-kubernetes:1.16.0"
+              value: "quay.io/mongodb/mongodb-kubernetes:1.17.0"
             - name: WATCH_NAMESPACE
               valueFrom:
                 fieldRef:
@@ -560,16 +606,16 @@ spec:
             - name: INIT_DATABASE_IMAGE_REPOSITORY
               value: quay.io/mongodb/mongodb-kubernetes-init-database
             - name: INIT_DATABASE_VERSION
-              value: "1.16.0"
+              value: "1.17.0"
             - name: DATABASE_VERSION
-              value: "1.16.0"
+              value: "1.17.0"
             # Ops Manager
             - name: OPS_MANAGER_IMAGE_REPOSITORY
               value: quay.io/mongodb/mongodb-enterprise-ops-manager-ubi
             - name: INIT_OPS_MANAGER_IMAGE_REPOSITORY
               value: quay.io/mongodb/mongodb-kubernetes-init-ops-manager
             - name: INIT_OPS_MANAGER_VERSION
-              value: "1.16.0"
+              value: "1.17.0"
             - name: OPS_MANAGER_IMAGE_PULL_POLICY
               value: Always
             - name: AGENT_IMAGE
