@@ -134,3 +134,76 @@ integer. Then, the example retrieves the document with
       1099511627776
       Integer
       1099511627776
+
+.. _ruby-in-use-encryption-kms-proxy:
+
+Route KMS Requests through an HTTP Proxy
+----------------------------------------
+
+Starting in {+driver-short+} version 2.26.2, you can route the driver's
+requests to your key management system (KMS) through an HTTP proxy.
+Use this feature when your environment requires outbound KMS traffic to
+pass through an HTTP forward proxy.
+
+To control how the driver connects to a KMS host, set the
+``kms_connect_callback`` option. You can set this option when you
+create a ``Mongo::ClientEncryption`` instance or in the
+``auto_encryption_options`` hash of a ``Mongo::Client``. When you set
+this option, the driver calls the callback function that you provide
+instead of connecting to the KMS host itself. The callback function
+receives the following arguments:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Argument
+     - Description
+
+   * - ``host``
+     - The hostname of the KMS host that the driver must reach.
+
+   * - ``port``
+     - The port of the KMS host that the driver must reach.
+
+   * - ``timeout_ms``
+     - The time remaining in the operation timeout, in milliseconds. If
+       you do not set the ``timeout_ms`` option, this value is ``nil``.
+       To learn more, see :ref:`ruby-csot`.
+
+The following example defines a callback function that sends an HTTP
+``CONNECT`` request to a proxy and passes the callback function to a
+``Mongo::ClientEncryption`` instance:
+
+.. literalinclude:: /includes/security/kms-connect-callback.rb
+   :language: ruby
+   :dedent:
+   :start-after: start-kms-connect-callback
+   :end-before: end-kms-connect-callback
+   :copyable: true
+   :category: usage example
+
+The example uses ``Socket.tcp``, the {+language+} standard library
+method that opens a TCP connection, to connect to the proxy. The
+example converts the ``timeout_ms`` value to seconds and passes it to
+the ``connect_timeout`` argument of ``Socket.tcp``. If ``timeout_ms`` is
+``nil``, ``Socket.tcp`` applies no connect timeout of its own. If the
+proxy refuses the ``CONNECT`` request, the example closes the socket
+before it raises an error.
+
+The driver also limits how long the callback function and the TLS
+handshake that follows can run. If you set the ``timeout_ms`` option,
+the runtime limit is the time remaining in the operation timeout.
+Otherwise, the runtime limit is 10 seconds. If the callback function
+raises an error, the driver retries the KMS request. If the runtime
+limit expires or the retries fail, the driver raises a
+``Mongo::Error::KmsError``.
+
+The callback function must return a plain ``Socket`` or other ``IO``
+object that is connected to the KMS host. If the callback function
+returns any other object, such as an ``OpenSSL::SSL::SSLSocket``, the
+driver raises a ``Mongo::Error::KmsError`` and does not retry the
+request. The driver performs the TLS handshake with the KMS host over
+the returned socket. As a result, the driver verifies the certificate
+of the KMS host, not the proxy. The driver closes the socket after each
+KMS request.
