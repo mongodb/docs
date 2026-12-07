@@ -10,6 +10,7 @@ import { getTranslator } from '@/internationalization/get-translator';
 import { useDriverPress } from './AccordionNav';
 import { TocNavTree } from './TocNavTree';
 import type { TocItem } from './types';
+import { localizeBuildHref } from '@/utils/locale';
 import accordionStyles from './accordion-nav.module.scss';
 import styles from './double-panned-nav.module.scss';
 
@@ -67,7 +68,7 @@ export const DoublePannedNav = ({
           className={styles.backLink}
           linkStyle={LinkStyle.Back}
           onPress={() => setShowDriverBackBtn(false)}
-          href={currentL1?.newUrl}
+          href={localizeBuildHref(currentL1?.newUrl)}
         >
           {t('nav.back_to', { label: currentL1?.label ?? '' })}
         </Link>

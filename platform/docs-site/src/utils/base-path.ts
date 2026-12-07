@@ -43,7 +43,7 @@ function getLocaleSegment(): string {
 }
 
 /** Remove this deploy's locale segment from a leading-slash path, if present. */
-function stripLocaleSegment(path: string): string {
+export function stripLocaleSegment(path: string): string {
   const locale = getLocaleSegment();
   if (!locale) return path;
   const prefix = `/${locale}`;

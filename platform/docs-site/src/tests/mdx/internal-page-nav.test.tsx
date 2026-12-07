@@ -99,3 +99,24 @@ describe('InternalPageNav', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
+
+describe('on a Spanish build', () => {
+  const originalLocale = process.env.NEXT_PUBLIC_DOCS_LOCALE;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_DOCS_LOCALE = 'es';
+  });
+
+  afterEach(() => {
+    if (originalLocale === undefined) delete process.env.NEXT_PUBLIC_DOCS_LOCALE;
+    else process.env.NEXT_PUBLIC_DOCS_LOCALE = originalLocale;
+  });
+
+  it('prefixes previous and next links with the locale', () => {
+    mockLocation({ pathname: '/docs/manual/changestreams' });
+    render(<InternalPageNav />);
+
+    expect(screen.getByTitle('Previous Section')).toHaveAttribute('href', '/es/docs/manual/aggregation/');
+    expect(screen.getByTitle('Next Section')).toHaveAttribute('href', '/es/docs/manual/timeseries/');
+  });
+});

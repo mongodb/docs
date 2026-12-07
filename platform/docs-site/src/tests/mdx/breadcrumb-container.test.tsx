@@ -83,3 +83,39 @@ describe('BreadcrumbContainer', () => {
     );
   });
 });
+
+describe('on a Spanish build', () => {
+  const originalLocale = process.env.NEXT_PUBLIC_DOCS_LOCALE;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_DOCS_LOCALE = 'es';
+  });
+
+  afterEach(() => {
+    if (originalLocale === undefined) delete process.env.NEXT_PUBLIC_DOCS_LOCALE;
+    else process.env.NEXT_PUBLIC_DOCS_LOCALE = originalLocale;
+  });
+
+  it('prefixes the home crumb and TOC crumbs with the locale', () => {
+    render(<BreadcrumbContainer breadcrumbs={crumbs} />);
+
+    expect(screen.getByRole('link', { name: 'Docs Home' })).toHaveAttribute('href', '/es/docs/');
+    expect(screen.getByRole('link', { name: 'Operators' })).toHaveAttribute(
+      'href',
+      '/es/docs/manual/aggregation/pipeline/operators/',
+    );
+  });
+
+  it('reports clicks without the locale', () => {
+    jest.mocked(reportAnalytics).mockClear();
+    render(<BreadcrumbContainer breadcrumbs={crumbs} />);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Docs Home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Stages' }));
+
+    expect(jest.mocked(reportAnalytics).mock.calls).toEqual([
+      ['Click', expect.objectContaining({ label: '/docs/' })],
+      ['Click', expect.objectContaining({ label: '/docs/manual/aggregation/pipeline/stages/' })],
+    ]);
+  });
+});

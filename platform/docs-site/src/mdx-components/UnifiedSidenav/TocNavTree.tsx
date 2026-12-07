@@ -24,6 +24,7 @@ import { isUnifiedTOCInDevMode } from '@/utils/is-unified-toc-dev';
 import { isOfflineBuild } from '@/utils/isOfflineBuild';
 import { isRelativeUrl } from '@/utils/is-relative-url';
 import { resolveDocsHref } from '@/utils/resolve-docs-href';
+import { localizeBuildHref, stripLocale } from '@/utils/locale';
 import { getExpandedTocKeys, tocTreeKey } from '@/utils/toc-tree-keys';
 import type { TocItem } from './types';
 import { VersionDropdown } from './VersionDropdown';
@@ -94,7 +95,7 @@ const TocNavNode = ({
   onL1Press,
 }: TocNavNodeProps) => {
   const { activeVersions } = useVersionContext();
-  const { href } = resolveDocsHref(item.newUrl ?? '', usePathname());
+  const { href } = resolveDocsHref(localizeBuildHref(item.newUrl ?? ''), usePathname());
   const sectionRef = useRef<HTMLDivElement>(null);
   const { label, newUrl, items = [], group, collapsible, versionDropdown, contentSite } = item;
   const isDriver = !!item.showSubNav && !isL1;
@@ -117,7 +118,7 @@ const TocNavNode = ({
   const isMongoDB = !!url && (url.hostname === 'mongodb.com' || url.hostname.endsWith('.mongodb.com'));
   // Other sites open in a new tab. They and links to another docs property get the icon.
   const isExternal = !!url && !isMongoDB;
-  const externalIcon = (isExternal || (isMongoDB && url?.pathname.startsWith('/docs/'))) && (
+  const externalIcon = (isExternal || (isMongoDB && stripLocale(url.pathname).startsWith('/docs/'))) && (
     <OpenNewTab role="presentation" size={12} className={styles.externalIcon} />
   );
   const hasVersionDropdown = !!group && !!versionDropdown && !isOfflineBuild;

@@ -59,6 +59,27 @@ describe('resolveDocsHref', () => {
     expect(resolve('/docs/atlas/cluster/#step', '/cluster')).toEqual({ href: '#step', clientHref: null });
   });
 
+  it('strips a locale-prefixed link to the current page down to its hash on a locale build', async () => {
+    const resolve = await load('/es/docs/atlas');
+    expect(resolve('/es/docs/atlas/cluster/#step', '/cluster/')).toEqual({ href: '#step', clientHref: null });
+  });
+
+  it('keeps the full path for the current page in another locale', async () => {
+    const resolve = await load('/es/docs/atlas');
+    expect(resolve('/pt-br/docs/atlas/cluster/#step', '/cluster/')).toEqual({
+      href: '/pt-br/docs/atlas/cluster/#step',
+      clientHref: null,
+    });
+  });
+
+  it('keeps the full path for a locale-prefixed hash on another page and navigates client-side', async () => {
+    const resolve = await load('/es/docs/atlas');
+    expect(resolve('/es/docs/atlas/other/#step', '/cluster/')).toEqual({
+      href: '/es/docs/atlas/other/#step',
+      clientHref: '/other/#step',
+    });
+  });
+
   it('keeps the full path for a hash on another page', async () => {
     const resolve = await load('/docs/atlas');
     expect(resolve('/docs/atlas/other#step', '/cluster/')).toEqual({

@@ -10,6 +10,7 @@ import { DownloadButton } from '@/mdx-components/offline-download-modal/download
 import { ProductTabs } from '@/mdx-components/ActionBar/ProductTabs';
 import { TocNavTree } from './TocNavTree';
 import type { TocItem } from './types';
+import { localizeBuildHref } from '@/utils/locale';
 import styles from './accordion-nav.module.scss';
 
 const NO_ITEMS: TocItem[] = [];
@@ -97,7 +98,7 @@ export const AccordionNavPanel = ({
             className={styles.backLink}
             linkStyle={LinkStyle.Back}
             onPress={() => setShowDriverBackBtn(false)}
-            href={currentL1?.newUrl}
+            href={localizeBuildHref(currentL1?.newUrl)}
           >
             {t('nav.back_to', { label: currentL1?.label ?? '' })}
           </Link>

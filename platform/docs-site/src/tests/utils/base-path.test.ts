@@ -84,6 +84,54 @@ describe('locale-prefixed builds', () => {
     const { sameProjectHref } = await load();
     expect(sameProjectHref('/docs/atlas/current/')).toBeNull();
   });
+
+  // next.config.mjs prefixes every entry with the locale on a locale build.
+  const ES_PREFIXES = ['/es/docs', '/es/docs/voyageai', '/es/docs/atlas', '/es/docs/atlas/architecture'];
+
+  it.each([
+    ['an unprefixed link', '/docs/voyageai/quickstart/?tab=x#step'],
+    ['a locale-prefixed link', '/es/docs/voyageai/quickstart/?tab=x#step'],
+  ])('resolves %s to the same project client-side', async (_, to) => {
+    setEnv('/es/docs/voyageai', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref(to)).toBe('/quickstart/?tab=x#step');
+  });
+
+  it('resolves the project root on a locale build', async () => {
+    setEnv('/es/docs/voyageai', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/es/docs/voyageai')).toBe('/');
+  });
+
+  it('treats a separate docset under this path as cross-deploy on a locale build', async () => {
+    setEnv('/es/docs/atlas', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/es/docs/atlas/architecture/current/')).toBeNull();
+  });
+
+  it('treats the same project in another locale as cross-deploy', async () => {
+    setEnv('/es/docs/voyageai', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/pt-br/docs/voyageai/quickstart/')).toBeNull();
+  });
+
+  it('resolves a nested docset link to itself on a locale build', async () => {
+    setEnv('/es/docs/atlas/architecture', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/docs/atlas/architecture/current/')).toBe('/current/');
+  });
+
+  it('treats landing (empty-prefix) links as cross-deploy on a locale build', async () => {
+    setEnv('/es/docs', ES_PREFIXES);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/docs/')).toBeNull();
+  });
+
+  it('treats a locale-prefixed link as cross-deploy on the English build', async () => {
+    setEnv('/docs/voyageai', ['/docs', '/docs/voyageai']);
+    const { sameProjectHref } = await load();
+    expect(sameProjectHref('/es/docs/voyageai/quickstart/')).toBeNull();
+  });
 });
 
 describe('getAssetBucketSuffix', () => {

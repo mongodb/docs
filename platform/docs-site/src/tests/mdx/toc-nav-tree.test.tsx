@@ -192,3 +192,31 @@ describe('TocNavTree', () => {
     expect(sidenavAnalytics).toHaveBeenCalledWith('Atlas', expect.anything());
   });
 });
+
+describe('on a Spanish build', () => {
+  const originalLocale = process.env.NEXT_PUBLIC_DOCS_LOCALE;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_DOCS_LOCALE = 'es';
+  });
+
+  afterEach(() => {
+    if (originalLocale === undefined) delete process.env.NEXT_PUBLIC_DOCS_LOCALE;
+    else process.env.NEXT_PUBLIC_DOCS_LOCALE = originalLocale;
+  });
+
+  it('prefixes docs links with the locale and leaves other sites and the current page unchanged', () => {
+    renderTree('/docs/atlas/clusters/create/');
+
+    expect(link('Clusters')).toHaveAttribute('href', '/es/docs/atlas/clusters/');
+    expect(link('Create a Cluster')).toHaveAttribute('href', '/es/docs/atlas/clusters/create/');
+    expect(link('Create a Cluster')).toHaveAttribute('aria-current', 'page');
+    expect(link('Terraform Provider')).toHaveAttribute(
+      'href',
+      'https://registry.terraform.io/providers/mongodb/mongodbatlas/',
+    );
+    expect(link('Referral')).toHaveAttribute('href', 'https://example.com/?ref=mongodb.com');
+    expect(link('Other Docs')).toHaveAttribute('href', 'https://www.mongodb.com/es/docs/other/');
+    expect(link('Other Docs').querySelector('svg')).toBeInTheDocument();
+  });
+});

@@ -10,7 +10,7 @@ import { useSnootyMetadata } from '@/utils/use-snooty-metadata';
 import { useVersionContext } from '@/context/version-context';
 import { removeTrailingSlash } from '@/utils/remove-trailing-slash';
 import { currentScrollPosition } from '@/utils/current-scroll-position';
-import { stripLocale } from '@/utils/locale';
+import { localizeBuildHref, stripLocale } from '@/utils/locale';
 
 import type { TocItem } from '@/mdx-components/UnifiedSidenav/types';
 import NextPrevLink from './next-prev-link';
@@ -72,7 +72,7 @@ function tocUrlKey(url: string): string {
  * already be canonical and not 301.
  */
 function canonicalTocHref(url: string): string {
-  return assertTrailingSlash(lowercaseDocsHref(url));
+  return localizeBuildHref(assertTrailingSlash(lowercaseDocsHref(url)));
 }
 
 function groupContainsUrl(items: TocItem[], currentUrl: string): boolean {

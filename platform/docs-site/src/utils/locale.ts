@@ -1,5 +1,6 @@
 import { assertTrailingSlash } from './assert-trailing-slash';
 import { isBrowser } from './is-browser';
+import { isOfflineBuild } from './isOfflineBuild';
 import { normalizePath } from '@/utils/normalize-path';
 import { removeLeadingSlash } from '@/utils/remove-leading-slash';
 
@@ -182,6 +183,32 @@ export const getBuildLocale = (): AvailableLocaleType => {
   const configured = process.env.NEXT_PUBLIC_DOCS_LOCALE;
   return configured && validateLocaleCode(configured) ? (configured as AvailableLocaleType) : 'en-us';
 };
+
+const MONGODB_DOCS_ORIGIN = 'https://www.mongodb.com';
+const MONGODB_DOCS_URL = /^https:\/\/www\.mongodb\.com(\/docs(?:[/?#].*)?)$/;
+
+/**
+ * Prefixes a docs link with the build locale on a locale build, e.g. /docs/atlas/ becomes /es/docs/atlas/ and
+ * https://www.mongodb.com/docs/atlas/ becomes https://www.mongodb.com/es/docs/atlas/.
+ * English and offline builds, other sites and in-page anchors are returned unchanged.
+ */
+export function localizeBuildHref(href: string): string;
+export function localizeBuildHref(href: string | undefined): string | undefined;
+export function localizeBuildHref(href: string | undefined): string | undefined {
+  const locale = getBuildLocale();
+  if (!href || isOfflineBuild || locale === 'en-us') return href;
+  if (href.startsWith('/')) return localizePathOnly(href, locale);
+  const docsPath = MONGODB_DOCS_URL.exec(href)?.[1];
+  return docsPath ? `${MONGODB_DOCS_ORIGIN}${localizePathOnly(docsPath, locale)}` : href;
+}
+
+// localizePath collapses repeated slashes across the whole string, which would corrupt a URL in the query
+// (`?next=https://...`), so localize only the path and re-append the query and hash.
+function localizePathOnly(href: string, locale: AvailableLocaleType): string {
+  const pathEnd = href.search(/[?#]/);
+  if (pathEnd === -1) return localizePath(href, locale);
+  return `${localizePath(href.slice(0, pathEnd), locale)}${href.slice(pathEnd)}`;
+}
 
 export const getHtmlLangFormat = (localeCode: string) => {
   const parts = localeCode.split('-');

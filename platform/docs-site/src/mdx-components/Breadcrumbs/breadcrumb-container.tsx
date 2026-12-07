@@ -8,6 +8,7 @@ import { currentScrollPosition } from '@/utils/current-scroll-position';
 import { assertTrailingSlash } from '@/utils/assert-trailing-slash';
 import { lowercaseDocsHref } from '@/redirects/case-canonical';
 import { isOfflineBuild } from '@/utils/isOfflineBuild';
+import { localizeBuildHref } from '@/utils/locale';
 
 export type BreadcrumbType = {
   title: string;
@@ -48,7 +49,7 @@ const BreadcrumbContainer = ({ breadcrumbs: rawBreadcrumbs }: { breadcrumbs: Arr
     >
       {breadcrumbs.map((crumb, index) => (
         // TOC ancestors can share a URL.
-        <Breadcrumb key={index} id={String(index)} href={crumb.path}>
+        <Breadcrumb key={index} id={String(index)} href={localizeBuildHref(crumb.path)}>
           {crumb.title}
         </Breadcrumb>
       ))}
