@@ -3586,6 +3586,21 @@ const tocData: TocItem[] = [
                     ],
                   },
                   {
+                    label: 'Imported Snapshot Jobs',
+                    contentSite: 'ops-manager',
+                    url: '/docs/ops-manager/:version/reference/api/admin/backup/imported-snapshot-jobs',
+                    collapsible: true,
+                    versions: { includes: ['upcoming'] },
+                    items: [
+                      {
+                        label: 'Delete',
+                        contentSite: 'ops-manager',
+                        url: '/docs/ops-manager/:version/reference/api/admin/backup/importedDeploymentJob/delete-one-imported-snapshot-job',
+                        versions: { includes: ['upcoming'] },
+                      },
+                    ],
+                  },
+                  {
                     label: 'Backup Encryption Keys',
                     contentSite: 'ops-manager',
                     url: '/docs/ops-manager/:version/reference/api/encryption-keys',
