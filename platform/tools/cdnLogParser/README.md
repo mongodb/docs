@@ -17,8 +17,11 @@ For a given day (`--start-date=YYYY-MM-DD`) the parser:
 3. Streams and gunzips each file, parses the tab-separated CloudFront
    fields, and keeps only `/docs` requests with a `200` status.
 4. Produces three reports and upserts them by `date`:
-   - **`daily_reports`** — page views split into total / AI / human, plus
-     AI referrals and per-agent page breakdowns (`parsePageViews`).
+   - **`daily_reports`** — page views split into total / AI / human /
+     unknown, plus AI referrals and per-agent page breakdowns
+     (`parsePageViews`). `unknown_page_views` counts non-browser requests
+     that match no AI pattern, so `ai_page_views + human_page_views +
+     unknown_page_views` equals `total_page_views`.
    - **`md_daily_reports`** — the same idea restricted to `.md` requests
      (markdown-for-AI traffic), with an `unknown` bucket for non-browser,
      non-AI agents (`parseMdRequests`).
@@ -46,6 +49,28 @@ batches, which is why the job runs with
 The database name comes from `MONGODB_DATABASE` (default `cdn_analytics`)
 and the page-view collection from `MONGODB_COLLECTION` (default
 `daily_reports`).
+
+### Agent pattern documents
+
+`agent_patterns` is not seeded by this repo. A document looks like:
+
+```js
+{
+  agent_id: "anthropic",
+  agent_name: "Anthropic",
+  user_agent_patterns: ["ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai"],
+  referrer_patterns: [],
+  enabled: true
+}
+```
+
+A user agent is only classified as AI when a pattern in this collection
+matches. The per-agent bucket name comes from the hardcoded mapping in
+`isAIUserAgent` in `parseLogs.ts`, not from `agent_id`. A pattern with no
+mapping there lands in `other_ai`. When adding an agent to the collection,
+add its mapping in code too. Mapped buckets: `chatgpt`, `google_gemini`,
+`microsoft_copilot`, `perplexity`, `meta_ai`, `grok`, `anthropic`,
+`apple`, `bytedance`, `amazon`, `common_crawl`.
 
 ## Running locally
 

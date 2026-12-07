@@ -41,6 +41,7 @@ interface DailyReport {
         total_page_views: number;
         ai_page_views: number;
         human_page_views: number;
+        unknown_page_views: number;
         ai_referrals: number;
         human_percentage: number;
     };
@@ -216,6 +217,21 @@ class LogParser {
                 }
                 else if (/Grokbot|X-Grok/i.test(userAgent)) {
                     aiType = 'grok';
+                }
+                else if (/ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai/i.test(userAgent)) {
+                    aiType = 'anthropic';
+                }
+                else if (/Applebot/i.test(userAgent)) {
+                    aiType = 'apple';
+                }
+                else if (/Bytespider/i.test(userAgent)) {
+                    aiType = 'bytedance';
+                }
+                else if (/Amazonbot/i.test(userAgent)) {
+                    aiType = 'amazon';
+                }
+                else if (/CCBot/i.test(userAgent)) {
+                    aiType = 'common_crawl';
                 }
 
                 return { isAI: true, aiType };
@@ -466,6 +482,7 @@ class LogParser {
         totalPageViews: number;
         aiPageViews: number;
         humanPageViews: number;
+        unknownPageViews: number;
         aiReferrals: number;
         agentData: Map<string, AgentData>;
     }> {
@@ -473,6 +490,7 @@ class LogParser {
             totalPageViews: 0,
             aiPageViews: 0,
             humanPageViews: 0,
+            unknownPageViews: 0,
             aiReferrals: 0,
             agentData: new Map<string, AgentData>(),
         };
@@ -544,6 +562,8 @@ class LogParser {
                 // Track page views by path
                 const pathCount = agentData.all_pages.get(entry.requestPath) || 0;
                 agentData.all_pages.set(entry.requestPath, pathCount + 1);
+            } else {
+                summary.unknownPageViews++;
             }
         }
 
@@ -689,6 +709,7 @@ class LogParser {
             totalPageViews: number;
             aiPageViews: number;
             humanPageViews: number;
+            unknownPageViews: number;
             aiReferrals: number;
             agentData: Map<string, AgentData>;
         };
@@ -711,6 +732,7 @@ class LogParser {
         let totalPageViews = 0;
         let aiPageViews = 0;
         let humanPageViews = 0;
+        let unknownPageViews = 0;
         let aiReferrals = 0;
         const pvAgentData = new Map<string, AgentData>();
 
@@ -771,6 +793,7 @@ class LogParser {
                     totalPageViews += pvResult.totalPageViews;
                     aiPageViews += pvResult.aiPageViews;
                     humanPageViews += pvResult.humanPageViews;
+                    unknownPageViews += pvResult.unknownPageViews;
                     aiReferrals += pvResult.aiReferrals;
                 }
 
@@ -857,6 +880,7 @@ class LogParser {
                 totalPageViews,
                 aiPageViews,
                 humanPageViews,
+                unknownPageViews,
                 aiReferrals,
                 agentData: pvAgentData,
             },
@@ -1037,6 +1061,7 @@ async function main() {
                         total_page_views: pageViews.totalPageViews,
                         ai_page_views: pageViews.aiPageViews,
                         human_page_views: pageViews.humanPageViews,
+                        unknown_page_views: pageViews.unknownPageViews,
                         ai_referrals: pageViews.aiReferrals,
                         human_percentage: pageViews.totalPageViews > 0
                             ? parseFloat(((pageViews.humanPageViews / pageViews.totalPageViews) * 100).toFixed(2))
