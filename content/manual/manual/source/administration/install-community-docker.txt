@@ -26,6 +26,41 @@ You can run MongoDB Community Edition as a Docker container using the
 official MongoDB Community image. This page describes how to install,
 run, verify, and connect to MongoDB Community Edition in Docker.
 
+.. _data-durability-docker-community:
+
+Data Durability
+---------------
+
+Running MongoDB in Docker is a development and testing workflow, not
+a production deployment pattern. Use it to stand up a deployment
+quickly, test a feature against several MongoDB versions, or give an
+application a local database to develop against.
+
+A container's own storage is transient. Data that MongoDB writes
+inside the container, rather than to a mounted volume, is lost when
+you remove the container. This tutorial mounts ``mongodb-data`` to
+``/data/db``, which stores the data in a Docker volume so it survives
+removing and re-creating the container. That option is the minimum
+for a workable local setup, not a durability guarantee.
+
+.. include:: /includes/fact-fsync-caveat-docker
+
+Don't run a deployment on Docker when you need the data to be
+durable. To run a deployment that keeps your data, use one of the
+following instead:
+
+- To deploy a fully managed cluster on {+atlas+} with no installation
+  overhead, including a free cluster to get started, see
+  :ref:`unified-get-started`.
+
+- To deploy and manage MongoDB on infrastructure you control, see
+  the `Cloud Manager documentation
+  <https://www.mongodb.com/docs/cloud-manager/>`__ or the `Ops Manager
+  documentation <https://www.mongodb.com/docs/ops-manager/current/>`__.
+
+- To run MongoDB on {+k8s+}, see the `{+k8s-op-full+}
+  <https://www.mongodb.com/docs/kubernetes/current/>`__ documentation.
+
 Before You Begin
 ----------------
 
@@ -52,6 +87,98 @@ following command:
 
    docker pull mongodb/mongodb-community-server:{+version+}-ubi9-slim
 
+.. _recommended-configuration-docker-community:
+
+Recommended Configuration
+-------------------------
+
+Use the following command to run MongoDB Community Edition in Docker
+for development and testing. This configuration:
+
+- Publishes port ``27017``, so you can connect with a
+  ``localhost:27017`` connection string.
+- Stores data in a Docker volume mounted at ``/data/db``, so your data
+  remains when you remove and re-create the container.
+- Enables access control by creating a root user the first time the
+  container starts.
+
+Replace ``<username>`` and ``<password>`` with the credentials you
+want to use for your root user.
+
+.. tabs::
+
+   .. tab:: docker run
+      :tabid: docker-run
+
+      .. code-block:: sh
+
+         docker run --name mongodb -d \
+           -p 27017:27017 \
+           -v mongodb-data:/data/db \
+           -e MONGO_INITDB_ROOT_USERNAME=<username> \
+           -e MONGO_INITDB_ROOT_PASSWORD=<password> \
+           mongodb/mongodb-community-server:{+version+}-ubi9-slim
+
+   .. tab:: Docker Compose
+      :tabid: docker-compose
+
+      .. code-block:: yaml
+
+         services:
+           mongodb:
+             image: mongodb/mongodb-community-server:{+version+}-ubi9-slim
+             ports:
+               - "27017:27017"
+             environment:
+               MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+               MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+             volumes:
+               - mongodb-data:/data/db
+         volumes:
+           mongodb-data:
+
+To connect with ``mongosh``, run:
+
+.. code-block:: sh
+
+   mongosh "mongodb://<username>:<password>@localhost:27017/?authSource=admin"
+
+If you don't have ``mongosh`` installed locally, you can use the copy
+in the container. ``mongosh`` prompts for the password:
+
+.. code-block:: sh
+
+   docker exec -it mongodb mongosh -u <username> -p
+
+Credentials
+~~~~~~~~~~~
+
+- MongoDB creates the root user only when the data volume is empty.
+  If the volume already contains data, changing these variables
+  doesn't change the existing user.
+- Passwords passed with ``-e`` are stored in your shell history. To
+  avoid this, put the variables in a file and pass it with
+  ``--env-file``. Don't commit that file or a Compose file that
+  contains credentials to source control.
+- Use the root user to set up the deployment, then create a user with
+  only the roles your application needs. To learn more, see
+  :ref:`Create a User <create-users>` and
+  :ref:`Security Checklist for Self-Managed Deployments <security-checklist>`.
+
+Data Lifecycle
+~~~~~~~~~~~~~~
+
+- Your data remains in the ``mongodb-data`` volume when you stop,
+  restart, or remove the container, as long as you start the new
+  container with the same ``-v mongodb-data:/data/db`` option.
+- Running ``docker volume rm mongodb-data`` or
+  ``docker compose down -v`` permanently deletes your data.
+- A restart policy such as ``--restart`` controls whether Docker
+  restarts the container automatically. Only the volume perserves
+  data.
+- To export the data from the container, use
+  :ref:`mongodump <mongodump>`.
+
 Start and Verify
 ----------------
 
@@ -61,11 +188,19 @@ Start and Verify
    .. step:: Run the Image as a Container
 
       Run the following command to start a container named
-      ``mongodb`` from the image:
+      ``mongodb`` from the image. This is the same command introduced
+      in :ref:`recommended-configuration-docker-community`. Replace
+      ``<username>`` and ``<password>`` with the credentials you want
+      to use for your root user.
 
       .. code-block:: sh
 
-         docker run --name mongodb -p 27017:27017 -d mongodb/mongodb-community-server:{+version+}-ubi9-slim
+         docker run --name mongodb -d \
+           -p 27017:27017 \
+           -v mongodb-data:/data/db \
+           -e MONGO_INITDB_ROOT_USERNAME=<username> \
+           -e MONGO_INITDB_ROOT_PASSWORD=<password> \
+           mongodb/mongodb-community-server:{+version+}-ubi9-slim
 
       The ``-d`` flag runs the container in the background. The
       ``-p 27017:27017`` flag publishes the container port to the
@@ -78,7 +213,12 @@ Start and Verify
 
       .. code-block:: sh
 
-         docker run --name mongodb -p 27017:27017 -d mongodb/mongodb-community-server:{+version+}-ubi9-slim --replSet myReplicaSet
+         docker run --name mongodb -d \
+           -p 27017:27017 \
+           -v mongodb-data:/data/db \
+           -e MONGO_INITDB_ROOT_USERNAME=<username> \
+           -e MONGO_INITDB_ROOT_PASSWORD=<password> \
+           mongodb/mongodb-community-server:{+version+}-ubi9-slim --replSet myReplicaSet
 
    .. step:: Verify That the Container Is Running
 
@@ -106,11 +246,12 @@ Connect
 
    .. step:: Connect to the MongoDB Deployment
 
-      To connect to your deployment, run ``mongosh``:
+      To connect to your deployment, run ``mongosh`` with the
+      credentials for your root user:
 
       .. code-block:: sh
 
-         mongosh
+         mongosh "mongodb://<username>:<password>@localhost:27017/?authSource=admin"
 
       Because the ``docker run`` command publishes the container port
       to the host, ``mongosh`` connects to the default address,
