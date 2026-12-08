@@ -1,5 +1,5 @@
 import {
-  getProductUpdates,
+  getFilteredProductUpdates,
   getFilterOptions,
   getFeaturedProductUpdates,
 } from '@/app/products/updates/services/contentstack';
@@ -13,11 +13,19 @@ export default async function ProductsUpdatesPage(props: {
   searchParams: Promise<{
     page?: string;
     query?: string;
+    category?: string;
+    offering?: string;
+    offerings?: string;
+    product?: string;
   }>;
 }) {
   try {
     const searchParams = await props.searchParams;
     const query = searchParams?.query || '';
+    const parseList = (value?: string) => value?.split(',').filter(Boolean) ?? [];
+    const categories = parseList(searchParams?.category);
+    const offerings = parseList(searchParams?.offerings || searchParams?.offering);
+    const products = parseList(searchParams?.product);
     const currentPage = Number(searchParams?.page) || 1;
 
     const itemsPerPage = 12;
@@ -25,10 +33,13 @@ export default async function ProductsUpdatesPage(props: {
 
     // Initialize the Contentstack stack and fetch data for current page
     const [{ entries, totalCount }, filterOptions, featuredEntries] = await Promise.all([
-      getProductUpdates({
+      getFilteredProductUpdates({
         limit: itemsPerPage,
         skip: skip,
         search: query,
+        categories,
+        offerings,
+        products,
       }),
       getFilterOptions(),
       getFeaturedProductUpdates(),

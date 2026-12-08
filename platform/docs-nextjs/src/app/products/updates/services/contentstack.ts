@@ -1,6 +1,7 @@
 import contentstack from '@contentstack/delivery-sdk';
 import envConfig from '@/utils/env-config';
 import { generateProductUpdatesSlug } from '@/app/products/updates/utils/generate-product-updates-slug';
+import { stripHtml } from '@/app/products/updates/utils/strip-html';
 import type { FilterOptions } from '../consts/filters';
 
 export interface ProductUpdateEntry {
@@ -86,6 +87,38 @@ export async function getProductUpdates({
     console.error('Error fetching product updates:', error);
     throw error;
   }
+}
+
+const matchesAnyTag = (tags: string[] | undefined, selected: string[]) =>
+  selected.length === 0 ||
+  (tags ?? []).some((tag) => selected.some((value) => tag.toLowerCase() === value.toLowerCase()));
+
+// Filters before paginating so every page is full. Contentstack's `search` matches any word, so the
+// text match is done here to require the whole phrase in the title or description.
+export async function getFilteredProductUpdates({
+  limit,
+  skip,
+  search = '',
+  categories = [],
+  offerings = [],
+  products = [],
+}: GetProductUpdatesParams): Promise<{ entries: ProductUpdateEntry[]; totalCount: number }> {
+  const { entries } = await getProductUpdates({ limit: 1000, skip: 0 });
+  const term = search.toLowerCase();
+
+  const filtered = entries.filter((entry) => {
+    if (term) {
+      const description = entry.description ? stripHtml(entry.description) : '';
+      if (!entry.title.toLowerCase().includes(term) && !description.toLowerCase().includes(term)) return false;
+    }
+    return (
+      matchesAnyTag(entry.tags_category, categories) &&
+      matchesAnyTag(entry.tags_offerings, offerings) &&
+      matchesAnyTag(entry.tags_product, products)
+    );
+  });
+
+  return { entries: filtered.slice(skip, skip + limit), totalCount: filtered.length };
 }
 
 export async function getFeaturedProductUpdates(): Promise<ProductUpdateEntry[]> {

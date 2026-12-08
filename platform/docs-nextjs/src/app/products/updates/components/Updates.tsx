@@ -4,7 +4,7 @@ import { css, cx } from '@leafygreen-ui/emotion';
 import { palette } from '@leafygreen-ui/palette';
 import type { ProductUpdateEntry } from '../services/contentstack';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { SearchInput } from '@leafygreen-ui/search-input';
 import { theme } from '@/styles/theme';
 import type { FilterCategory, FilterOptions } from '../consts/filters';
@@ -365,56 +365,6 @@ const Updates = ({ updates, filterOptions, totalCount, query, currentPage: initi
     setSearchInputValue(searchQuery);
   }, [searchQuery]);
 
-  // Filter updates based on search query and selected filters
-  const filteredResults = useMemo(() => {
-    return updates.filter((update: ProductUpdateEntry) => {
-      if (searchQuery) {
-        const searchLower = searchQuery.toLowerCase();
-        const titleMatch = update.title.toLowerCase().includes(searchLower);
-        const descriptionText = update.description ? stripHtml(update.description) : '';
-        const descriptionMatch = descriptionText.toLowerCase().includes(searchLower);
-
-        if (!titleMatch && !descriptionMatch) {
-          return false;
-        }
-      }
-
-      // Filter by selected filters (if any are selected)
-      const hasActiveFilters = Object.values(selectedFilters).some((filters) => filters.length > 0);
-
-      if (hasActiveFilters) {
-        // Check if update matches selected filters
-        // Within each category: OR logic (match ANY selected filter)
-        // Across categories: AND logic (must satisfy ALL categories with selections)
-        return Object.entries(selectedFilters).every(([category, selectedValues]) => {
-          if (selectedValues.length === 0) return true; // No filters selected for this category
-
-          let updateTags: string[] = [];
-
-          // Map filter categories to the corresponding tag fields
-          switch (category) {
-            case 'offering':
-              updateTags = update.tags_offerings || [];
-              break;
-            case 'category':
-              updateTags = update.tags_category || [];
-              break;
-            case 'product':
-              updateTags = update.tags_product || [];
-              break;
-            default:
-              updateTags = [];
-          }
-
-          // Check that ANY selected value matches at least one tag (OR logic within category)
-          return selectedValues.some((value) => updateTags.some((tag) => tag.toLowerCase() === value.toLowerCase()));
-        });
-      }
-
-      return true;
-    });
-  }, [updates, searchQuery, selectedFilters]);
-
   // Calculate total pages based on total count (server-side pagination)
   const totalPages = Math.ceil(totalCount / itemsPerPage);
 
@@ -633,7 +583,7 @@ const Updates = ({ updates, filterOptions, totalCount, query, currentPage: initi
                 }}
               />
             </div>
-            {filteredResults.map((update: ProductUpdateEntry) => {
+            {updates.map((update: ProductUpdateEntry) => {
               const publishedAt = update.published_date;
 
               const date = new Date(publishedAt).toLocaleDateString('en-US', {
@@ -687,7 +637,7 @@ const Updates = ({ updates, filterOptions, totalCount, query, currentPage: initi
           </div>
           <div className={cx(newsItemsCountStyle)}>
             <Body className={cx(newsItemsCountTextStyle)}>
-              {filteredResults.length > 0 ? `${startOfResultRange}-${endOfResultRange}` : '0'} of {totalCount} items
+              {updates.length > 0 ? `${startOfResultRange}-${endOfResultRange}` : '0'} of {totalCount} items
             </Body>
             <Pagination totalPages={totalPages} currentPage={currentPage} />
           </div>
