@@ -9,3 +9,8 @@
 
 - You can't restore {+Flex-cluster+} snapshots to a sharded cluster.
   You can only restore {+Flex-cluster+} snapshots to replica sets.
+
+- If you delete a {+Flex-cluster+}, |service| deletes all existing snapshots,
+  including copies in other regions. To keep old versions of your data,
+  :ref:`download a snapshot <restore-from-local-file>` or export your data
+  before you delete the {+cluster+}.
