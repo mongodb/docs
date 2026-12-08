@@ -8,6 +8,7 @@ import styles from './link.module.scss';
 import { validateHTMAttributes } from '@/utils/validate-element-attributes';
 import { isRelativeUrl } from '@/utils/is-relative-url';
 import { resolveDocsHref } from '@/utils/resolve-docs-href';
+import { getBasePath } from '@/utils/base-path';
 
 type LinkProps = {
   children?: React.ReactNode;
@@ -55,7 +56,10 @@ export const Link = ({
     const linkClassName = clsx(styles.link, !isStandalone && styles.linkInline, className);
     const linkTarget = !showExtIcon ? '_self' : undefined;
 
-    if (clientHref) {
+    // Next 14 keys its prefetch cache by URL without the hash, so links to one page with
+    // different anchors share an entry. When the RSC fetch falls back to a full navigation,
+    // Next reloads with the hash of whichever link was prefetched first.
+    if (clientHref && !clientHref.includes('#')) {
       return (
         <NextLink className={linkClassName} onClick={onClick} href={clientHref} target={linkTarget} {...anchorProps}>
           {children}
@@ -63,8 +67,15 @@ export const Link = ({
       );
     }
 
+    // A plain <a> gets no basePath from Next, and on locale builds basePath carries the locale.
     return (
-      <a className={linkClassName} onClick={onClick} href={href} target={linkTarget} {...anchorProps}>
+      <a
+        className={linkClassName}
+        onClick={onClick}
+        href={clientHref ? `${getBasePath()}${clientHref}` : href}
+        target={linkTarget}
+        {...anchorProps}
+      >
         {children}
       </a>
     );

@@ -3,8 +3,15 @@ import { Link } from '@/mdx-components/Link';
 import { TestWrapper } from '../utils/test-wrapper';
 import { useSnootyMetadata } from '@/utils/use-snooty-metadata';
 
+import { sameProjectHref } from '@/utils/base-path';
+
 jest.mock('@/utils/use-snooty-metadata', () => ({
   useSnootyMetadata: jest.fn(),
+}));
+
+jest.mock('@/utils/base-path', () => ({
+  ...jest.requireActual('@/utils/base-path'),
+  sameProjectHref: jest.fn(() => null),
 }));
 
 beforeAll(() => {
@@ -89,5 +96,61 @@ describe('Link component renders a variety of strings correctly', () => {
   it('identfies mailto links as external urls', () => {
     const tree = setup({ to: 'mailto:docs@mongodb.com', text: 'docs@mongodb.com' });
     expect(tree.asFragment()).toMatchSnapshot();
+  });
+});
+
+describe('Link component same-deploy links', () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_DOCS_BASE_PATH = '/docs/atlas';
+    (sameProjectHref as jest.Mock).mockImplementation((href: string) => href.replace(/^\/docs\/atlas/, ''));
+  });
+
+  afterEach(() => {
+    delete process.env.NEXT_PUBLIC_DOCS_BASE_PATH;
+    (sameProjectHref as jest.Mock).mockImplementation(() => null);
+  });
+
+  it('uses client-side navigation for a link without a hash', () => {
+    const tree = setup({ to: '/docs/atlas/reference/alert-conditions', text: 'Alert Conditions' });
+    expect(tree.container.querySelector('a')).toHaveAttribute('href', '/reference/alert-conditions');
+  });
+
+  it('uses a full navigation for a link with a hash', () => {
+    const tree = setup({
+      to: '/docs/atlas/reference/alert-conditions#std-label-atlas-infinite-alerts',
+      text: 'Atlas Infinite Alerts',
+    });
+    expect(tree.container.querySelector('a')).toHaveAttribute(
+      'href',
+      '/docs/atlas/reference/alert-conditions/#std-label-atlas-infinite-alerts',
+    );
+  });
+});
+
+describe('Link component on a locale build', () => {
+  const basePath = '/es/docs/voyageai';
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_DOCS_BASE_PATH = basePath;
+    process.env.NEXT_PUBLIC_DOCS_PREFIXES = JSON.stringify(['/docs/voyageai', basePath]);
+    jest.resetModules();
+    const actual = jest.requireActual('@/utils/base-path');
+    (sameProjectHref as jest.Mock).mockImplementation(actual.sameProjectHref);
+  });
+
+  afterEach(() => {
+    delete process.env.NEXT_PUBLIC_DOCS_BASE_PATH;
+    delete process.env.NEXT_PUBLIC_DOCS_PREFIXES;
+    (sameProjectHref as jest.Mock).mockImplementation(() => null);
+  });
+
+  it('keeps the locale in a link with a hash', () => {
+    const tree = setup({ to: '/docs/voyageai/quickstart/#install', text: 'Quickstart' });
+    expect(tree.container.querySelector('a')).toHaveAttribute('href', '/es/docs/voyageai/quickstart/#install');
+  });
+
+  it('leaves a cross-deploy link with a hash unchanged', () => {
+    const tree = setup({ to: '/docs/atlas/cluster/#install', text: 'Cluster' });
+    expect(tree.container.querySelector('a')).toHaveAttribute('href', '/docs/atlas/cluster/#install');
   });
 });
