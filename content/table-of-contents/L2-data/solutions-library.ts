@@ -194,6 +194,18 @@ const tocData: TocItem[] = [
         ],
       },
       {
+        label: 'Fraud Detection',
+        contentSite: 'atlas-architecture',
+        collapsible: true,
+        items: [
+          {
+            label: 'Agentic Fraud Detection for Insurance Claims',
+            contentSite: 'atlas-architecture',
+            url: '/docs/atlas/architecture/:version/solutions-library/agentic-fraud-detection',
+          },
+        ],
+      },
+      {
         label: 'Gen AI',
         contentSite: 'atlas-architecture',
         collapsible: true,

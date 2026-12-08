@@ -1,0 +1,776 @@
+.. _arch-center-is-agentic-fraud-coordination:
+
+============================================
+Agentic Fraud Detection for Insurance Claims
+============================================
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :description: Build an AI agent that scores insurance claims against fraud patterns and past claims, so reviewers make faster decisions they can audit.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Learn how to build agentic fraud detection for insurance claims with
+MongoDB Atlas Vector Search, Voyage AI embeddings, and a human review
+step.
+
+**Use cases:** `Artificial Intelligence
+<https://www.mongodb.com/solutions/use-cases/artificial-intelligence>`__,
+`AI Agents
+<https://www.mongodb.com/solutions/use-cases/agents>`__
+
+**Industries:** `Insurance
+<https://www.mongodb.com/solutions/industries/insurance>`__
+
+**Products:** `MongoDB Atlas
+<https://www.mongodb.com/products/platform/atlas-database>`__, `Voyage
+AI by MongoDB
+<https://www.mongodb.com/products/platform/ai-search-and-retrieval>`__,
+:ref:`MongoDB Automated Embedding <avs-auto-embeddings>`, `MongoDB
+Vector Search
+<https://www.mongodb.com/products/platform/atlas-vector-search>`__,
+`MongoDB Atlas Engine
+<https://www.mongodb.com/es/products/platform/atlas-agent-engine>`__
+
+Solution Overview
+-----------------
+
+Fraudulent claims drive avoidable loss costs for insurers, yet fraud
+detection still relies on incomplete sources of intelligence: opaque
+rule engines and individual reviewers’ experience. 
+
+Rule engines can flag claims by testing predefined thresholds and
+conditions. But a score alone may not show which rules fired, what
+evidence triggered them, how the rules were applied, or why the claim
+needs review. Reviewers then have to assemble the case context
+themselves, pulling policy details, customer history, prior losses, and
+fraud indicators from separate systems before they can apply their
+expertise. 
+
+That manual work is time-consuming, inefficient and hard to scale.
+Reviewers can’t examine every historical claim, relationship, and
+narrative pattern across a portfolio while assessing an individual case.
+At the portfolio level, teams also need to understand which patterns
+lead to confirmed fraud and which entities recur across suspicious
+activity.
+
+This solution changes the division of work. Built with MongoDB Atlas and
+Atlas Agent Engine, the fraud agent gathers relevant claim and portfolio
+context, applies transparent rules, searches for semantic similarities
+and historical precedent, and explains the evidence behind its
+recommendation. The reviewer remains accountable for the decision,
+focusing their expertise on judgment rather than manual investigation,
+while the agent reduces the time spent assembling evidence.
+
+Together, these capabilities support the full fraud lifecycle: 
+
+- **Triage:** The claims dashboard gives reviewers a unified view of the
+  queue, score bands, and claim status across the portfolio.
+
+- **Assessment:** The agent assembles the claim, policy, customer
+  history, and related context. It evaluates weighted rules and semantic
+  patterns, finds relevant historical precedent, and explains its
+  recommendation.
+
+- **Decision:** The reviewer confirms or dismisses the claim. The agent
+  recommends; the reviewer makes the final decision.
+
+- **Pattern management:** Analysts create and manage both rule-based and
+  similarity-based fraud patterns in a single catalogue.
+
+- **Fraud intelligence:** The fraud intelligence dashboard surfaces
+  trends, score distribution, financial impact, pattern co-occurrence,
+  and correlations among these signals.
+
+- **Audit and traceability:** Each review records the score, matched
+  patterns, reasoning, and human decision, making the process easier to
+  inspect and trace.
+
+.. figure:: /includes/images/industry-solutions/agentic-fraud-fig1.svg
+   :figwidth: 1200px
+   :alt: The Agentic Fraud Detection Workflow
+   :lightbox:
+
+   Figure 1. The Agentic Fraud Detection Workflow
+
+When a reviewer records a verdict, the system updates
+the reliability of the matched patterns and feeds the outcome into
+portfolio analytics. This framework closes the feedback loop between
+individual decisions and the team’s broader fraud intelligence.
+
+The agent is just one component of the solution. The value comes from
+the system around it: the data model, pattern catalogue, feedback loop,
+and audit trail.
+
+MongoDB Atlas serves as the agent’s operational data store and semantic
+memory. Claims, policies, customers, fraud patterns, embeddings, and
+audit records reside in one database. MongoDB Atlas Vector Search runs
+against those same documents, so the agent, dashboards, and reviewers
+work from current data without a separate vector store or
+synchronisation pipeline.
+
+Reference Architectures
+-----------------------
+
+The architecture behind this solution turns a fragmented fraud
+investigation into a connected workflow. To achieve that connection, the
+following components work from a shared foundation: 
+
+- A reviewer workspace. 
+
+- An orchestration backend. 
+
+- An agent that assesses the evidence. 
+
+- An embedding service that makes narrative patterns searchable. 
+
+- MongoDB Atlas as the operational data and semantic memory layer. 
+
+Architecture Components
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The primary components of the reference architecture interact to provide
+real-time fraud assessment, continuous model feedback, and end-to-end
+traceability.
+
+- **Reviewer workspace (Next.js):** Shows the claims queue, assessment,
+  decision workflow, pattern catalogue, fraud intelligence, and audit
+  history.
+
+- **Application Backend (Python FastAPI):** Orchestrates agent sessions,
+  validates requests and coordinates decision recording, pattern feedback,
+  and analytics.
+
+- **Fraud agent (Atlas Agent Engine):** Runs structured assessments and
+  responds to reviewer questions using tools connected to MongoDB Atlas.
+
+- **Embedding service (Voyage AI):** Converts claim narratives and
+  fraud-scheme descriptions into vectors for semantic retrieval.
+
+- **Data layer (MongoDB Atlas):** Stores claims, policies, customers,
+  fraud patterns, embeddings, and decision traces; MongoDB Atlas Vector
+  Search indexes the vectors on those documents.
+
+.. figure:: /includes/images/industry-solutions/agentic-fraud-fig2.svg
+   :figwidth: 1200px
+   :alt: System Architecture
+   :lightbox:
+
+   Figure 2. System Architecture
+
+The Claim Assessment Flow
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A claim assessment needs to be consistent and allow the reviewer to
+direct attention to a particular concern. The backend gives the agent a
+fixed set of instructions, so every assessment includes the same
+required checks. Reviewers can add a focus area to guide the
+investigation, but they cannot remove or replace those checks.
+
+Once a claim is selected for assessment, the fraud agent executes the
+following procedure:
+
+- **Gather context:** Retrieves the claim, policy, and customer history
+  in one pass, as an experienced adjuster would.
+
+- **Evaluate constraint-based rules:** Confirms that a rule applies to
+  the claim type and coverage, then evaluates its condition. A rule
+  requiring missing data does not fire; the agent never assumes a value.
+
+- **Match fraud patterns:** Compares the claim narrative with known
+  fraud schemes using MongoDB Atlas Vector Search. Claims can match
+  despite different wording when they describe the same underlying
+  scenario. A scheme qualifies only when it exceeds the similarity
+  threshold and is relevant to the claim type.
+
+- **Compute the score:** Adds the weights for all fired rules and
+  schemes, cap the total at 12, and assigns a review band.
+
+- **Find precedent:** Retrieves the most similar resolved claims using
+  MongoDB Atlas Vector Search and reports their outcomes: confirmed
+  fraud, dismissed, or referred to the :abbr:`SIU (Special
+  Investigations Unit)`. This precedent  supports the agent’s
+  recommendation, but never changes the score.
+
+- **Recommend:** Presents the score as visible arithmetic, each flag
+  with its rationale, each scheme match with its strength, and a
+  suggested verdict with the strongest supporting evidence.
+
+The fraud assessment does not end with the agent’s recommendation. The
+reviewer can continue investigating into the case by questioning the
+agent about its reasoning or evidence before deciding. 
+
+.. figure:: /includes/images/industry-solutions/agentic-fraud-fig3.svg
+   :figwidth: 1200px
+   :alt: Interactive Fraud Assessment
+   :lightbox:
+
+   Figure 3. Interactive Fraud Assessment
+
+When the reviewer confirms or dismisses the claim, the backend returns
+the decision to the same agent session. The agent records the verdict on
+the claim and creates a ``decision_traces`` record, preserving the
+assessment and the human decision.
+
+The New Foundation for Agentic Solutions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Agentic solutions need more than task-specific logic: they need a
+managed environment to run, connection to data and tools, and a way to
+make their activity observable. Atlas Agent Engine provides that
+platform layer to any of your agentic deployments. 
+
+A Managed Layer for the Agent
+`````````````````````````````
+
+Atlas Agent Engine brings agent execution, memory and retrieval, and
+governance together in one platform. Consequently, the solution can
+focus its implementation on the fraud-review experience instead of
+assembling every agent-platform capability separately. `Learn more about
+Atlas Agent Engine
+<https://www.mongodb.com/products/platform/atlas-agent-engine>`__.
+
+Governance and Traceability
+```````````````````````````
+
+Fraud assessments need to be inspectable. Atlas Agent Engine provides
+isolated execution, least-privilege authorization for tool calls, and
+traces of model calls, tool calls, and memory access. These platform
+traces complement the solution’s decision record: the Engine trace shows
+how the agent ran, while the application’s decision trace captures the
+claim assessment and the reviewer’s verdict.
+
+Flexibility as the Solution Evolves
+```````````````````````````````````
+
+The fraud agent handles this workflow, while the platform works across
+multiple models and agent frameworks. Handing this work to the agent
+will give teams room to evolve their choices without making them the
+organizing principle of the fraud-review experience.
+
+Keep the Decision with the Reviewer
+```````````````````````````````````
+
+Atlas Agent Engine runs and governs the agent. It does not replace the
+insurer’s fraud policy or the reviewer’s authority. 
+
+In this solution, the agent gathers evidence and recommends an outcome.
+The application applies the configured assessment logic, records the
+human decision, and feeds that outcome back into the fraud-pattern
+catalogue. The agent works as an assistant, while the reviewer remains
+always accountable for the final decision.
+
+Atlas Agent Engine also supports human-in-the-loop execution: an agent
+can pause at a designated review point, surface context to a reviewer,
+and resume after the reviewer submits a decision. The human in the loop
+adds an approval checkpoint before the agent continues with a
+higher-risk action. It complements, rather than replaces, the
+application’s final claim-review decision. `Learn about
+human-in-the-loop execution
+<https://www.mongodb.com/docs/agentengine/deploy/human-in-the-loop/>`__.
+
+Semantic Memory with Vector Search
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Fraud schemes rarely repeat in the same words. To recognise a familiar
+scenario in a new claim, the agent needs a searchable memory with past
+cases and patterns investigators have identified with their experience.
+This solution builds that memory from two kinds of text:
+
+- **Claim narratives:** Voyage AI creates an embedding for each
+  description. The embedding is stored with the claim so the agent can
+  find similar historical cases and their outcomes.
+
+- **Description-based fraud patterns:** Investigators describe schemes
+  in natural language. Their embeddings let the agent retrieve relevant
+  patterns even when a new claim uses different wording.
+
+These last description-based patterns also open a larger opportunity:
+investigators can turn the fraud patterns they have recognised over
+years of experience into searchable knowledge, rather than leaving that
+expertise with individual reviewers. The pattern catalogue is a starting
+point for making that institutional knowledge available during future
+assessments. 
+
+MongoDB Atlas Vector Search indexes the embeddings alongside the
+underlying claim or pattern. During the assessment, the agent searches
+this memory for relevant schemes and precedents and then presents those
+matches as evidence rather than treating similarity as proof of fraud.
+
+Finally, as reviewers record decisions, the outcomes and audit traces
+enrich the history available to future assessments. 
+
+Constraint-based rules remain separate: they test explicit fields, while
+semantic search finds connections that a threshold alone cannot express.
+
+Backend
+~~~~~~~
+
+The FastAPI backend keeps the agent secure and makes the rest of the
+system deterministic:
+
+- **Agent proxy:** The backend holds the Agent Engine API key and
+  forwards the agent’s server-sent event stream to the frontend. Check
+  the `Agent Engine invocation documentation
+  <https://www.mongodb.com/docs/agentengine/deploy/invoke-agent/>`__.
+
+- **Session continuity:** The backend carries the agent session ID from
+  assessment to decision, keeping both turns in one conversation.
+
+- **Guardrails:** Constraints and deterministic boundaries can be set
+  for the agent. For example, it rejects assessments for nonexistent
+  claims and dismissals without a reason before an agent run begins.
+
+- **Feedback loop:** For every human decision, it recomputes the
+  confirmed-fraud rate for each matched pattern in the same request,
+  keeping pattern statistics realistic and up to date.
+
+- **Analytics:** MongoDB aggregation pipelines calculate trends, score
+  distributions, pattern co-occurrence, relationship graphs, and
+  fraud-rate correlations directly against operational data.
+
+Data Model Approach
+-------------------
+
+The data model follows the shape of a claim assessment. Each claim
+carries its own context, so the agent sees a self-contained view of the
+case.
+
+The model rests on these design choices:
+
+- **Claims as complete records:** Each claim embeds snapshots of the
+  vehicle, driver, policy, and customer as they existed at filing. The
+  agent can score the claim without joins, while later policy changes do
+  not rewrite historical context.
+
+- **Fraud results on the claim:** A fraud subdocument contains the
+  score, raw score, matched patterns and weights, and the reviewer
+  decision. The description embedding resides on the same document.
+
+- **One pattern collection, two shapes:** Constraint-based patterns
+  contain a ``ruleLogic`` object. Description-based patterns contain
+  narrative text and an embedding. Both include reliability statistics
+  updated from reviewer decisions.
+
+- **Audit as documents:** Each decision trace records the claim, score,
+  matched patterns, agent summary, and human verdict to maintain the
+  assessment process transparent and traceable.
+
+.. figure:: /includes/images/industry-solutions/agentic-fraud-fig4.svg
+   :figwidth: 1200px
+   :alt: The Data Model
+   :lightbox:
+
+   Figure 4. The Data Model
+
+The  projected collections separate the claim under review, its broader
+business context, the knowledge used to evaluate it, and the record of
+the human decision. The following table lists the projected collections:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 45 40
+
+   * - Collection
+     - What it contains
+     - Role in the workflow
+   * - ``claims``
+     - The claim narrative: Filing-time snapshots of the vehicle, driver, policy, and customer.
+       A description embedding.
+       A fraud subdocument with score, matched patterns, and reviewer verdict.
+     - Gives the agent a self-contained view of the case. 
+       The embedding supports similar-claim retrieval, while the fraud result makes the current status visible to reviewers.
+   * - ``policies``
+     - Policy parties, vehicle, coverage, premium, and billing details.
+     - Supplies the policy context needed to evaluate whether a fraud indicator applies and to examine other claims on the same policy.
+   * - ``customers``
+     - Customer profiles and claim counts.
+     - Connects the case to the customer's broader history, helping the agent investigate recurring activity rather than assessing a loss in isolation.
+   * - ``fraud_patterns``
+     - Weighted constraint-based rules with ``ruleLogic`` and description-based schemes with narrative text and embeddings. 
+       Both rules carry reliability statistics
+     - Holds the reviewable pattern catalogue. 
+       The agent evaluates explicit conditions or searches for narrative matches, and human decisions update how effective matched patterns have been.
+   * - ``decision_traces``
+     - The claim reference, score, matched patterns, agent summary, and human verdict for each review.
+     - Captures the rationale behind decisions in a dedicated audit record, rather than saving just a final score or status.
+
+**Sample Claim Document**
+
+.. code-block:: json
+
+   {
+      "claimId": "CLM-3001",
+      "policyId": "POL-2001",
+      "customerId": "CUST-2001",
+      "claimType": "AUTO_COLLISION",
+      "coverageType": "COLLISION",
+      "claimStatus": "CLOSED_DENIED",
+      "complexity": "COMPLEX",
+      "claimDate": "2024-05-10T19:00:00Z",
+      "reportDate": "2024-05-12T10:00:00Z",
+      "delayDays": 2,
+      "accidentTime": "19:00",
+      "claimAmount": 26000,
+      "paidAmount": 0,
+      "paymentMethod": "CHECK",
+      "channel": "AGENT_PORTAL",
+      "adjusterId": "ADJ-1001",
+      "repairShop": "Coastal Auto Body",
+      "policeReport": false,
+      "witnessCount": 0,
+      "escalated": false,
+      "description": "Single-vehicle collision reported at night with no witnesses and no police report filed. Repair estimate of $26,000 exceeds the vehicle's assessed value. Third party retained legal representation and filed an injury claim within days of the incident.",
+      "accidentLocation": {
+         "city": "Denver",
+         "state": "CO",
+         "region": "WEST"
+      },
+      "vehicleSnapshot": {
+         "vehicleId": "JM3KFBCM0N0111001",
+         "brand": "Mazda",
+         "model": "CX-5",
+         "age": 2,
+         "value": 24000
+      },
+      "driverSnapshot": {
+         "age": 34,
+         "gender": "F",
+         "licenseYears": 15
+      },
+      "policySnapshot": {
+         "startDate": "2023-06-01",
+         "endDate": "2024-06-01",
+         "premiumAmount": 1450.0,
+         "outstandingBalance": 0.0
+      },
+      "customerSnapshot": {
+         "numPreviousClaims": 0,
+         "numPolicies": 1
+      },
+      "fraud": {
+         "processed": true,
+         "computedScore": 12,
+         "rawScore": 18,
+         "matchedPatterns": [
+            {
+               "patternId": "FP-003",
+               "patternName": "High-value claim amount",
+               "weight": 2
+            },
+            {
+               "patternId": "FP-004",
+               "patternName": "Claim amount exceeds vehicle's assessed value",
+               "weight": 3
+            },
+            {
+               "patternId": "FP-005",
+               "patternName": "No police report filed",
+               "weight": 2
+            },
+            {
+               "patternId": "FP-010",
+               "patternName": "No witnesses to the incident",
+               "weight": 1
+            },
+            {
+               "patternId": "FP-012",
+               "patternName": "Repair shop on internal watchlist",
+               "weight": 3
+            },
+            {
+               "patternId": "FP-013",
+               "patternName": "Staged low-speed collision with disproportionate damage",
+               "weight": 3
+            },
+            {
+               "patternId": "FP-014",
+               "patternName": "Immediate third-party legal representation",
+               "weight": 2
+            },
+            {
+               "patternId": "FP-017",
+               "patternName": "Injury severity disproportionate to vehicle damage",
+               "weight": 2
+            }
+         ],
+         "fraudFlag": true,
+         "flagSource": "HUMAN",
+         "reviewedBy": "manager:M-2010",
+         "reviewedAt": "2024-06-01T00:00:00Z",
+         "siuReferred": true,
+         "dismissReason": null,
+         "processedAt": "2024-06-01T00:00:00Z"
+      },
+      "thirdParty": {
+         "represented": true,
+         "injuryClaimed": true
+      },
+      "embeddedAt": "2026-08-24T11:23:00.414Z",
+      "embedding": [
+         0.0123,
+         -0.0456,
+         0.0891,
+         "... 1024 dimensions total ..."
+      ]
+   }
+
+Build the Solution
+------------------
+
+For detailed setup instructions, follow the steps in the Industry
+Solutions `GitHub repository
+<https://github.com/mongodb-industry-solutions/ins-agentic-fraud-detection>`__.
+The repository contains the fraud agent, backend, and frontend for the
+Agentic Fraud Detection demo.
+
+To reproduce the demo in your own environment, complete the
+prerequisites, then deploy the agent, backend, and frontend in that
+order.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Set up the prerequisites
+
+      Ensure you comply with the following prerequisites before
+      starting:
+
+      - A MongoDB Atlas project and cluster, with permission to create
+        or select database users and configure network access.
+
+      - Access to an Atlas Agent Engine organization and project, plus
+        the `agentengine CLI
+        <https://www.mongodb.com/docs/agentengine/get-started/>`__.
+
+      - Git and Docker running locally.
+
+      - Python 3.13 and uv for the backend; Node.js 22 or later for the
+        frontend.
+
+      - A Voyage AI API key and an API key for the LLM provider
+        configured for the agent (Anthropic, OpenAI, or Google Gemini).
+
+   .. step:: Deploy the fraud agent
+
+      **Clone the repository and configure the agent**
+ 
+      Clone the repository, then move to the agent workspace:
+
+      .. code-block:: cmd
+
+         git clone https://github.com/mongodb-industry-solutions/ins-agentic-fraud-detection.git
+         cd ins-agentic-fraud-detection/agents/insurance-fraud-agent
+         cp env.example .env
+
+      Update the agent’s .env with the values for its business database,
+      runtime store, LLM provider, and Voyage AI:
+
+      .. code-block:: cmd
+
+         MONGODB_URI=mongodb+srv://<user>:<password>@<cluster-url>/?retryWrites=true&w=majority
+         MONGODB_DATABASE=<your_database_name>
+         MDB_AGENTIC_STORE_DB=<your_agent_runtime_database>
+         ANTHROPIC_API_KEY=<your_anthropic_api_key>
+         VOYAGE_API_KEY=<your_voyage_api_key>
+         VOYAGE_MODEL=voyage-3.5
+         FRAUD_SIMILARITY_THRESHOLD=0.70
+
+      Use the API key for the LLM provider configured in the agent if it
+      is not Anthropic. Set ``MONGODB_DATABASE`` to the same database
+      used by the backend. Keep ``MDB_AGENTIC_STORE_DB`` separate from
+      the business database so the agent runtime state remains distinct.
+
+      **Review the agent configuration and authenticate**
+
+      Review the ``agent.yaml`` to confirm the LangGraph entry point,
+      memory and guardrail settings, available tools, and outbound
+      network policy. Allow the agent to reach the configured LLM
+      provider and Atlas cluster. If you change the agent configuration,
+      regenerate the local platform configuration with agentengine ``init
+      --force``.
+
+      Install the CLI using the Atlas Agent Engine `installation guide
+      <https://www.mongodb.com/docs/agentengine/build/install-authenticate/>`__,
+      then authenticate and register the agent workspace:
+
+      .. code-block:: cmd
+
+         agentengine auth login
+         agentengine init
+
+      **Connect Atlas and deploy**
+
+      From the agent workspace, run the guided Atlas setup and select
+      the Atlas project and cluster that contain the demo database:
+
+      .. code-block:: cmd
+
+         agentengine atlas setup
+
+      The setup flow configures Atlas connectivity and platform secrets. 
+
+      Add the LLM provider key as a platform secret using the name
+      expected by the agent, then sync secrets before deployment:
+
+      .. code-block:: cmd
+
+         agentengine secret set ANTHROPIC_API_KEY
+         agentengine secret sync
+
+      Replace ``ANTHROPIC_API_KEY`` with the configured provider’s key
+      name if needed. Follow the Atlas resource `setup guide
+      <https://www.mongodb.com/docs/agentengine/deploy/atlas-setup/>`__
+      if you need to select an existing cluster or configure
+      service-account access.
+
+      Deploy the agent:
+
+      .. code-block:: cmd
+
+         agentengine deploy --auto
+
+      The ``--auto`` option builds and deploys it in one
+      step.
+
+      Check the Atlas Agent Engine `deployment guide
+      <https://www.mongodb.com/docs/agentengine/get-started/>`__ for
+      current CLI requirements and deployment details.
+
+      After deployment, create or select an API key and record the
+      project ID, workspace ID, and invocation endpoint for the backend.
+      Check the `Manage API keys and service accounts
+      <https://www.mongodb.com/docs/agentengine/api-keys-service-accounts/>`__
+      and `Invoke an agent documentation
+      <https://www.mongodb.com/docs/agentengine/deploy/invoke-agent/>`__
+      for a deeper understanding of the API key management.
+
+      The streaming endpoint follows this pattern:
+
+      .. code-block:: cmd
+
+         https://agentengine.mongodb.com/api/v1/projects/<project_id>/workspaces/<workspace_id>/invokeStream
+
+   .. step:: Set up the backend
+
+      **Configure environment variables**
+
+      Create a ``backend/.env`` file with the Atlas connection and
+      deployed-agent credentials. Use the same Atlas URI and database as
+      the agent:
+
+      .. code-block:: cmd
+
+         MONGODB_URI=mongodb+srv://<user>:<password>@<cluster-url>/?retryWrites=true&w=majority
+         DATABASE_NAME=<your_database_name>
+         VOYAGE_API_KEY=<your_voyage_api_key>
+         FRAUD_AGENT_API_KEY=<your_agent_engine_api_key>
+         FRAUD_AGENT_PROJECT_ID=<your_project_id>
+         FRAUD_AGENT_WORKSPACE_ID=<your_workspace_id>
+         AGENT_BASE_URL=<your_agent_engine_invoke_endpoint>
+
+      Install dependencies and seed the database
+
+      From the repository root, initialize the Python environment,
+      install backend dependencies, and load the sample customers,
+      policies, claims, fraud patterns, and decision traces:
+
+      .. code-block:: cmd
+
+         make uv_init
+         make uv_sync
+         make seed
+
+      **Generate embeddings and create vector indexes**
+
+      Generate embeddings for the description-based fraud patterns and
+      claim descriptions:
+
+      .. code-block:: cmd
+
+         cd backend
+         uv run python scripts/backfill_embeddings.py
+         uv run python scripts/backfill_embeddings.py --collection claims
+
+      In MongoDB Atlas, create two Vector Search indexes on the
+      embedding field: ``claim_vector_index`` on ``claims`` and
+      ``fraud_pattern_vector_index`` on ``fraud_patterns``. 
+
+      Use 1,024 dimensions and cosine similarity. The repository
+      includes ``backend/_vector_search_idx_creator.py`` to help create
+      the indexes.
+
+      **Start the backend**
+
+      From the repository root, start the FastAPI service:
+
+      .. code-block:: cmd
+
+         make run-backend
+
+   .. step:: Set up the frontend
+
+      Create the ``frontend/.env.local`` file from
+      ``frontend/EXAMPLE.env`` and set ``MONGODB_URI and DATABASE_NAME``
+      to the same values used by the backend. 
+
+      In a second terminal, install the frontend dependencies and start
+      the app from the repository root:
+
+      .. code-block:: cmd
+
+         cd frontend
+         npm install
+         cd ..
+         make run-frontend
+
+      Open the demo at http://localhost:3000/. 
+
+      The backend API documentation is at http://localhost:8000/docs,
+      and the health check is at http://localhost:8000/health
+
+Key Learnings
+-------------
+
+**Unify the fraud context:** Keep claims, patterns, embeddings,
+analytics, and audit records in MongoDB Atlas so every module reads the
+same data.
+
+**Combine rules with pattern recognition:** Use rule patterns for known
+indicators and MongoDB Atlas Vector Search for claims whose narrative
+resembles past fraud.
+
+**Let AI investigate and keep the human in charge:** Use the agent to
+gather evidence and recommend an outcome; leave the final claim decision
+with the reviewer.
+
+**Capture expertise and carry it into every assessment:** Translate
+investigators’ experience into reusable rules and searchable fraud
+patterns, so every claim can benefit from the team’s accumulated
+knowledge, even as people move on.
+
+**Turn operational data into portfolio insights:** Use aggregation
+pipelines to build trends, distributions, and relationship views without
+an external analytics store.
+
+Authors
+-------
+
+- Patricia Renart, MongoDB
+- Albert Cortez, MongoDB
+
+Learn More
+----------
+
+- :ref:`arch-center-is-image-search`
+
+- :ref:`arch-center-is-call-centers`
+
+- :ref:`arch-center-is-claim-management`
