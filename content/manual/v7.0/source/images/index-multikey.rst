@@ -1,3 +1,3 @@
 .. figure:: /images/index-multikey.bakedsvg.svg
-   :alt: Diagram of a multikey index on addr.zip where addr is an array containing the zip field.
+   :alt: A document with an addr array of two zip values, mapped to two multikey index entries pointing back to it.
    :figwidth: 760px

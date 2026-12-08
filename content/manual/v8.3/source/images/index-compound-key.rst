@@ -1,3 +1,3 @@
 .. figure:: /images/index-compound-key.bakedsvg.svg
-   :alt: Diagram of a compound index on userid (ascending) and score (descending), sorted by userid first.
+   :alt: Four documents, each mapped to one entry in a compound index sorted by userid ascending and score descending.
    :figwidth: 720px
