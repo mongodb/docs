@@ -25,8 +25,24 @@ interface LogEntry {
     statusCode: string;
     ipAddress: string;
     referer: string;
+    queryString: string;
+    edgeResultType: string;
+    edgeRequestId: string;
+    hostHeader: string;
     isAI: boolean;
     aiType?: string;
+}
+
+interface AgentSkillsRequest {
+    date: string;
+    timestamp: Date;
+    path: string;
+    query_string: string;
+    user_agent: string;
+    status: number | null;
+    edge_result_type: string;
+    request_id: string;
+    report_date?: string;
 }
 
 interface AgentData {
@@ -301,6 +317,10 @@ class LogParser {
             const statusCode = fields[8];     // sc-status
             const referer = fields[9];        // cs(Referer)
             const userAgent = fields[10];     // cs(User-Agent)
+            const queryString = fields[11];   // cs-uri-query
+            const edgeResultType = fields[13]; // x-edge-result-type
+            const edgeRequestId = fields[14]; // x-edge-request-id
+            const hostHeader = fields[15];    // x-host-header
 
             const timestamp = `${date} ${time}`;
             const { isAI, aiType } = this.isAIUserAgent(userAgent);
@@ -312,6 +332,10 @@ class LogParser {
                 statusCode: statusCode || '-',
                 ipAddress: ipAddress || '-',
                 referer: referer || '-',
+                queryString: queryString || '-',
+                edgeResultType: edgeResultType || '-',
+                edgeRequestId: edgeRequestId || '-',
+                hostHeader: hostHeader || '-',
                 isAI,
                 aiType
             };
@@ -700,6 +724,56 @@ class LogParser {
     }
 
     /**
+     * Parse log content for /docs requests tagged utm_source=agent-skills.
+     * Returns request-level rows (not aggregates). Non-200 responses are kept
+     * so error rates can be reported.
+     */
+    parseAgentSkillsRequests(content: string): AgentSkillsRequest[] {
+        const rows: AgentSkillsRequest[] = [];
+        const allowedHosts = new Set(['www.mongodb.com', 'mongodb.com']);
+
+        for (const line of content.split('\n')) {
+            const entry = this.parseLogLine(line);
+            if (!entry) continue;
+
+            if (!entry.requestPath.startsWith('/docs')) continue;
+            if (entry.queryString === '-' || !entry.queryString.toLowerCase().includes('agent-skills')) continue;
+
+            const params = new URLSearchParams(entry.queryString);
+            if (params.get('utm_source')?.toLowerCase() !== 'agent-skills') continue;
+
+            if (entry.hostHeader !== '-' && !allowedHosts.has(entry.hostHeader.toLowerCase())) continue;
+
+            const timestamp = new Date(`${entry.timestamp.replace(' ', 'T')}Z`);
+            if (isNaN(timestamp.getTime())) continue;
+
+            const status = parseInt(entry.statusCode, 10);
+
+            let userAgent = entry.userAgent;
+            try {
+                userAgent = decodeURIComponent(userAgent);
+            } catch {
+                // keep the raw value if it is not valid percent-encoding
+            }
+
+            rows.push({
+                date: timestamp.toISOString().split('T')[0],
+                timestamp,
+                path: entry.requestPath,
+                query_string: entry.queryString,
+                user_agent: userAgent,
+                status: isNaN(status) ? null : status,
+                edge_result_type: entry.edgeResultType,
+                request_id: entry.edgeRequestId !== '-'
+                    ? entry.edgeRequestId
+                    : `${entry.timestamp}|${entry.requestPath}|${entry.statusCode}|${entry.ipAddress}`,
+            });
+        }
+
+        return rows;
+    }
+
+    /**
      * Process files in smaller batches to reduce memory usage.
      * Runs page-view, .md-request, and llms.txt-request parsers on each file
      * in a single S3 read. Pass mdOnly=true to skip page-view parsing entirely.
@@ -727,7 +801,10 @@ class LogParser {
             unknownLlmsTxtRequests: number;
             agentData: Map<string, AgentData>;
         };
+        agentSkillsRequests: AgentSkillsRequest[];
     }> {
+        const agentSkillsRequests: AgentSkillsRequest[] = [];
+
         // Page-view aggregates
         let totalPageViews = 0;
         let aiPageViews = 0;
@@ -771,7 +848,9 @@ class LogParser {
                             this.parseLlmsTxtRequests(content),
                         ]);
 
-                        return { pvResult, mdResult, llmsTxtResult };
+                        const skillsResult = this.parseAgentSkillsRequests(content);
+
+                        return { pvResult, mdResult, llmsTxtResult, skillsResult };
                     } catch (error) {
                         console.error(`Error processing file ${file.key}:`, error);
                     }
@@ -786,7 +865,11 @@ class LogParser {
             for (const result of batchResults) {
                 if (!result) continue;
 
-                const { pvResult, mdResult, llmsTxtResult } = result;
+                const { pvResult, mdResult, llmsTxtResult, skillsResult } = result;
+
+                for (const row of skillsResult) {
+                    agentSkillsRequests.push(row);
+                }
 
                 // Aggregate page-view data (skipped in mdOnly mode)
                 if (pvResult) {
@@ -898,6 +981,7 @@ class LogParser {
                 unknownLlmsTxtRequests,
                 agentData: llmsTxtAgentData,
             },
+            agentSkillsRequests,
         };
     }
 
@@ -991,6 +1075,44 @@ class LogParser {
             throw error;
         }
     }
+
+    /**
+     * Upsert request-level agent-skills rows keyed on request_id. CloudFront can
+     * deliver entries up to 24h late, so keying on the request rather than the
+     * run date keeps reruns, backfills, and late deliveries from duplicating rows.
+     */
+    async saveAgentSkillsRequestsToMongoDB(reportDate: string, rows: AgentSkillsRequest[]): Promise<void> {
+        const dbName = process.env.MONGODB_DATABASE || 'cdn_analytics';
+        const collectionName = 'agent_skills_requests';
+
+        try {
+            const client = await this.getMongoClient();
+            const collection = client.db(dbName).collection<AgentSkillsRequest>(collectionName);
+
+            await collection.createIndex({ request_id: 1 }, { unique: true });
+            await collection.createIndex({ date: 1, path: 1 });
+
+            let inserted = 0;
+            if (rows.length > 0) {
+                const result = await collection.bulkWrite(
+                    rows.map(row => ({
+                        updateOne: {
+                            filter: { request_id: row.request_id },
+                            update: { $setOnInsert: { ...row, report_date: reportDate } },
+                            upsert: true,
+                        },
+                    })),
+                    { ordered: false }
+                );
+                inserted = result.upsertedCount;
+            }
+
+            console.log(`✅ Processed ${rows.length} agent-skills requests for ${reportDate} (${inserted} new)`);
+        } catch (error) {
+            console.error('❌ Error saving agent-skills requests to MongoDB:', error);
+            throw error;
+        }
+    }
 }
 
 // Example usage
@@ -1051,7 +1173,7 @@ async function main() {
             const batchSize = parsedBatchSize > 0 ? parsedBatchSize : 20;
 
             const results = await parser.processFilesInBatches(files, batchSize, mdOnly);
-            const { pageViews, mdRequests, llmsTxtRequests } = results;
+            const { pageViews, mdRequests, llmsTxtRequests, agentSkillsRequests } = results;
 
             // Build and save the standard page-view report (skipped in mdOnly mode)
             if (!mdOnly) {
@@ -1147,6 +1269,8 @@ async function main() {
             await parser.saveLlmsTxtReportToMongoDB(llmsTxtReport);
             console.log(JSON.stringify(llmsTxtReport, null, 2));
 
+            await parser.saveAgentSkillsRequestsToMongoDB(startDate.toISOString().split('T')[0], agentSkillsRequests);
+
         } else {
             console.warn('No files found for the specified date range.');
         }
@@ -1171,4 +1295,4 @@ if (require.main === module) {
     });
 }
 
-export { LogParser, LogEntry };
+export { LogParser, LogEntry, AgentSkillsRequest };

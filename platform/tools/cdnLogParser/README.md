@@ -33,6 +33,19 @@ For a given day (`--start-date=YYYY-MM-DD`) the parser:
      ending in `/llms.txt`. The root `www.mongodb.com/llms.txt` is out of
      scope since it's outside `/docs`.
 
+   - **`agent_skills_requests`** — request-level rows (not aggregates) for
+     `/docs` requests on `www.mongodb.com` / `mongodb.com` whose query
+     string has `utm_source=agent-skills`, the tag the MongoDB agent skills
+     add to docs links. Agents don't run JavaScript, so this traffic never
+     reaches JS analytics. Unlike the reports above, **all** status codes
+     are kept so error rates can be computed. Each row has `date`
+     (event day, UTC), `timestamp`, `path`, `query_string`, `user_agent`,
+     `status`, `edge_result_type` (for example `Hit`, `Miss`),
+     `request_id` (`x-edge-request-id`, unique), and `report_date` (the
+     run's `--start-date` on first insert). Rows are upserted by
+     `request_id`, so reruns, backfills, and late-delivered log entries
+     don't create duplicates. The `utm_source` match is case-insensitive.
+
 Files are processed in batches with explicit garbage collection between
 batches, which is why the job runs with
 `--max-old-space-size=32768 --expose-gc`.
@@ -45,6 +58,7 @@ batches, which is why the job runs with
 | `daily_reports` | every run | One document per day, keyed by `date`. |
 | `md_daily_reports` | every run (since DOP-6935) | One document per day, keyed by `date`. |
 | `llmstxt_daily_reports` | every run (since DOP-7275) | One document per day, keyed by `date`. |
+| `agent_skills_requests` | every run | One document per request; replaced per `report_date`. |
 
 The database name comes from `MONGODB_DATABASE` (default `cdn_analytics`)
 and the page-view collection from `MONGODB_COLLECTION` (default
