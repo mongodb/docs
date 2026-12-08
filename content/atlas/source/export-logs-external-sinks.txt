@@ -99,9 +99,16 @@ To export logs to an |aws| |s3| bucket, complete the following steps.
       a. In the :guilabel:`Bucket Name` field, enter the name of your |s3| bucket 
          as it appears in your |aws| account.
 
-      #. In the :guilabel:`Prefix` field, enter a directory name to organize the 
-         contents of your |s3| bucket. For example, entering ``logs/`` creates a 
-         ``logs`` directory in your |s3| bucket to store the exported logs. 
+      #. In the :guilabel:`Prefix` field, enter a directory name to organize the
+         contents of your |s3| bucket. For example, entering ``logs/`` creates a
+         ``logs`` directory in your |s3| bucket to store the exported logs.
+
+      #. Under :guilabel:`Path Structure`, select the folder layout
+         for the exported log files. Defaults to
+         :guilabel:`Timestamped files`. To match the folder layout
+         that :ref:`Push-Based Log Export <mongodb-logs-push>` used,
+         select :guilabel:`Daily folders`. The :guilabel:`Path
+         preview` field shows the resulting file path.
 
       #. Under :guilabel:`Log Type`, select the types of logs you want to export.
 
@@ -126,6 +133,47 @@ To export logs to an |aws| |s3| bucket, complete the following steps.
          are correct before enabling the export.
 
    .. step:: Click :guilabel:`Finish`.
+
+.. _s3-path-structure:
+
+|s3| Bucket Path Structure
+--------------------------
+
+{+service+} organizes exported log files under the prefix that you
+configure. {+service+} supports the following path structures:
+
+- **Timestamped files** (default). {+service+} stores each log file
+  at a flat, timestamped path:
+
+  .. code-block:: none
+     :copyable: false
+
+     {prefix}/{cluster}/{hostname}/{logType}/{timestamp}-{logType}.log
+
+- **Daily folders**. {+service+} stores log files in a folder for
+  each date:
+
+  .. code-block:: none
+     :copyable: false
+
+     {prefix}/{cluster}/{hostname}/{logType}/{YYYY-MM-DD}/{timestamp}-{logType}.log
+
+The daily folder structure matches the folder layout that
+:ref:`Push-Based Log Export <mongodb-logs-push>` used. If you migrate
+from push-based log export, select the daily folder structure to keep
+the folder layout that your existing log-processing tools expect.
+
+Set the path structure in one of the following ways:
+
+- In the {+atlas-ui+}, use the :guilabel:`Path Structure` field when
+  you create the integration.
+
+- In the {+atlas-admin-api+}, set ``useLegacyPathStructure`` to
+  ``true`` when you create or update the integration. This field
+  defaults to ``false``.
+
+- With the {+atlas-cli+}, pass the ``--useLegacyPathStructure`` flag
+  to the |s3| log export commands.
 
 .. _export-log-format:
 
@@ -294,9 +342,10 @@ Push-Based Log Export stops accepting new configurations on
 2027**. If you still use push-based log export, create an |s3| log
 export integration that uses the same |iam| role and bucket,
 validate delivery, and then disable push-based log export. To
-preserve the push-based daily-folder path structure, set
-``useLegacyPathStructure`` to ``true`` when you create the
-integration. To learn more, see :ref:`mongodb-logs-push`.
+preserve the push-based daily-folder path structure, select the
+daily folder :ref:`path structure <s3-path-structure>` when you
+create the integration. For the full migration procedure, see
+:ref:`mongodb-logs-push`.
 
 .. _export-log-alerts:
 
