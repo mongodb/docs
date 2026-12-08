@@ -58,6 +58,3 @@
 
    * - US_WEST_CENTRAL
      - ``westcentralus``
-
-   * - US_WEST
-     - ``westus``
