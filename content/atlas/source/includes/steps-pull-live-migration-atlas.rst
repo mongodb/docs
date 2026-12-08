@@ -41,11 +41,8 @@
 
       #. Configure additional settings.
 
-         - |service| displays a checkbox for
-           :guilabel:`Verify data post-migration (recommended)`. If you check
-           this option, |service| automatically verifies supported data after the
-           migration. If you leave this option unchecked, you must run the full data
-           verification manually instead. To learn more, see :ref:`verify-migrations`.
+         - |service| automatically verifies supported data after the
+           migration. To learn more, see :ref:`verify-migrations`.
 
          - If your destination {+cluster+} has any existing data, and you check the option
            :guilabel:`Clear any existing data on your destination cluster?`,
@@ -93,12 +90,9 @@
         {+cluster+} data.
       - Copying data from the source {+cluster+} to the destination {+cluster+}.
       - Finalizing the migration on the destination {+cluster+}.
-      - Running the verification process, if you enabled it. If you started
-        the migration with the :guilabel:`Verify data post-migration (recommended)`
-        setting enabled, |service| notifies you that it performed data
-        verification for supported types. If you started the migration
-        with verification disabled, |service| asks you to verify your data
-        manually instead. To learn more, see :ref:`verify-migrations`.
+      - Running the verification process. |service| notifies you that it
+        performed data verification for supported types. To learn more,
+        see :ref:`verify-migrations`.
 
       A lag time value displays during the final phase of the migration process
       that represents the current lag between the source and destination {+clusters+}.
