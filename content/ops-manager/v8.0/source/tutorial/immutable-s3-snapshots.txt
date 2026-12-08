@@ -15,6 +15,11 @@ Portable S3 Backups with Object Lock
    :depth: 1
    :class: singlecol
 
+This guide covers portable S3 backups for Ops Manager deployments
+that you install and manage directly on a host. If you deploy Ops
+Manager using the {+k8s-op+} (MCK), see the :ref:`Ops Manager resource specification example
+<om_resource_spec_example_single_cluster>`.
+
 |onprem| can store backups, including snapshots and oplogs, in an S3
 or S3-compatible object store by writing backup data as blocks to an
 S3 bucket and tracking metadata in the |onprem| application database.
@@ -33,12 +38,6 @@ Use this feature to protect backups against malicious or accidental
 deletion, such as ransomware attacks or operator error. You can
 restore backups in a new |onprem| instance using only what you
 store in S3.
-
-This guide covers portable S3 backups for Ops Manager deployments
-that you install and manage directly on a host. If you deploy Ops
-Manager using the MongoDB Controllers for Kubernetes Operator (MCK),
-see the :ref:`Ops Manager resource specification example
-<om_resource_spec_example_single_cluster>`.
 
 .. important::
 
@@ -741,6 +740,51 @@ has an imported snapshot.
 Once the import completes, |onprem| displays a :guilabel:`Manage
 Oplogs` action on that row, where you can view or delete the
 imported oplogs.
+
+Delete Imported Snapshots
+-------------------------
+
+When you no longer need to restore from an imported snapshot, you can
+delete it. Deleting an imported snapshot removes only the metadata
+that |onprem| imported into its application database. |onprem| never
+deletes data from the S3 bucket that you imported from. You control
+the lifecycle of the snapshot objects at the object storage layer.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Go to the :guilabel:`Imported Snapshots` page.
+
+      Click :guilabel:`Admin`, :guilabel:`Backup`,
+      :guilabel:`Imported Snapshots`.
+
+   .. step:: Delete the imported snapshot.
+
+      For the row of the snapshot that you want to delete, click the
+      ellipsis (:guilabel:`Actions`) menu, then click
+      :guilabel:`Delete Snapshot`. Confirm the deletion in the
+      dialog box that opens.
+
+|onprem| blocks deletion while restore jobs from the imported
+snapshot are in progress. In-progress restores include automated
+restores and manual restores in a non-terminal status. If you cancel
+a manual restore, it also blocks deletion until its download link
+expires. The confirmation dialog box displays an error that lists
+the blocking restore job IDs. Wait for the restores to complete or
+cancel them, then retry the deletion.
+
+A user with the :authrole:`Global Backup Admin` role can delete an
+imported snapshot while restores are in progress. Use the
+Administration |api| with the ``force=true`` query parameter. Use
+force deletion only for deliberate teardown, for example to
+decommission a disaster recovery environment. To learn more, see
+:ref:`om-delete-imported-snapshot-job`.
+
+.. warning::
+
+   Force deletion deletes the records of the in-progress restore
+   jobs. After a force deletion, monitoring and the |onprem| UI lose
+   track of those restores.
 
 Interactions with |pitr|
 ------------------------

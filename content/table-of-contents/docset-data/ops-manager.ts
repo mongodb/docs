@@ -3590,13 +3590,13 @@ const tocData: TocItem[] = [
                     contentSite: 'ops-manager',
                     url: '/docs/ops-manager/:version/reference/api/admin/backup/imported-snapshot-jobs',
                     collapsible: true,
-                    versions: { includes: ['upcoming'] },
+                    versions: { excludes: ['v7.0'] },
                     items: [
                       {
                         label: 'Delete',
                         contentSite: 'ops-manager',
                         url: '/docs/ops-manager/:version/reference/api/admin/backup/importedDeploymentJob/delete-one-imported-snapshot-job',
-                        versions: { includes: ['upcoming'] },
+                        versions: { excludes: ['v7.0'] },
                       },
                     ],
                   },

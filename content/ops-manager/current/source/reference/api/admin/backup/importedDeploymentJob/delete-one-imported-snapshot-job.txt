@@ -1,0 +1,143 @@
+.. _om-delete-imported-snapshot-job:
+
+================================
+Delete One Imported Snapshot Job
+================================
+
+.. meta::
+   :description: Delete one imported snapshot job in Ops Manager with the Administration API. Ops Manager blocks deletion while restores are in progress unless you set force=true.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. include:: /includes/fact-groups-projects-synonyms.rst
+
+Deletes one imported snapshot job and removes the imported snapshot
+metadata from the |onprem| application database. Deletion removes
+metadata only. |onprem| never deletes data from the S3 bucket that
+you imported from. |onprem| records an audit event for each
+deletion.
+
+|onprem| blocks deletion while restore jobs from the imported
+snapshot are in progress. In-progress restores include automated
+restores and manual restores in a non-terminal status. To delete the
+imported snapshot job while restores are in progress, for example to
+tear down a disaster recovery environment, set the ``force`` query
+parameter to ``true``.
+
+.. warning::
+
+   Force deletion deletes the records of the in-progress restore
+   jobs. After a force deletion, monitoring and the |onprem| UI lose
+   track of those restores.
+
+Required Roles
+--------------
+
+This endpoint requires the :authrole:`Global Backup Admin` role.
+
+Resource
+--------
+
+.. include:: /includes/api/base-admin-backup-api-uri.rst
+
+.. code-block:: http
+
+   DELETE /importedDeploymentJob/{DEPLOYMENT-JOB-ID}
+
+Request Path Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :widths: 25 10 10 55
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+
+   * - ``DEPLOYMENT-JOB-ID``
+     - string
+     - Required
+     - Unique identifier of the imported snapshot job to delete.
+
+Request Query Parameters
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :widths: 15 10 11 49 15
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Name
+     - Type
+     - Necessity
+     - Description
+     - Default
+
+   * - ``force``
+     - boolean
+     - Optional
+     - Flag that indicates whether to delete the imported snapshot
+       job even when restore jobs from it are in progress.
+     - ``false``
+
+   * - ``pretty``
+     - boolean
+     - Optional
+     - Flag indicating whether the response body is in a
+       :wikipedia:`prettyprint <Pretty-printing>` format.
+     - ``false``
+
+   * - ``envelope``
+     - boolean
+     - Optional
+     - Flag that indicates whether to wrap the response in an
+       envelope. Some |api| clients cannot access the |http|
+       response headers or status code. To remediate this, set
+       ``envelope=true`` in the query.
+     - ``false``
+
+Request Body Parameters
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. include:: /includes/api/no-body-parameters.rst
+
+Response
+--------
+
+On success, this endpoint returns HTTP status ``200`` with an empty
+response body.
+
+If restore jobs from the imported snapshot are in progress and
+``force`` is ``false``, this endpoint returns HTTP status ``409``
+with the ``IMPORTED_SNAPSHOT_RESTORE_IN_PROGRESS`` error code. The
+error message lists the blocking restore job IDs:
+
+.. code-block:: none
+   :copyable: false
+
+   Cannot delete imported snapshot: restore jobs <id1>, <id2> are
+   still in progress. Cancel them or retry with force=true
+
+Example Request
+---------------
+
+.. code-block:: sh
+
+   curl --user "{PUBLIC-KEY}:{PRIVATE-KEY}" --digest \
+        --header "Accept: application/json" \
+        --include \
+        --request DELETE "https://{OPSMANAGER-HOST}:{PORT}/api/public/v1.0/admin/backup/importedDeploymentJob/{DEPLOYMENT-JOB-ID}?pretty=true"
+
+Example Response
+----------------
+
+.. include:: /includes/api/no-response-body.rst
