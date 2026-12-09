@@ -51,7 +51,7 @@
 
       - The connection string to your MongoDB cluster.
       - ``langchain_db.test`` as the MongoDB namespace to store the documents.
-      - The ``voyage-3-large`` embedding model from |voyage|.
+      - The ``voyage-4-large`` embedding model from |voyage|.
         to convert the text into vector embeddings for the ``embedding`` field.
       - ``vector_index`` as the index to use for querying the vector store.
 
@@ -65,7 +65,7 @@
          vector_store = MongoDBAtlasVectorSearch.from_connection_string(
            connection_string = MONGODB_URI,
            namespace = "langchain_db.test",
-           embedding =  VoyageAIEmbeddings(model="voyage-3-large"),
+           embedding =  VoyageAIEmbeddings(model="voyage-4-large"),
            index_name = "vector_index"
          )
 
