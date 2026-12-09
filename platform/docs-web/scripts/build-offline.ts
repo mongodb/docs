@@ -17,9 +17,8 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { getStore } from '@netlify/blobs';
-import { BLOB_STORE_NAME } from '@/mdx-utils/blob-constants';
 import { createLocalFileStore } from '@/mdx-utils/blob-store-local-file';
+import { createVercelStore } from '@/mdx-utils/blob-store-vercel';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,17 +27,10 @@ for (const envFile of ['.env.local', '.env']) {
   try { process.loadEnvFile(path.resolve(process.cwd(), envFile)); } catch {}
 }
 
-// On Netlify CI (NETLIFY=true), the offline build reads images from the remote
-// production blob store via siteID/token. Locally, it reads from the seeded
-// `.netlify/blobs-serve/` sandbox on disk so the build does not depend on the
-// Netlify dev server or remote production blob credentials.
-const blobStore = process.env.NETLIFY === 'true'
-  ? getStore({
-      name: BLOB_STORE_NAME,
-      siteID: process.env.NETLIFY_SITE_ID,
-      token: process.env.NETLIFY_ACCESS_TOKEN,
-    })
-  : createLocalFileStore();
+// On Vercel, the offline build reads images from the production Vercel Blob
+// store. Locally, it reads the seeded `.blobs/` store on disk so the build does
+// not depend on the dev server or remote blob credentials.
+const blobStore = process.env.VERCEL === '1' ? createVercelStore('') : createLocalFileStore('');
 
 const OUT_DIR = path.join(process.cwd(), 'out');
 
@@ -181,14 +173,14 @@ async function copyReferencedContentImages(htmlFiles: string[], docsDir: string)
   for (const rel of referenced) {
     const blobKey = `image/${rel.replace(/\\/g, '/')}`;
     try {
-      const content = await blobStore.get(blobKey, { type: 'arrayBuffer' });
+      const content = await blobStore.get(blobKey, { type: 'blob' });
       if (!content) {
         console.warn(`[offline] Image not found in blob store: ${blobKey}`);
         continue;
       }
       const dest = path.join(docsDir, rel);
       await fs.mkdir(path.dirname(dest), { recursive: true });
-      await fs.writeFile(dest, Buffer.from(content));
+      await fs.writeFile(dest, Buffer.from(await content.arrayBuffer()));
       copied++;
     } catch (err) {
       console.warn(`[offline] Failed to fetch image ${blobKey}:`, err instanceof Error ? err.message : err);

@@ -12,18 +12,7 @@ export async function GET() {
   }
 
   try {
-    let deletedBlobs: number;
-    try {
-      const result = await store.deleteAll();
-      deletedBlobs = result.deletedBlobs;
-    } catch {
-      const { blobs } = await store.list();
-      deletedBlobs = 0;
-      for (const { key } of blobs) {
-        await store.delete(key);
-        deletedBlobs++;
-      }
-    }
+    const { deletedBlobs } = await store.deleteAll();
     return NextResponse.json({ deletedBlobs });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';

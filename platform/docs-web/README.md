@@ -18,25 +18,27 @@ pnpm i
 
 Copy `.env.sample` in this directory to `.env`. The app validates required variables at startup (including `MONGODB_URI`). Ask the Documentation Platform team for values.
 
-You can start the dev server from `platform/` if you want to run both `docs-site` and `docs-nextjs` locally, otherwise you can `cd docs-nextjs` before running:
+You can start the dev server from `platform/` if you want to run both `docs-site` and `docs-web` locally, otherwise you can `cd docs-web` before running:
 
 ```bash
 pnpm dev
 ```
 
-That runs `netlify dev --offline`. Shared pages and remaining ISR docs routes are available through the Netlify dev proxy (port 8888).
+That runs `next dev` on port 3000.
 
 ### Local blobs
 
-Writer pages still served here are read from Netlify Blobs at runtime. Locally, seed the sandbox after the dev server is up:
+Docs pages read their content from a private Vercel Blob store at runtime. In local development they read an on-disk store in `.blobs/` instead (gitignored), which you seed after the dev server is up:
 
 ```bash
-pnpm blobs:seed    # upload content-mdx/ into the local blob store
+pnpm blobs:seed    # copy content-mdx/ into the local blob store
 pnpm blobs:watch   # re-seed when content-mdx/ files change
 pnpm blobs:clear   # empty the local blob store
 ```
 
-`blobs:seed` and `blobs:clear` call the dev server at `http://localhost:8888` and fail if it is not running.
+`blobs:seed` and `blobs:clear` call the dev server at `http://localhost:3000` and fail if it is not running.
+
+On a branch, pages read keys under `branches/<branch>/` first and fall back to the production keys.
 
 Turbo can still run lint, tests, and builds from `platform/`. Run `pnpm dev` from this directory when you need to bypass those extra checks.
 

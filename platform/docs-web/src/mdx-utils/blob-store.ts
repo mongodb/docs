@@ -1,46 +1,34 @@
-import { getStore, type Store } from '@netlify/blobs';
-import { BLOB_STORE_NAME } from './blob-constants';
 import { isOfflineBuild } from '@/utils/isOfflineBuild';
+import { BRANCH_KEY_PREFIX } from './blob-constants';
 import { createLocalFileStore } from './blob-store-local-file';
+import { createVercelStore } from './blob-store-vercel';
 
-const isDev = process.env.NODE_ENV === 'development';
-
-// Netlify sets NETLIFY=true in its build container, so we use it to distinguish
-// "offline build running on Netlify CI" (e.g. the nextjs-extension invoking
-// `pnpm run build:offline`) from "offline build running on a developer machine".
-// On Netlify we want the remote production store; locally we want the seeded
-// `.netlify/blobs-serve/` sandbox on disk.
-const isNetlifyBuild = process.env.NETLIFY === 'true';
-const useLocalFileStore = isOfflineBuild && !isNetlifyBuild;
-
-function getStoreForNextApp(name: string): Store {
-  try {
-    return getStore(name);
-  } catch {
-    console.error('Error getting store for Next.js app, using siteID and token from environment variables');
-    return getStore({
-      name,
-      siteID: process.env.NETLIFY_SITE_ID,
-      token: process.env.NETLIFY_ACCESS_TOKEN,
-    });
-  }
+/** The blob operations the docs app uses, implemented by the Vercel and local stores. */
+export interface ContentStore {
+  get(key: string, options: { type: 'text' }): Promise<string | null>;
+  get(key: string, options: { type: 'blob' }): Promise<Blob | null>;
+  set(key: string, value: string | ArrayBuffer): Promise<void>;
+  delete(key: string): Promise<void>;
+  list(): Promise<{ blobs: { key: string }[] }>;
+  deleteAll(): Promise<{ deletedBlobs: number }>;
 }
 
-export function getProductionStore(): Store {
-  return useLocalFileStore
-    ? createLocalFileStore()
-    : getStoreForNextApp(BLOB_STORE_NAME);
+// Off Vercel, local development and offline builds read the on-disk store that
+// `pnpm blobs:seed` / `blobs:watch` populate. Everything else uses Vercel Blob.
+const isVercel = process.env.VERCEL === '1';
+const useLocalFileStore = !isVercel && (process.env.NODE_ENV === 'development' || isOfflineBuild);
+
+const createStore = (prefix: string): ContentStore =>
+  useLocalFileStore ? createLocalFileStore(prefix) : createVercelStore(prefix);
+
+export function getProductionStore(): ContentStore {
+  return createStore('');
 }
 
-export function getBranchStore(): { store: Store; name: string } | null {
+export function getBranchStore(): { store: ContentStore; name: string } | null {
   if (isOfflineBuild) return null;
-  try {
-    const branch = process.env.NEXT_PUBLIC_GIT_BRANCH || null;
-    if (!branch || branch === 'main') return null;
-    const storeName = `${branch}-mdx-content`;
-    const store = getStoreForNextApp(storeName);
-    return { store, name: storeName };
-  } catch {
-    return null;
-  }
+  const branch = process.env.NEXT_PUBLIC_GIT_BRANCH || process.env.VERCEL_GIT_COMMIT_REF || null;
+  if (!branch || branch === 'main') return null;
+  const prefix = `${BRANCH_KEY_PREFIX}${branch}/`;
+  return { store: createStore(prefix), name: prefix };
 }

@@ -1,6 +1,5 @@
 import { cache } from './react-cache';
-import type { Store } from '@netlify/blobs';
-import { getProductionStore, getBranchStore } from './blob-store';
+import { getProductionStore, getBranchStore, type ContentStore } from './blob-store';
 import { BLOB_STORE_NAME } from './blob-constants';
 /**
  * Thrown when a blob read fails for a reason other than the key being absent
@@ -30,7 +29,7 @@ const isNotFoundError = (msg: string): boolean =>
 /** Try branch store first, fall back to production store. */
 async function getFromStores(key: string, type: 'string' | 'blob'): Promise<string | Blob | null> {
   const branchStore = getBranchStore();
-  const storeEntries: Array<{ store: Store; name: string }> =
+  const storeEntries: Array<{ store: ContentStore; name: string }> =
     branchStore !== null
       ? [
           { store: branchStore.store, name: branchStore.name },

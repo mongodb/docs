@@ -8,7 +8,7 @@ import { IMAGE_EXTENSIONS, JSON_EXTENSION, MDX_EXTENSION } from '../src/mdx-util
 import { getRelativePath } from '../src/mdx-utils/blob-utils';
 import { CONTENT_MDX_DIR } from '../src/mdx-utils/blob-constants';
 
-const DEV_SERVER_URL = 'http://localhost:8888';
+const DEV_SERVER_URL = 'http://localhost:3000';
 
 const initializeWatcher = async () => {
   const patterns = [
