@@ -9,3 +9,7 @@
    .. code-block::
 
       jdbc:mongodb://[username:password@]<host>[:port][/databaseName][?option1=value1[&option2=value2]...]
+
+   This connection string format doesn't enable TLS by default. If
+   your deployment requires TLS, add ``ssl=true`` to the connection
+   string options.

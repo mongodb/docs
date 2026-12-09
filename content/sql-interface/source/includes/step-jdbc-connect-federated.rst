@@ -7,7 +7,10 @@
 
    .. code-block::
 
-      jdbc:mongodb://[username:password]@[host].a.query.mongodb.net/<databaseName>[?option1=value1[&option2=value2]...]
+      jdbc:mongodb://<host>.a.query.mongodb.net/<databaseName>?ssl=true&authSource=admin
+
+   |service| requires TLS for all connections, so keep ``ssl=true``
+   in the connection string.
 
    To get the connection string from the {+atlas-ui+}, do the
    following:
