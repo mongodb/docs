@@ -68,7 +68,7 @@ describe('getOfflineBundlesToRebuild', () => {
     it('ignores changed files outside the offline TOC directory', () => {
       expect(
         run([
-          'platform/docs-site/src/context/table-of-contents/legacy-docs/docs-v4.4.ts',
+          'platform/docs-site/src/context/table-of-contents/legacy-docs/mck-v1.3.ts',
           'content/manual/upcoming/source/a.txt',
           `${TOC_DIR_RELATIVE}-old/development.versioned.docs.ts`,
         ]),
