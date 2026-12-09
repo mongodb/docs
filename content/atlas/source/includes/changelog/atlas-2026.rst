@@ -3,6 +3,11 @@
 December 2026
 -------------
 
+- General Availability: Introduces the
+  :ref:`MongoDB integration for MLflow <mlflow-get-started>`, which
+  lets you store your MLflow experiments, runs, traces, model registry
+  data, and prompts in MongoDB instead of SQL databases.
+
 - {+atlas-infinite-full+}: Adds a 99.995% uptime SLA and standard MongoDB
   support during Public Preview. The SLA applies to clusters that meet
   its eligibility requirements. To learn more, see
