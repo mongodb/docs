@@ -1,0 +1,79 @@
+---
+ref: upgrade-olm-check-approval
+title: Check the update approval strategy of your Subscription.
+stepnum: 1
+content: |
+
+  When |olm| manages your |k8s-op-short|, the ``Subscription``
+  resource's ``spec.installPlanApproval`` setting controls how
+  upgrades apply.
+
+  To find the |k8s-op-short| Subscription, run the following |oc|
+  command:
+
+  .. code-block:: sh
+
+     oc get subscriptions -n <namespace>
+
+  The |k8s-op-short| uses the ``mongodb-kubernetes`` package.
+
+  To check the approval strategy, run the following |oc| command:
+
+  .. code-block:: sh
+
+     oc get subscription <subscription-name> -n <namespace> -o jsonpath='{.spec.installPlanApproval}'
+
+  - If the setting is ``Automatic``, |olm| installs new versions
+    as soon as Red Hat publishes them to the channel. Skip to the
+    last step to verify your installed version.
+
+  - If the setting is ``Manual``, |olm| creates an
+    ``InstallPlan`` that waits for approval when a new version
+    becomes available. Continue to the next step.
+
+  .. tip::
+
+     To control when upgrades apply, change the setting to
+     ``Manual``:
+
+     .. code-block:: sh
+
+        oc patch subscription <subscription-name> -n <namespace> --type merge --patch '{"spec":{"installPlanApproval":"Manual"}}'
+---
+ref: upgrade-olm-approve-installplan
+title: Approve the InstallPlan.
+stepnum: 2
+content: |
+
+  If your Subscription uses the ``Manual`` approval strategy, list
+  the InstallPlans in the namespace when you are ready to upgrade:
+
+  .. code-block:: sh
+
+     oc get installplans -n <namespace>
+
+  Find the InstallPlan whose ``APPROVED`` value is ``false``, and
+  approve it:
+
+  .. code-block:: sh
+
+     oc patch installplan <install-plan-name> -n <namespace> --type merge --patch '{"spec":{"approved":true}}'
+
+  |olm| upgrades the |k8s-op-short| and its CRDs to the new
+  version.
+---
+ref: upgrade-olm-verify
+title: Verify the upgrade.
+stepnum: 3
+content: |
+
+  To confirm that the upgrade succeeded, list the
+  ClusterServiceVersions in the namespace:
+
+  .. code-block:: sh
+
+     oc get csv -n <namespace>
+
+  The output lists the new CSV, ``mongodb-kubernetes.v<version>``,
+  in the ``Succeeded`` phase. |olm| removes the CSV of the
+  previous version when the upgrade completes.
