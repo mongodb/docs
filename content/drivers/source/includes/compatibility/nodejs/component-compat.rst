@@ -13,7 +13,7 @@ version isn't compatible with the component.
    * - Node.js Driver Version
      - bson
      - bson-ext [1]_
-     - @mongodb-js/kerberos
+     - kerberos
      - mongodb-client-encryption
      - @mongodb-js/zstd
      - @aws-sdk/credential-providers
@@ -24,7 +24,7 @@ version isn't compatible with the component.
      - ^7.0.0
      -
      - ^7.0.0
-     - ^7.0.0
+     - ^7.2.0 [2]_
      - ^7.0.0
      - ^3.806.0
      - ^7.0.1
@@ -72,3 +72,6 @@ version isn't compatible with the component.
 
 .. [1] Driver versions 5.x and later don't support ``bson-ext``. Use
    ``bson`` instead.
+
+.. [2] Driver versions 7.0 to 7.4 require ``mongodb-client-encryption``
+   7.0.x. Driver versions 7.5 and later require ``^7.2.0``.
