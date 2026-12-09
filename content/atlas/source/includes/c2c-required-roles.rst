@@ -1,9 +1,7 @@
-For source replica set {+clusters+}, a MongoDB user must have the
-:authrole:`readAnyDatabase`, :authrole:`backup` roles and the :authaction:`bypassWriteBlockingMode` action.
-
-For source sharded {+clusters+} a MongoDB user must have the :authrole:`readAnyDatabase`,
-:authrole:`backup`, :authrole:`clusterMonitor` roles and the :authaction:`bypassWriteBlockingMode` 
-action.
+For source {+clusters+}, a MongoDB user must have the
+:authrole:`readAnyDatabase`, :authrole:`backup`,
+:authrole:`clusterMonitor` roles and the
+:authaction:`bypassWriteBlockingMode` action.
 
 You must add the :authaction:`bypassWriteBlockingMode` action to a custom role and assign it to the user who will do the migration. You can add the role
 on :ref:`Atlas <add-mongodb-roles>` or :ref:`self-managed clusters <create-user-defined-role>`.
