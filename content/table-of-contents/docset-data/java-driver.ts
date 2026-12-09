@@ -554,27 +554,27 @@ const tocData: TocItem[] = [
           {
             label: ' BSON',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/bson/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/bson/index.html',
           },
           {
             label: ' BSON Record Codec',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/bson-record-codec/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/bson-record-codec/index.html',
           },
           {
             label: ' Core',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-core/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-core/index.html',
           },
           {
             label: ' Java Driver (modern API)',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-sync/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-sync/index.html',
           },
           {
             label: ' Java Driver (legacy API)',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-legacy/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-legacy/index.html',
           },
         ],
       },

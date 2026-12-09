@@ -16,7 +16,7 @@ The following table shows compatibility between the Kotlin Coroutine driver and 
      - MongoDB 4.4
      - MongoDB 4.2
 
-   * - 5.12 to 5.15
+   * - 5.12 to 5.16
      - ✓
      - ✓
      - ✓

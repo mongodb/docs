@@ -3655,6 +3655,25 @@ export const toc: L1TocItem[] = [
                         ],
                       },
                       {
+                        label: 'Imported Snapshot Jobs',
+                        contentSite: 'ops-manager',
+                        collapsible: true,
+                        url: '/docs/ops-manager/:version/reference/api/admin/backup/imported-snapshot-jobs',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
+                        items: [
+                          {
+                            label: 'Delete',
+                            contentSite: 'ops-manager',
+                            url: '/docs/ops-manager/:version/reference/api/admin/backup/importedDeploymentJob/delete-one-imported-snapshot-job',
+                            versions: {
+                              excludes: ['v7.0'],
+                            },
+                          },
+                        ],
+                      },
+                      {
                         label: 'Backup Encryption Keys',
                         contentSite: 'ops-manager',
                         collapsible: true,

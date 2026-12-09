@@ -435,7 +435,7 @@ const tocData: TocItem[] = [
       {
         label: 'API Documentation',
         isExternal: true,
-        url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-reactive-streams/',
+        url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-reactive-streams/',
       },
       {
         label: 'Issues & Help',

@@ -463,22 +463,22 @@ const tocData: TocItem[] = [
           {
             label: ' Kotlin Coroutine Driver',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-kotlin-coroutine/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-kotlin-coroutine/index.html',
           },
           {
             label: ' BSON kotlinx.serialization',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/bson-kotlinx/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/bson-kotlinx/index.html',
           },
           {
             label: ' Kotlin Driver Extensions',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-kotlin-extensions/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-kotlin-extensions/index.html',
           },
           {
             label: ' Driver Core',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-core/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.16/apidocs/driver-core/index.html',
           },
         ],
       },

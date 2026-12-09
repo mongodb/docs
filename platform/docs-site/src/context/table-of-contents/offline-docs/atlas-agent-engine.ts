@@ -189,7 +189,7 @@ export const toc: L1TocItem[] = [
             ],
           },
           {
-            label: 'Monitor Agents & Deployments',
+            label: 'Monitor Agent Health and Activity',
             contentSite: 'agentengine',
             url: '/docs/agentengine/manage/monitor',
           },
