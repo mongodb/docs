@@ -340,7 +340,7 @@ export const toc: L1TocItem[] = [
           {
             label: 'API Documentation',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-java-driver/5.14/apidocs/driver-scala/index.html',
+            url: 'https://mongodb.github.io/mongo-java-driver/5.15/apidocs/driver-scala/index.html',
           },
         ],
       },
