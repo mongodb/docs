@@ -6,6 +6,7 @@ import {
   gitChangedFilesBetween,
   gitChangedFilesSince,
 } from './changed-files.js';
+import { LEGACY_TOC_DIR, planLegacyBundles } from './legacy-bundles.js';
 import { shardBundles, toBundleJobs } from './bundle-matrix.js';
 import { buildAllContentData } from './content-metadata.js';
 import { getOfflineBundlesToRebuild } from './offline-bundles-to-rebuild.js';
@@ -13,6 +14,7 @@ import type { DocsetsByProject } from './types.js';
 import type { Docset } from '../../../versioning/types.js';
 
 const USAGE = `Usage: pnpm select (--since-hours <n> | --base <sha> [--head <sha>] | --all) [--matrix] [--shard-size <n>] [--repo-root <path>]
+       pnpm select --legacy [--only <stem>[,<stem>...]] [--matrix] [--shard-size <n>]
 
 Prints the offline TOC bundles to rebuild as JSON:
   { "<toc-file>.ts": ["<version>", ...] }   (an empty array means a non-versioned bundle)
@@ -21,7 +23,11 @@ Prints the offline TOC bundles to rebuild as JSON:
   --base/--head  bundles affected by the files changed between two commits
   --all          force a full rebuild: every bundle, ignoring git history
   --matrix       print { include: [{ shard, bundles: [{ tocFile, version, contentPaths }] }] } for a GitHub matrix
-  --shard-size   bundles per shard with --matrix (default 4)`;
+  --shard-size   bundles per shard with --matrix (default 4)
+
+--legacy plans the frozen end-of-life (eol: "link") bundles instead and prints a job list.
+  It always plans every legacy bundle; legacy bundles have no change tracking. --only limits
+  the plan to the named bundles and fails on an unknown name.`;
 
 const TOC_DIR = path.join('platform', 'docs-site', 'src', 'context', 'table-of-contents', 'offline-docs');
 
@@ -42,6 +48,39 @@ const allTocFiles = (repoRoot: string): string[] =>
     .filter((file) => file.endsWith('.ts'))
     .map((file) => path.posix.join(...TOC_DIR.split(path.sep), file));
 
+const runLegacy = async (
+  values: { only?: string; matrix: boolean; 'shard-size': string },
+  repoRoot: string,
+): Promise<void> => {
+  const docsetsByProject = await loadDocsets(repoRoot);
+  const only = values.only
+    ?.split(',')
+    .map((stem) => stem.trim())
+    .filter(Boolean);
+
+  const allContentData = buildAllContentData({
+    contentDir: path.join(repoRoot, 'content'),
+    docsetsByProject,
+    gitChangedFiles: [],
+  });
+  const jobs = planLegacyBundles({
+    docsetsByProject,
+    allContentData,
+    legacyTocDir: path.join(repoRoot, LEGACY_TOC_DIR),
+    only,
+  });
+
+  if (!values.matrix) {
+    process.stdout.write(`${JSON.stringify(jobs, null, 2)}\n`);
+    return;
+  }
+  const shardSize = Number(values['shard-size']);
+  if (!Number.isInteger(shardSize) || shardSize < 1) {
+    throw new Error('--shard-size must be a positive integer');
+  }
+  process.stdout.write(`${JSON.stringify({ include: shardBundles(jobs, shardSize) })}\n`);
+};
+
 const main = async (): Promise<void> => {
   const { values } = parseArgs({
     options: {
@@ -50,6 +89,8 @@ const main = async (): Promise<void> => {
       head: { type: 'string', default: 'HEAD' },
       'repo-root': { type: 'string', default: defaultRepoRoot },
       all: { type: 'boolean', default: false },
+      legacy: { type: 'boolean', default: false },
+      only: { type: 'string' },
       matrix: { type: 'boolean', default: false },
       'shard-size': { type: 'string', default: '4' },
       help: { type: 'boolean', default: false },
@@ -62,7 +103,7 @@ const main = async (): Promise<void> => {
     process.exit(1);
   }
 
-  if (values.help || (!values.base && !values.all && sinceHours === undefined)) {
+  if (values.help || (!values.legacy && !values.base && !values.all && sinceHours === undefined)) {
     console.error(USAGE);
     process.exit(values.help ? 0 : 1);
   }
@@ -71,6 +112,11 @@ const main = async (): Promise<void> => {
   console.log = console.error;
 
   const repoRoot = path.resolve(values['repo-root']);
+
+  if (values.legacy) {
+    await runLegacy(values, repoRoot);
+    return;
+  }
   const gitFiles = values.all
     ? []
     : sinceHours !== undefined

@@ -18,7 +18,7 @@ The workflow runs on a schedule. Commits do not start it.
 | Weekends | Nothing runs. Monday's full rebuild covers them. |
 | On demand | Anyone can start the workflow by hand and choose a full rebuild or a diff run. |
 
-Scheduled runs write to the prod bucket under `docs/offline/`. The only way to write to the staging bucket is a manual run with the `environment` input set to `staging`. Moving the legacy bundles, writing the bundle manifest, and deleting the offline code from the extension are separate pieces of work.
+Scheduled runs write to the prod bucket under `docs/offline/`. The only way to write to the staging bucket is a manual run with the `environment` input set to `staging`. Legacy bundles have their own workflow (see Legacy bundles below). Writing the bundle manifest and deleting the offline code from the extension are separate pieces of work.
 
 The rest of this document covers how the selection and the parallel build work.
 
@@ -155,6 +155,28 @@ The workflow uses the repository's static AWS secrets: `AWS_ACCESS_KEY_OFFLINE_D
 
 Scheduled runs write to the prod bucket. A manual run with `environment` set to `staging` writes to the staging bucket instead. Both buckets use the same secrets and the same `docs/offline/` prefix.
 
+## Legacy bundles
+
+`.github/workflows/legacy-offline-bundle.yml` builds the frozen end-of-life bundles: every version marked `eol: "link"` in `platform/versioning`, using the TOC file `legacy-docs/<project>-<version>.ts`. It is a separate workflow with its own concurrency group because its triggers, inputs and tarball name differ from the live workflow. The tarball is `<project>-<version>.tar.gz` under `docs/offline/`, with no version appended.
+
+`pnpm select --legacy` plans them and prints the same matrix as the live planner. Each job has one content path, the EOL version's own directory under `content/`.
+
+There are only about 10 legacy bundles, so every run builds all of them and nothing tracks what changed. That picks up edits to an EOL version's content directory, a changed legacy TOC file, and platform changes, with no path list to maintain. A full run is about 10 bundles in 3 shards, roughly 45 runner-minutes. Each run re-uploads every tarball, so the objects in the bucket are replaced daily.
+
+| Trigger | Plan |
+| --- | --- |
+| Daily at 09:00 UTC | Every legacy bundle |
+| Push to `main` touching `platform/versioning/` or the legacy TOC directory | Every legacy bundle, so a version that just went EOL gets its download without waiting for the next day |
+| Manual | Every legacy bundle, or the ones named in the free-text `bundle` input (`all`, one name, or a comma-separated list) |
+
+Failure behavior:
+
+- A planned bundle with no legacy TOC file or no content directory fails the plan with a message. The old extension skipped these silently.
+- An unknown name in `bundle` fails the plan and lists the valid names.
+- A failed bundle is rebuilt by the next daily run.
+
+`meta-main.ts` in `legacy-docs/` has no matching `eol: "link"` version, so nothing builds it.
+
 ## Not covered
 
-Legacy bundles, the bundle manifest, a per-bundle filter, and OIDC for AWS.
+The bundle manifest, a per-bundle filter for the live workflow, and OIDC for AWS.

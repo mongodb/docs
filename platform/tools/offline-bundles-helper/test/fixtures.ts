@@ -6,12 +6,13 @@ import type { AllContentData, ContentBundleData } from '../src/types.js';
 export const TOC_DIR_RELATIVE =
   'platform/docs-site/src/context/table-of-contents/offline-docs';
 
-export const version = (versionName: string, active = true) => ({
+export const version = (versionName: string, active = true, eolType?: 'link' | 'download') => ({
   versionName,
   active,
   versionSelectorLabel: versionName,
   stable: false,
   noIndexing: false,
+  ...(eolType && { eolType }),
 });
 
 export const docset = (
