@@ -21,6 +21,14 @@
          * - Class Name
            - ``com.mongodb.jdbc.MongoDriver``
 
+         * - URL Template
+           - Only required for an |service| {+dedicated-cluster+}:
+           
+             ``jdbc:mongodb+srv://{host}/{database}``
+
+             DBeaver replaces ``{host}`` and ``{database}`` with the
+             values from your connection settings.
+
    #. In the :guilabel:`Libraries` tab, click 
       :guilabel:`Add File` and add your JDBC driver 
       ``all.jar`` file.
@@ -36,10 +44,10 @@
       :guilabel:`New Database Connection` from the dropdown 
       menu to open the :guilabel:`Connect to a database` modal.
 
-   #. From the list of databases, select the ``MongoDB`` 
+   #. From the list of databases, select the ``MongoSQL`` 
       database driver that you created in the previous step.
 
-      If you don't see ``MongoDB``, select 
+      If you don't see ``MongoSQL``, select 
       the :guilabel:`All` category inside the modal.
 
       Click :guilabel:`Next`.
