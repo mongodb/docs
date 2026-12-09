@@ -50,6 +50,9 @@ Before you begin, ensure you have the following:
 - A |gcp| project with Vertex AI enabled. To set up a project, see 
   `Set up a project and a development environment <https://cloud.google.com/vertex-ai/docs/start/cloud-environment>`__ in the |gcp| documentation.
 
+- A Google Cloud Secret Manager secret containing your |service|
+  connection string. Grant your notebook user access to the secret.
+
 Set up your Environment
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -67,16 +70,39 @@ it to run the code in this tutorial.
       In your notebook environment, install the required packages:
 
       .. code-block:: bash
-                  
+
          !pip install --upgrade --quiet \
              "google-cloud-aiplatform[langchain,agent_engines]" requests datasets pymongo langchain langchain-community langchain-mongodb langchain-google-vertexai google-cloud-aiplatform langchain_google_genai requests beautifulsoup4
+         !pip install --quiet google-cloud-secret-manager
+
+   .. step:: Load your connection string.
+
+      Replace the placeholders with your |gcp| project ID and Secret
+      Manager secret ID. This code retrieves your |service| connection
+      string without storing it in the notebook:
+
+      .. code-block:: python
+
+         import os
+         from google.cloud import secretmanager
+
+         PROJECT_ID = "<your-project-id>"
+         SECRET_ID = "<your-secret-id>"
+         secret_name = (
+             f"projects/{PROJECT_ID}/secrets/"
+             f"{SECRET_ID}/versions/latest"
+         )
+         secret_client = secretmanager.SecretManagerServiceClient()
+         os.environ["MONGODB_URI"] = secret_client.access_secret_version(
+             request={"name": secret_name}
+         ).payload.data.decode("utf-8")
 
    .. step:: Create the {+avs+} indexes.
 
       Run the following code in your notebook to create the 
       MongoDB collections and {+avs+} indexes used to store and query
-      your data for this tutorial. Replace ``<connection-string>`` with your
-      {+cluster+}'s :manual:`connection string </reference/connection-string>`.
+      your data for this tutorial. The example reads the connection
+      string that you loaded from Secret Manager.
 
       .. note::
 
@@ -87,7 +113,7 @@ it to run the code in this tutorial.
          from pymongo import MongoClient
          from pymongo.operations import SearchIndexModel
 
-         client = MongoClient("<connection-string>") # Replace with your connection string
+         client = MongoClient(os.environ["MONGODB_URI"])
          db = client["AGENT-ENGINE"] 
          stars_wars_collection = db["sample_starwars_embeddings"]
          stars_trek_collection = db["sample_startrek_embeddings"]
@@ -117,12 +143,11 @@ it to run the code in this tutorial.
 
    .. step:: Initialize the Vertex AI SDK.
 
-      Run the following code in your notebook, replacing the 
-      placeholder values with your |gcp| project ID, region, and staging bucket:
+      Run the following code in your notebook, replacing the
+      placeholder values with your |gcp| region and staging bucket:
 
       .. code-block:: python
 
-         PROJECT_ID = "<your-project-id>"  # Replace with your project ID
          LOCATION = "<gcp-region>"         # Replace with your preferred region, e.g. "us-central1"
          STAGING_BUCKET = "gs://<your-bucket-name>"  # Replace with your bucket
 
@@ -140,6 +165,7 @@ the corresponding collections in |service|.
 .. code-block:: python
 
    import requests
+   import os
    from bs4 import BeautifulSoup
    from pymongo import MongoClient
    import certifi
@@ -162,7 +188,7 @@ the corresponding collections in |service|.
        return [embedding.values for embedding in embeddings]
 
    def write_to_mongoDB(embeddings, chunks, db_name, coll_name):
-       client = MongoClient("<connection-string>", tlsCAFile=certifi.where()) # Replace placeholder with your Atlas connection string
+       client = MongoClient(os.environ["MONGODB_URI"], tlsCAFile=certifi.where())
        db = client[db_name]
        collection = db[coll_name]
 
@@ -233,6 +259,7 @@ conversation context, and then initialize the agent using LangChain.
                    from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
                    from langchain.memory import ConversationBufferMemory, ConversationBufferWindowMemory
                    from langchain.prompts import PromptTemplate
+                   import os
 
                    prompt_template = """Use the following pieces of context to answer the question at the end. If you don't know the answer, just say that you don't know, don't try to make up an answer. Do not return any answers from your own knowledge. Respond only in 2 or 3 sentences.
 
@@ -244,8 +271,7 @@ conversation context, and then initialize the agent using LangChain.
                        template=prompt_template, input_variables=["context", "question"]
                    )
 
-                   # Replace with your connection string to your Atlas cluster
-                   connection_string = "<connection-string>" 
+                   connection_string = os.environ["MONGODB_URI"]
                    embeddings = VertexAIEmbeddings(model_name="text-embedding-005")
 
                    vs = MongoDBAtlasVectorSearch.from_connection_string(
@@ -304,6 +330,7 @@ conversation context, and then initialize the agent using LangChain.
                    from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
                    from langchain.memory import ConversationBufferMemory, ConversationBufferWindowMemory
                    from langchain.prompts import PromptTemplate
+                   import os
 
                    prompt_template = """Use the following pieces of context to answer the question at the end. If you don't know the answer, just say that you don't know, don't try to make up an answer. Do not return any answers from your own knowledge. Respond only in 2 or 3 sentences.
 
@@ -315,8 +342,7 @@ conversation context, and then initialize the agent using LangChain.
                        template=prompt_template, input_variables=["context", "question"]
                    )
 
-                   # Replace with your connection string to your Atlas cluster
-                   connection_string = "<connection-string>" 
+                   connection_string = os.environ["MONGODB_URI"]
                    embeddings = VertexAIEmbeddings(model_name="text-embedding-005")
 
                    vs = MongoDBAtlasVectorSearch.from_connection_string(
@@ -416,13 +442,20 @@ In this section, you deploy your agent to the {+vertex-engine+}
 as a managed service. This allows you to scale your agent and
 use it in production without managing the underlying infrastructure.
 
+Grant the deployed agent's service identity the Secret Manager Secret
+Accessor role on the connection-string secret. For details, see the
+`Google Cloud deployment guide
+<https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/deploy>`__.
+
 .. procedure::
    :style: normal
 
    .. step:: Deploy your agent.
 
-      Run the following code to configure and 
-      deploy the agent in the {+vertex-engine+}:
+      Run the following code to configure and
+      deploy the agent in the {+vertex-engine+}. The ``env_vars``
+      reference makes the secret available to the deployed agent
+      without packaging its value with the agent code:
 
       .. code-block:: python
 
@@ -439,6 +472,9 @@ use it in production without managing the underlying infrastructure.
              "pymongo",
              "langchain-google-vertexai",
            ],
+           env_vars={
+             "MONGODB_URI": {"secret": SECRET_ID, "version": "latest"},
+           },
          )
 
    .. step:: Retrieve the project URL.

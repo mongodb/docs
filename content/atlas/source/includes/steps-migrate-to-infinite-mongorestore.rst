@@ -17,10 +17,10 @@
 
    .. step:: Set up a database user in the destination {+atlas-infinite-cluster+}.
 
-      |mongorestore| must authenticate as a database user that
-      can write to every database you migrate. The :atlasrole:`Atlas admin`
-      role on the destination {+atlas-infinite-cluster+} grants these
-      privileges.
+      To run |mongorestore| against the destination
+      {+atlas-infinite-cluster+}, specify a database user with the
+      :atlasrole:`Atlas admin` role. |service| doesn't offer an
+      individual ``restore`` role, privilege, or privilege action.
 
       If no such user exists in your destination
       {+atlas-infinite-cluster+}, create one. To learn how to create and

@@ -4,7 +4,7 @@ let client;
 async function getConnection() {
     if (!client) {
       
-        const client = new MongoClient('<YOUR-ATLAS-CONNECTION-STRING>');
+        client = new MongoClient(process.env.MONGODB_URI);
         client.on('connectionCreated', () => {
             console.log('New connection created successfully.');
         });
