@@ -47,7 +47,7 @@ For writers drafting release notes for specific MongoDB products.
 
 | Skill | What it does |
 |---|---|
-| `/atlas-cli-release` | Draft release documentation for a new MongoDB Atlas CLI version: update the atlas-cli-version source constant and changelog, regenerate the CLI command docs, and update the backport and Netlify redirect configuration |
+| `/atlas-cli-release` | Draft release documentation for a new MongoDB Atlas CLI version: update the atlas-cli-version source constant and changelog, regenerate the CLI command docs, and update the backport and redirect configuration |
 | `/atlas-sp-release-notes` | Draft Atlas Stream Processing release notes from a DOCSP ticket by fetching the linked internal Confluence wiki page and adding a dated entry to the changelog |
 | `/compass-release-notes` | Draft Compass release notes for a new version by fetching the corresponding release from mongodb-js/compass and formatting them for the docs |
 | `/drivers-release-notes` | Draft MongoDB drivers release notes for a new version by fetching the corresponding release from the driver source code and adding them to the documentation |
@@ -101,7 +101,7 @@ For detecting and fixing linter-flagged issues in content/.
 
 | Skill | What it does |
 |---|---|
-| `/ai-integration-page` | Generate documentation for an AI framework integration page — either a reference page or a get-started tutorial page |
+| `/ai-integration-page` | Generate a new AI framework integration page for content/atlas/source/ai-integrations/ — either a reference page or a get started tutorial page |
 | `/atlas-events` | Update the MongoDB Atlas event type documentation (event-types.rst) by running the event-types-generator script against the Atlas Admin API, then committing only the regenerated list table |
 | `/atlas-qa-setup` | Provision a temporary Atlas test cluster for testing documentation examples |
 
