@@ -20,8 +20,8 @@ Manage System Alerts
 System alerts are internal health checks that monitor the health of
 |onprem| itself, including the health of backing databases,
 :opsmgr:`Backup Daemons </reference/glossary/#std-term-Backup-Daemon>`, and backed-up
-:term:`deployments <deployment>`. |onprem| runs health checks every
-five minutes.
+:term:`deployments <deployment>`. By default, |onprem| runs health
+checks every 60 seconds.
 
 To view the list of system alerts:
 
@@ -135,6 +135,19 @@ Backup
       
        #. Check that your Backup Daemon runs on sufficiently performant
           hardware to apply oplog entries in a timely manner.
+
+   * - ``STAGED_OPLOG_TERMINATE_FAILED``
+     - .. alert:: Staged oplog termination failed after max retries
+     - Sent when the Backup Daemon cannot delete the staged oplog files
+       of a backup job from an |s3os| after three retries. |onprem|
+       sends one alert for each affected backup job. The alert shows
+       the ID of the backup job.
+
+       |onprem| sends this alert once for each occurrence. The alert
+       does not stay open, and you cannot acknowledge it.
+
+       If you receive this alert, verify the bucket permissions, the
+       Object Lock settings, and the connectivity to the bucket.
 
    * - ``THEFT_FAILED``
      - .. alert:: Backup was not moved successfully
@@ -294,7 +307,91 @@ Database Process
      - .. alert:: AppDB default Read/Write concerns are not set to recommended values
      - Sent when the :ref:`read concern <readconcern-local-txn>` for 
        the :ref:`backing databases <backing-database>` is *not* ``"local"`` and 
-       the :ref:`write concern <write-operations-write-concern>` is *not* ``w: "majority"``. 
+       the :ref:`write concern <write-operations-write-concern>` is *not* ``w: "majority"``.
+
+Free Disk Space
+~~~~~~~~~~~~~~~
+
+These alerts monitor the |onprem| application database and the backup
+stores. |onprem| sends an alert when free disk space drops below the
+configured threshold. The default threshold is 20 percent. To change
+the threshold, follow the :ref:`edit-system-alert-notification`
+procedure. While the condition persists, |onprem| resends the alert
+less often over time, from once every hour to once every day.
+
+For the application database and database-backed stores, |onprem|
+checks the disks that hold the database files on every member. If any
+member, primary or secondary, has low free disk space, |onprem| sends
+the alert. If a member is unreachable, |onprem| sends the
+``BACKING_DATABASE_PROCESS_DOWN`` alert instead. For filesystem
+stores, |onprem| uses the disk usage that the Backup Daemon last
+reported for the partition of the store.
+
+Each alert shows the name of the affected database or store and its
+current free disk space percentage. To resolve the alert, free disk
+space before backups are affected. Expand the disk or remove data that
+you no longer need. When free disk space recovers, |onprem| closes the
+alert and sends the recovery message for that alert.
+
+.. list-table::
+   :widths: 25 25 50
+   :header-rows: 1
+
+   * - Alert Type
+     - Alert Message
+     - Description
+
+   * - ``LOW_APP_DB_FREE_SPACE_PERCENT``
+     - .. alert:: AppDB has low free disk space percentage
+     - Monitors the :ref:`Ops Manager Application Database
+       <mms-application-database>`.
+
+       Recovery message: "AppDB has sufficient free disk space"
+
+   * - ``LOW_BLOCKSTORE_FREE_SPACE_PERCENT``
+     - .. alert:: Blockstore has low free disk space percentage
+     - Monitors every blockstore that has
+       :guilabel:`Assignment Enabled`.
+
+       Recovery message: "Blockstore has sufficient free disk space"
+
+   * - ``LOW_FILESYSTEM_STORE_FREE_SPACE_PERCENT``
+     - .. alert:: Filesystem store has low free disk space percentage
+     - Monitors every filesystem store that has at least one backup
+       job.
+
+       Recovery message: "Filesystem store has sufficient free disk
+       space"
+
+   * - ``LOW_OPLOGSTORE_FREE_SPACE_PERCENT``
+     - .. alert:: Oplogstore has low free disk space percentage
+     - Monitors every oplog store that has
+       :guilabel:`Assignment Enabled`.
+
+       Recovery message: "Oplogstore has sufficient free disk space"
+
+   * - ``LOW_S3_BLOCKSTORE_METADATA_DB_FREE_SPACE_PERCENT``
+     - .. alert:: S3 Blockstore metadata DB has low free disk space percentage
+     - Monitors the metadata database of every S3 blockstore that has
+       :guilabel:`Assignment Enabled`.
+
+       Recovery message: "S3 Blockstore metadata DB has sufficient
+       free disk space"
+
+   * - ``LOW_S3_OPLOGSTORE_METADATA_DB_FREE_SPACE_PERCENT``
+     - .. alert:: S3 Oplogstore metadata DB has low free disk space percentage
+     - Monitors the metadata database of every S3 oplog store that has
+       :guilabel:`Assignment Enabled`.
+
+       Recovery message: "S3 Oplogstore metadata DB has sufficient
+       free disk space"
+
+If |onprem| cannot measure the disk, for example because the store is
+unreachable, |onprem| :ref:`cancels <cancelled-alert>` an open alert
+instead of resolving it. A canceled alert closes without a recovery
+message, and |onprem| reopens the alert if it detects the condition
+again. A closed alert does not confirm that free disk space has
+recovered.
 
 Log
 ~~~
