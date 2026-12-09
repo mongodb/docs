@@ -1,6 +1,5 @@
-.. important::
+.. note::
 
-   Private endpoint connection strings are available as a Preview.
-   The feature and corresponding documentation might change at any
-   time in the Preview stage. To learn more, see `Preview Features
-   <https://www.mongodb.com/docs/preview-features/>`__.
+   Private endpoint connection strings are disabled by default. To
+   use them, you must opt your project in. To learn how, see
+   :ref:`enable-private-endpoint-connection-strings`.
