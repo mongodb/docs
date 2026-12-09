@@ -6,7 +6,7 @@
  * errors (failed keys become null), and computes response metadata.
  */
 import { randomUUID } from "node:crypto";
-import type { ResolvedRequest, TranslateResponse } from "./types.js";
+import type { ResolvedRequest, TranslateResponse, Usage } from "./types.js";
 import type { ProtectedSegment } from "./protect-segments.js";
 import type { OutputCheck } from "./validate-output.js";
 import { restore } from "./protection-helpers.js";
@@ -22,6 +22,7 @@ export interface BuildResponseArgs {
     terminologyApplied?:
       | Array<{ sourceText: string; targetText: string }>
       | undefined;
+    usage?: Usage | undefined;
   };
   requestId?: string | undefined;
 }
@@ -89,6 +90,7 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
             })),
           }
         : {}),
+      ...(backendMeta.usage !== undefined ? { usage: backendMeta.usage } : {}),
     },
   };
 }

@@ -12,6 +12,7 @@ import {
   isProductionBaselineRows,
   localesFromRows,
 } from './experiment-name.js';
+import { judgeUsage } from '../usage.js';
 import { toEvalScorers } from './scorers/index.js';
 
 const cfg = loadConfig();
@@ -78,5 +79,8 @@ Eval(cfg.braintrustProject, {
     rows_with_segments: rowsWithSegments,
     covered_includes: includedFiles.size,
     include_coverage: 'include segments are evaluated within the pages that inline them',
+    // Filled by the judge scorer as rows are scored; read at upload time,
+    // after the CLI has run every row through the scorers.
+    judge_usage: judgeUsage.totals(),
   },
 });

@@ -87,11 +87,18 @@ export async function main(argv: string[]): Promise<number> {
         `removed=${summary.removed.length} failed=${summary.failures.length}\n`,
     );
 
-    const { toc } = summary;
+    const { toc, usage } = summary;
     if (toc?.status === 'synced') {
       process.stdout.write(
         `toc: translated=${toc.translated} reused=${toc.reused} ` +
           `removed=${toc.removed} failed=${toc.failures.length}\n`,
+      );
+    }
+
+    if (usage) {
+      process.stdout.write(
+        `usage: calls=${usage.calls} input=${usage.input} output=${usage.output}` +
+          `${usage.attempts !== usage.calls ? ` attempts=${usage.attempts}` : ''}\n`,
       );
     }
 

@@ -16,6 +16,7 @@ import type {
   TranslationBatchResult,
   TranslationBatchResultItem,
   TranslationError,
+  Usage,
 } from "../../types.js";
 import { excerpt } from "../../excerpt.js";
 import { BackendError } from "../errors.js";
@@ -168,22 +169,34 @@ export class AwsTranslateBackend implements TranslationBackend {
       };
     }
 
+    // AWS bills characters, and reports none of them, so usage is counted
+    // locally from the exact strings sent and returned.
+    let inputChars = 0;
+    let outputChars = 0;
     const appliedTerms: AppliedTerm[] = [];
     const items = await mapWithConcurrency(
       batch.items,
       this.#config.concurrency,
-      (item) => this.#translateItem(item, source, target, appliedTerms),
+      (item) =>
+        this.#translateItem(item, source, target, appliedTerms, {
+          add: (inChars: number, outChars: number) => {
+            inputChars += inChars;
+            outputChars += outChars;
+          },
+        }),
     );
+    const usage: Usage = { input: inputChars, output: outputChars };
     return {
       items,
       meta:
         this.#config.terminologyName !== undefined
           ? {
               ...meta,
+              usage,
               terminology: this.#config.terminologyName,
               terminologyApplied: dedupeAppliedTerms(appliedTerms),
             }
-          : meta,
+          : { ...meta, usage },
     };
   }
 
@@ -192,6 +205,7 @@ export class AwsTranslateBackend implements TranslationBackend {
     sourceLanguageCode: string,
     targetLanguageCode: string,
     appliedTerms: AppliedTerm[],
+    usage: { add: (inputChars: number, outputChars: number) => void },
   ): Promise<TranslationBatchResultItem> {
     // TranslateText requires at least one character.
     if (item.text.trim() === "") {
@@ -246,6 +260,9 @@ export class AwsTranslateBackend implements TranslationBackend {
       });
     }
     appliedTerms.push(...applied);
+    // Billed characters are counted on the markup-wrapped strings, which are
+    // exactly what TranslateText received and returned.
+    usage.add([...text].length, [...translated].length);
     return { key: item.key, status: "ok", text: restored.text };
   }
 }

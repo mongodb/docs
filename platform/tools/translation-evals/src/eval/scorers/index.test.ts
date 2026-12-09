@@ -259,6 +259,29 @@ describe('toEvalScorers', () => {
     expect(lines.some((l) => /warn {2}judge locale=es slug=alerts attempts=2/.test(l))).toBe(true);
   });
 
+  it('logs judge token usage with page context', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line));
+    const judge: JudgeOptions = {
+      model: 'judge-model',
+      transport: async () => ({
+        raw: JSON.stringify({
+          output_text: JSON.stringify({ issues: [], rationale: 'faithful', fluency: 5 }),
+          usage: { input_tokens: 900, output_tokens: 120 },
+        }),
+      }),
+    };
+    const scorers = toEvalScorers(GLOSSARY, judge);
+    try {
+      await scorers[3]!(args('Añade un usuario.', 'Add a user.'));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      lines.some((l) => /warn {2}judge locale=es slug=alerts tokens_in=900 tokens_out=120/.test(l)),
+    ).toBe(true);
+  });
+
   it('logs a judge failure with page context and rethrows it', async () => {
     const lines: string[] = [];
     const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line));

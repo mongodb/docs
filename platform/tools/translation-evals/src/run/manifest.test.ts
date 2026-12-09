@@ -45,6 +45,27 @@ describe('manifest', () => {
       model: null,
     });
   });
+
+  it('records usage totals on the manifest when given', () => {
+    const cfg = tmpCfg();
+    writeManifest(cfg, 'atlas', 'r', {
+      project: 'atlas', runId: 'r', locales: ['es'], pages: [],
+      translatable: { pages: [], includes: [], substitutions: [] },
+      stages: {},
+    });
+    setTranslator(cfg, 'atlas', 'r', {
+      provider: 'openai',
+      model: 'gpt-5.5',
+      usage: {
+        input: 300, output: 100, cache_read: 0, cache_write: 0,
+        attempts: 3, calls: 2, calls_with_usage: 2,
+      },
+    });
+    expect(readManifest(cfg, 'atlas', 'r').translator!.usage).toEqual({
+      input: 300, output: 100, cache_read: 0, cache_write: 0,
+      attempts: 3, calls: 2, calls_with_usage: 2,
+    });
+  });
 });
 
 describe('mergeTranslatorMeta', () => {
@@ -67,6 +88,7 @@ describe('mergeTranslatorMeta', () => {
       model: null,
       terminology: 'aws-translate-glossary',
       appliedTerms: ['shard → partición', 'query → query'],
+      usage: { input: 0, output: 0, cache_read: 0, cache_write: 0, attempts: 0, calls: 2, calls_with_usage: 0 },
     });
   });
 
@@ -76,6 +98,24 @@ describe('mergeTranslatorMeta', () => {
       model: null,
       terminology: null,
       appliedTerms: [],
+      usage: { input: 0, output: 0, cache_read: 0, cache_write: 0, attempts: 0, calls: 2, calls_with_usage: 0 },
+    });
+  });
+
+  it('sums reported usage across calls and counts calls without usage', () => {
+    const record = mergeTranslatorMeta('openai', 'gpt-5.5', [
+      { usage: { input: 100, output: 40 } },
+      { usage: { input: 200, output: 60, cache_read: 150, attempts: 2 } },
+      {},
+    ]);
+    expect(record.usage).toEqual({
+      input: 300,
+      output: 100,
+      cache_read: 150,
+      cache_write: 0,
+      attempts: 3,
+      calls: 3,
+      calls_with_usage: 2,
     });
   });
 });

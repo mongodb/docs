@@ -11,7 +11,7 @@ import type {
   TranslationBatchResult,
 } from "../../../types.js";
 import { BackendError } from "../../errors.js";
-import { toBatchResult } from "../batch.js";
+import { toBatchResult, usageAttempts } from "../batch.js";
 import { createFetchTransport } from "../fetch-transport.js";
 import type { Transport } from "../transport.js";
 import type { AnthropicConfig } from "./config.js";
@@ -68,8 +68,13 @@ export class AnthropicBackend implements TranslationBackend {
     const translations = parseAnthropicResponse(await response.text());
 
     return {
-      items: toBatchResult(batch, translations),
-      meta: { provider: this.name, model: this.#config.model },
+      items: toBatchResult(batch, translations.translations),
+      meta: {
+        provider: this.name,
+        model: this.#config.model,
+        ...(translations.usage !== undefined ? { usage: translations.usage } : {}),
+        ...(response.attempts !== undefined ? usageAttempts(translations.usage, response.attempts) : {}),
+      },
     };
   }
 }

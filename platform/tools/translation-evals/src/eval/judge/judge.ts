@@ -1,8 +1,11 @@
 import {
   ANTHROPIC_DEFAULTS,
   extractAnthropicText,
+  extractAnthropicUsage,
   extractOutputText,
+  extractOpenAiUsage,
 } from '@mongodb-docs/translation-service';
+import type { Usage } from '@mongodb-docs/translation-service';
 import {
   ISSUE_SEVERITIES,
   ISSUE_TYPES,
@@ -56,6 +59,8 @@ export interface JudgeResult {
   rationale: string;
   /** Present when the transport needed a retry. */
   attempts?: number | undefined;
+  /** Token counts the judge provider reported for the call, when it sent them. */
+  usage?: Usage | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -152,10 +157,10 @@ export async function judgeTranslation(
     throw new Error('Judge response body was not valid JSON');
   }
 
-  const outputText =
-    judgeFormatFor(opts.model) === 'messages'
-      ? extractAnthropicText(envelope)
-      : extractOutputText(envelope);
+  const isMessages = judgeFormatFor(opts.model) === 'messages';
+  const outputText = isMessages
+    ? extractAnthropicText(envelope)
+    : extractOutputText(envelope);
 
   let parsed: unknown;
   try {
@@ -167,12 +172,21 @@ export async function judgeTranslation(
 
   const fluency = mapRating(parsed['fluency']) ?? 0;
 
+  const providerUsage = isMessages
+    ? extractAnthropicUsage(envelope)
+    : extractOpenAiUsage(envelope);
+  const usage =
+    providerUsage !== undefined && attempts !== undefined
+      ? { ...providerUsage, attempts }
+      : providerUsage;
+
   return {
     issues: parseIssues(parsed['issues']),
     fluency,
     agreement: mapRating(parsed['agreement']),
     rationale: typeof parsed['rationale'] === 'string' ? parsed['rationale'] : '',
     attempts,
+    ...(usage !== undefined ? { usage } : {}),
   };
 }
 

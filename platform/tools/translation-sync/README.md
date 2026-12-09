@@ -49,7 +49,16 @@ non-dry-run sync:
       "sourceSha256": "...",
       "translatedAt": "2026-11-03T12:00:00.000Z",
       "provider": "openai",
-      "model": "gpt-5.5"
+      "model": "gpt-5.5",
+      "usage": {
+        "input": 183920,
+        "output": 45125,
+        "cache_read": 0,
+        "cache_write": 0,
+        "attempts": 1,
+        "calls": 1,
+        "calls_with_usage": 1
+      }
     }
   }
 }
@@ -57,9 +66,12 @@ non-dry-run sync:
 
 `files` is the incremental-sync index: one entry per translated file, keyed by
 path relative to the target root, holding the source file's SHA-256, the
-translation time, and the backend and model used. The next run reads this file
-to decide what is unchanged; a scoped run keeps the entries of content outside
-its scope.
+translation time, the backend and model used, and the usage the provider
+reported for that file's calls — tokens for the LLM backends, characters for
+AWS Translate, absent when nothing reported. The next run reads this file to
+decide what is unchanged; a scoped run keeps the entries of content outside
+its scope. The sync's stdout also prints run-wide usage totals
+(`usage: calls=… input=… output=…`), covering the TOC pass as well.
 
 ## Table of contents
 

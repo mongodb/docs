@@ -5,8 +5,22 @@
 import type {
   TranslationBatchRequest,
   TranslationBatchResultItem,
+  Usage,
 } from "../../types.js";
 import { buildUserPrompt } from "./prompt.js";
+
+/**
+ * Attach the transport's attempt count to a usage record. A retried call
+ * billed the provider twice but reported usage only for the final attempt,
+ * so the recorded totals understate the bill; `attempts` makes that visible
+ * without inflating the token counts the provider actually reported.
+ */
+export function usageAttempts(
+  usage: Usage | undefined,
+  attempts: number,
+): { usage: Usage } {
+  return { usage: { ...(usage ?? { input: 0, output: 0 }), attempts } };
+}
 
 export function buildBatchUserPrompt(batch: TranslationBatchRequest): string {
   const content = batch.items.map((item) => ({

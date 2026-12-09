@@ -58,6 +58,47 @@ describe("AnthropicBackend", () => {
     expect(result.meta).toEqual({ provider: "anthropic", model: "claude-test-model" });
   });
 
+  it("reports the provider-reported usage in meta", async () => {
+    const raw = JSON.stringify({
+      content: [
+        { type: "text", text: JSON.stringify({ translations: [{ key: "a", value: "A" }] }) },
+      ],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 300, output_tokens: 90, cache_read_input_tokens: 250 },
+    });
+    const transport: Transport = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => raw,
+    });
+    const backend = new AnthropicBackend({ config, transport });
+    const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
+    expect(result.meta.usage).toEqual({
+      input: 300,
+      output: 90,
+      cache_read: 250,
+    });
+  });
+
+  it("reports attempts on the usage when the transport retried", async () => {
+    const raw = JSON.stringify({
+      content: [
+        { type: "text", text: JSON.stringify({ translations: [{ key: "a", value: "A" }] }) },
+      ],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 300, output_tokens: 90 },
+    });
+    const transport: Transport = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => raw,
+      attempts: 2,
+    });
+    const backend = new AnthropicBackend({ config, transport });
+    const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
+    expect(result.meta.usage).toEqual({ input: 300, output: 90, attempts: 2 });
+  });
+
   it("omits keys the model did not return (validate-output flags them)", async () => {
     const backend = new AnthropicBackend({
       config,

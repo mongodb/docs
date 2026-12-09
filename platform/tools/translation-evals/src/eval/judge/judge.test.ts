@@ -83,6 +83,45 @@ describe('judgeTranslation', () => {
     expect(r.attempts).toBe(2);
   });
 
+  it('reads the usage block the judge provider reported', async () => {
+    const raw = JSON.stringify({
+      output_text: JSON.stringify({ issues: [], rationale: 'faithful', fluency: 5 }),
+      usage: { input_tokens: 900, output_tokens: 120 },
+    });
+    const r = await judgeTranslation(INPUT, { model: 'judge-model', transport: async () => ({ raw }) });
+    expect(r.usage).toEqual({ input: 900, output: 120 });
+  });
+
+  it('carries attempts onto the judge usage when a retry occurred', async () => {
+    const raw = JSON.stringify({
+      output_text: JSON.stringify({ issues: [], rationale: 'faithful', fluency: 5 }),
+      usage: { input_tokens: 900, output_tokens: 120 },
+    });
+    const r = await judgeTranslation(
+      INPUT,
+      { model: 'judge-model', transport: async () => ({ raw, attempts: 2 }) },
+    );
+    expect(r.usage).toEqual({ input: 900, output: 120, attempts: 2 });
+  });
+
+  it('reads usage from a Messages reply', async () => {
+    const raw = JSON.stringify({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: JSON.stringify({ issues: [], rationale: 'ok', fluency: 4 }) }],
+      usage: { input_tokens: 500, output_tokens: 60, cache_read_input_tokens: 400 },
+    });
+    const r = await judgeTranslation(INPUT, optsReturning(raw, 'claude-sonnet-5-5'));
+    expect(r.usage).toEqual({ input: 500, output: 60, cache_read: 400 });
+  });
+
+  it('reports no usage when the judge provider sent none', async () => {
+    const r = await judgeTranslation(
+      INPUT,
+      optsReturning(envelope({ issues: [], rationale: 'faithful', fluency: 5 })),
+    );
+    expect(r.usage).toBeUndefined();
+  });
+
   it('parses each issue with its type, severity, quote and explanation', async () => {
     const issue = { type: 'distortion', severity: 'minor', quote: 'único', explanation: 'plural lost' };
     const r = await judgeTranslation(

@@ -152,6 +152,39 @@ describe('runSync', () => {
     expect(vi.mocked(batch.translateMdxFile)).not.toHaveBeenCalled();
   });
 
+  it('records per-file and run usage when it owns the backend', async () => {
+    const f = fixture();
+    const options = { ...opts(f), backend: BackendName.Stub, model: undefined };
+    const summary = await runSync(options);
+
+    expect(summary.usage).toBeDefined();
+    expect(summary.usage!.calls).toBeGreaterThan(0);
+    expect(summary.usage!.input).toBeGreaterThan(0);
+    expect(summary.usage!.output).toBeGreaterThan(0);
+
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    const entry = manifest.files['content-mdx/voyageai/index.mdx']!;
+    expect(entry.usage).toBeDefined();
+    expect(entry.usage!.calls).toBeGreaterThan(0);
+    expect(entry.usage!.input).toBeGreaterThan(0);
+  });
+
+  it('omits usage from the summary and manifest entries when the translateFn is injected', async () => {
+    const f = fixture();
+    const summary = await runSync(opts(f), { translateFn: esFn });
+    expect(summary.usage).toBeUndefined();
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    for (const entry of Object.values(manifest.files)) {
+      expect(entry.usage).toBeUndefined();
+    }
+  });
+
   it('translates the TOC alongside the MDX', async () => {
     const f = fixture();
     fs.mkdirSync(path.join(f.sourceRoot, 'table-of-contents'));

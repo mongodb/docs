@@ -80,6 +80,12 @@ describe('main sync', () => {
     expect((await runCli()).stdout).not.toMatch(/^toc:/m);
   });
 
+  it('prints a usage line when the run recorded usage', async () => {
+    const { code, stdout } = await runCli(TOC);
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
+  });
+
   it('counts a TOC failure in the content summary, prints a TOC FAIL line, and exits 1', async () => {
     const { code, stdout, stderr } = await runCli('{}');
     expect(code).toBe(1);

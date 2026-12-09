@@ -9,6 +9,7 @@ import {
 } from '../judge/judge.js';
 import { clip, logLine } from '../../suite/log.js';
 import type { IssueType } from '../judge/prompt.js';
+import { judgeUsage } from '../../usage.js';
 import { referenceSimilarity, terminologyPreserved } from './deterministic.js';
 import { languageIntegrity } from './language.js';
 import { scoreGlossaryTerms } from './glossary-terms.js';
@@ -139,6 +140,13 @@ export function toEvalScorers(glossary: Glossary, judgeOpts: JudgeOptions): Scor
         throw err;
       }
       if (result.attempts) logJudge({ attempts: result.attempts });
+      if (result.usage) {
+        logJudge({
+          tokens_in: result.usage.input,
+          tokens_out: result.usage.output,
+        });
+        judgeUsage.add(result.usage);
+      }
       const scores = scoreFactuality(
         result.issues,
         metadata.own_segments ?? input.segments?.length ?? 0,

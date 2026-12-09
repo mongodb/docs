@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import type { Usage } from '@mongodb-docs/translation-service';
 import type { Config } from '../config.js';
 import type { RunManifest } from '../types.js';
+import { EMPTY_TOTALS, type UsageTotals } from '../usage.js';
 
 export function newRunId(): string {
   const d = new Date().toISOString().slice(0, 10);
@@ -52,19 +54,23 @@ export function setStage(
   writeManifest(cfg, project, runId, m);
 }
 
-/** What one backend response reported about the custom terminology. */
+/** What one backend response reported about the custom terminology and usage. */
 export interface TranslatorMetaView {
   terminology?: string | undefined;
   terminology_applied?:
     | ReadonlyArray<{ source_text: string; target_text: string }>
     | undefined;
+  usage?: Readonly<Usage> | undefined;
 }
 
 /**
  * One translator record: the configured terminology plus the term pairs the
- * backend reported enforcing. The terminology is configuration, so the first
- * non-null wins; the applied terms are output, so they union across locales
- * rather than letting whichever locale ran last overwrite the others.
+ * backend reported enforcing, plus the usage totals across all calls. The
+ * terminology is configuration, so the first non-null wins; the applied terms
+ * are output, so they union across locales rather than letting whichever
+ * locale ran last overwrite the others. Usage sums across every reported
+ * call; calls where the backend threw or reported no usage are counted in
+ * calls without counts, so the totals never overstate what was measured.
  */
 export function mergeTranslatorMeta(
   provider: string,
@@ -75,9 +81,11 @@ export function mergeTranslatorMeta(
   model: string | null;
   terminology: string | null;
   appliedTerms: string[];
+  usage: UsageTotals;
 } {
   let terminology: string | null = null;
   const applied = new Set<string>();
+  const usage: UsageTotals = { ...EMPTY_TOTALS };
   for (const meta of metas) {
     if (terminology === null && meta.terminology !== undefined) {
       terminology = meta.terminology;
@@ -85,8 +93,17 @@ export function mergeTranslatorMeta(
     for (const term of meta.terminology_applied ?? []) {
       applied.add(`${term.source_text} → ${term.target_text}`);
     }
+    usage.calls++;
+    if (meta.usage !== undefined) {
+      usage.calls_with_usage++;
+      usage.input += meta.usage.input;
+      usage.output += meta.usage.output;
+      usage.cache_read += meta.usage.cache_read ?? 0;
+      usage.cache_write += meta.usage.cache_write ?? 0;
+      usage.attempts += meta.usage.attempts ?? 1;
+    }
   }
-  return { provider, model, terminology, appliedTerms: [...applied] };
+  return { provider, model, terminology, appliedTerms: [...applied], usage };
 }
 
 export function setTranslator(
@@ -98,6 +115,7 @@ export function setTranslator(
     model: string | null;
     terminology?: string | null;
     appliedTerms?: string[];
+    usage?: UsageTotals;
   },
 ): void {
   const m = readManifest(cfg, project, runId);

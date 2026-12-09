@@ -1,3 +1,5 @@
+import type { UsageTotals } from './usage.js';
+
 export type Locale = string;
 
 export interface PageRef {
@@ -43,6 +45,8 @@ export interface RunManifest {
     terminology?: string | null;
     /** Term pairs the backend reported enforcing, deduplicated across locales. */
     appliedTerms?: string[];
+    /** Provider-reported usage totals across the translate stage's calls. */
+    usage?: UsageTotals;
   };
 }
 

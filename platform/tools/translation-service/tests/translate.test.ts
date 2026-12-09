@@ -39,6 +39,7 @@ describe("translate", () => {
         content_type: "platform_strings",
         partial_failure: false,
         request_id: "req_test_1",
+        usage: { input: 14, output: 11 },
       },
     });
   });

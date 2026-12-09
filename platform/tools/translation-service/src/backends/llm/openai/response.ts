@@ -1,9 +1,11 @@
 /**
  * Pure parser for an OpenAI Responses reply. Locates the structured-output
- * text in the envelope and hands it to the shared payload validator.
+ * text in the envelope, hands it to the shared payload validator, and reads
+ * the envelope's `usage` block when the provider sent one.
  */
 import { BackendError } from "../../errors.js";
 import { isRecord, parseTranslationPayload } from "../translation-payload.js";
+import type { Usage } from "../../../types.js";
 import { OPENAI_PROVIDER } from "./config.js";
 
 function invalidShape(message: string): BackendError {
@@ -13,6 +15,39 @@ function invalidShape(message: string): BackendError {
     reason: "provider_invalid_shape",
     message,
   });
+}
+
+/**
+ * Read the usage block of a Responses envelope. The Responses API reports
+ * `input_tokens` and `output_tokens` (plus cached-input detail); older
+ * `prompt_tokens`/`completion_tokens` spellings are accepted because the
+ * gateway may normalize to them. Returns undefined when the provider sent
+ * no recognizable block — usage stays unreported rather than guessed.
+ */
+export function extractOpenAiUsage(envelope: unknown): Usage | undefined {
+  if (!isRecord(envelope)) return undefined;
+  const usage = envelope["usage"];
+  if (!isRecord(usage)) return undefined;
+  const input =
+    readCount(usage, "input_tokens") ?? readCount(usage, "prompt_tokens");
+  const output =
+    readCount(usage, "output_tokens") ?? readCount(usage, "completion_tokens");
+  if (input === undefined || output === undefined) return undefined;
+  const cached = readCount(usage, "input_tokens_details", "cached_tokens");
+  return cached === undefined ? { input, output } : { input, output, cache_read: cached };
+}
+
+function readCount(
+  source: Record<string, unknown>,
+  key: string,
+  nestedKey?: string,
+): number | undefined {
+  const value = nestedKey === undefined
+    ? source[key]
+    : isRecord(source[key]) ? source[key][nestedKey] : undefined;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
 }
 
 /**
@@ -56,7 +91,13 @@ export function extractOutputText(envelope: unknown): string {
   throw invalidShape("OpenAI response envelope contained no output text");
 }
 
-export function parseOpenAiResponse(raw: string): Map<string, string> {
+export interface OpenAiParsedResponse {
+  translations: Map<string, string>;
+  /** Usage the provider reported for the call, when it sent a usage block. */
+  usage?: Usage | undefined;
+}
+
+export function parseOpenAiResponse(raw: string): OpenAiParsedResponse {
   let envelope: unknown;
   try {
     envelope = JSON.parse(raw);
@@ -69,5 +110,8 @@ export function parseOpenAiResponse(raw: string): Map<string, string> {
       cause,
     });
   }
-  return parseTranslationPayload(extractOutputText(envelope), OPENAI_PROVIDER);
+  return {
+    translations: parseTranslationPayload(extractOutputText(envelope), OPENAI_PROVIDER),
+    usage: extractOpenAiUsage(envelope),
+  };
 }

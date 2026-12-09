@@ -57,6 +57,64 @@ describe("OpenAiBackend", () => {
     expect(result.meta).toEqual({ provider: "openai", model: "gpt-test-model" });
   });
 
+  it("reports the provider-reported usage in meta", async () => {
+    const inner = JSON.stringify({
+      translations: [{ key: "a", value: "A" }],
+    });
+    const raw = JSON.stringify({
+      output_text: inner,
+      usage: { input_tokens: 100, output_tokens: 40 },
+    });
+    const transport: Transport = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => raw,
+    });
+    const backend = new OpenAiBackend({ config, transport });
+    const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
+    expect(result.meta.usage).toEqual({ input: 100, output: 40 });
+  });
+
+  it("reports attempts on the usage when the transport retried", async () => {
+    const inner = JSON.stringify({
+      translations: [{ key: "a", value: "A" }],
+    });
+    const raw = JSON.stringify({
+      output_text: inner,
+      usage: { input_tokens: 100, output_tokens: 40 },
+    });
+    const transport: Transport = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => raw,
+      attempts: 2,
+    });
+    const backend = new OpenAiBackend({ config, transport });
+    const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
+    expect(result.meta.usage).toEqual({
+      input: 100,
+      output: 40,
+      attempts: 2,
+    });
+  });
+
+  it("reports attempts even when the provider sent no usage block", async () => {
+    const raw = JSON.stringify({
+      output: [
+        { type: "message", content: [{ type: "output_text", text: JSON.stringify({ translations: [{ key: "a", value: "A" }] }) }] },
+      ],
+    });
+    const transport: Transport = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => raw,
+      attempts: 2,
+    });
+    const backend = new OpenAiBackend({ config, transport });
+    const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
+    expect(result.meta.usage).toEqual({ input: 0, output: 0, attempts: 2 });
+  });
+
   it("omits keys the model did not return (validate-output flags them)", async () => {
     const backend = new OpenAiBackend({
       config,

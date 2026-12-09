@@ -15,6 +15,7 @@ import type {
   TranslationBatchResult,
   TranslationBatchResultItem,
   TranslationError,
+  Usage,
 } from "../types.js";
 
 export interface StubBackendOptions {
@@ -26,6 +27,23 @@ export interface StubBackendOptions {
   omitKeys?: string[];
   /** Reported in result meta; defaults to "stub-v1". */
   model?: string;
+}
+
+/**
+ * Rough token estimate (~4 chars/token) so offline runs and the stub-backed
+ * pipeline exercise the usage path with plausible numbers. These are
+ * estimates, not provider-reported counts; the LLM backends report real ones.
+ */
+function estimateUsage(request: TranslationBatchRequest, items: TranslationBatchResultItem[]): Usage {
+  const input = request.items.reduce(
+    (sum, item) => sum + Math.ceil((item.text.length + item.key.length) / 4),
+    0,
+  );
+  const output = items.reduce(
+    (sum, item) => (item.status === "ok" ? sum + Math.ceil(item.text.length / 4) : sum),
+    0,
+  );
+  return { input, output };
 }
 
 export class StubBackend implements TranslationBackend {
@@ -72,7 +90,7 @@ export class StubBackend implements TranslationBackend {
 
     return {
       items,
-      meta: { provider: "stub", model: this.#options.model ?? "stub-v1" },
+      meta: { provider: "stub", model: this.#options.model ?? "stub-v1", usage: estimateUsage(request, items) },
     };
   }
 }

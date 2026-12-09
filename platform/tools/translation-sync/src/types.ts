@@ -1,10 +1,23 @@
 import type { TocSummary } from './toc.js';
 
+/** Provider-reported usage for one file's translation; totals of its calls. */
+export interface FileUsage {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+  attempts: number;
+  calls: number;
+  calls_with_usage: number;
+}
+
 export interface ManifestEntry {
   sourceSha256: string;
   translatedAt: string;
   provider: string;
   model: string | null;
+  /** Usage the provider reported for this file's translation calls, when any did. */
+  usage?: FileUsage;
 }
 
 export interface Manifest {
@@ -32,4 +45,6 @@ export interface SyncSummary {
   removed: string[];
   failures: SyncFailure[];
   toc?: TocSummary;
+  /** Run-wide usage totals across every translated file and the TOC pass. */
+  usage?: FileUsage;
 }

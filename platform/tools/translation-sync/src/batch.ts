@@ -1,5 +1,12 @@
 import { translateMdx, RebuildError, type TranslateFn } from 'translation-mdx-adapter';
-import { translate, type TranslateResponse, type TranslationBackend } from '@mongodb-docs/translation-service';
+import {
+  translate,
+  type TranslateResponse,
+  type TranslationBackend,
+  type TranslationBatchRequest,
+  type TranslationBatchResult,
+  type Usage,
+} from '@mongodb-docs/translation-service';
 
 export function requestTranslation(
   backend: TranslationBackend,
@@ -17,6 +24,26 @@ export function requestTranslation(
     },
     { backend },
   );
+}
+
+/**
+ * Wraps a backend and records the usage of every completed call. The sync's
+ * per-file manifest entries and run totals are built from these records; a
+ * call whose batch failed whole (backend threw) recorded nothing, so totals
+ * count only what the provider actually billed and reported.
+ */
+export function meterBackend(
+  backend: TranslationBackend,
+  onUsage: (usage: Usage | undefined) => void,
+): TranslationBackend {
+  return {
+    name: backend.name,
+    async translateBatch(batch: TranslationBatchRequest): Promise<TranslationBatchResult> {
+      const result = await backend.translateBatch(batch);
+      onUsage(result.meta.usage);
+      return result;
+    },
+  };
 }
 
 export function makeTranslateFn(backend: TranslationBackend, targetLocale: string): TranslateFn {

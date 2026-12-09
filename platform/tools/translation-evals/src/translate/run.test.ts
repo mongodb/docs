@@ -176,12 +176,55 @@ describe('translateRun', () => {
     cfg.translatorModel = undefined;
     await translateRun(cfg, 'atlas', 'r', ['es'], echo);
     // A caller-supplied translateFn reports no meta, so the terminology reads
-    // as unobserved (null / empty) rather than defaulting to a guess.
+    // as unobserved (null / empty) rather than defaulting to a guess, and no
+    // usage calls were observed.
     expect(readManifest(cfg, 'atlas', 'r').translator).toEqual({
       provider: 'aws-translate',
       model: null,
       terminology: null,
       appliedTerms: [],
+      usage: {
+        input: 0, output: 0, cache_read: 0, cache_write: 0,
+        attempts: 0, calls: 0, calls_with_usage: 0,
+      },
     });
+  });
+
+  it('records per-call usage on the manifest and in translate-usage.jsonl', async () => {
+    const { cfg } = setup();
+    cfg.translatorBackend = BackendName.Stub;
+    cfg.translatorModel = undefined;
+
+    await translateRun(cfg, 'atlas', 'r', ['es']);
+
+    const translator = readManifest(cfg, 'atlas', 'r').translator!;
+    expect(translator.usage!.calls).toBeGreaterThan(0);
+    expect(translator.usage!.calls_with_usage).toBe(translator.usage!.calls);
+    expect(translator.usage!.input).toBeGreaterThan(0);
+    const usageFile = path.join(cfg.dataDir, 'atlas', 'r', 'translate-usage.jsonl');
+    const lines = fs.readFileSync(usageFile, 'utf8').trim().split('\n');
+    expect(lines.length).toBe(translator.usage!.calls);
+    const first = JSON.parse(lines[0]!) as { provider: string; locale: string; usage: { input: number } };
+    expect(first.provider).toBe('stub');
+    expect(first.locale).toBe('es');
+    expect(first.usage.input).toBeGreaterThan(0);
+  });
+
+  it('includes per-locale token counts on the heartbeat line', async () => {
+    const { cfg } = setup();
+    cfg.translatorBackend = BackendName.Stub;
+    cfg.translatorModel = undefined;
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+
+    await translateRun(cfg, 'atlas', 'r', ['es']);
+
+    spy.mockRestore();
+    expect(
+      lines.some((l) => /info {2}stage=translate locale=es files=\d+\/\d+ tokens_in=\d+ tokens_out=\d+/.test(l)),
+    ).toBe(true);
+    expect(lines.some((l) => /info {2}stage=translate usage calls=\d+ tokens_in=\d+ tokens_out=\d+/.test(l))).toBe(
+      true,
+    );
   });
 });

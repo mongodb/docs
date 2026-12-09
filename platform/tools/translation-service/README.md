@@ -23,6 +23,22 @@ flat JSON object keyed exactly like the input. Individual keys can fail
 without failing the batch: failed keys are `null` in `translations`,
 explained in `errors`, and flagged via `meta.partial_failure`.
 
+## Provider usage reporting
+
+`meta.usage` carries what the provider billed for the call, so callers can
+track spend without extra API traffic. The LLM backends report the token
+counts from the provider's `usage` block — `input`, `output`, and
+`cache_read`/`cache_write` when the provider reports prompt caching — plus
+`attempts` (2) when a timeout caused one retry, since that call billed the
+provider twice even though the reported counts cover only the successful
+attempt. The AWS Translate backend reports character counts
+(`input`/`output`), counted locally from the exact strings sent and
+returned, because Amazon Translate bills characters and reports none.
+`StubBackend` reports rough token estimates (~4 chars/token). When a
+backend cannot report usage it leaves `meta.usage` absent rather than
+guessing: token counts mean the provider's units, character counts mean
+characters, and a caller can tell which by `meta.provider`.
+
 ## A note on `content_type`
 
 `content_type` is no longer load-bearing. The original design had the
@@ -64,7 +80,7 @@ const response = await translate(
 // response.target_locale — echoed from the request
 // response.translations  — Record<string, string | null>, keys preserved
 // response.errors        — per-key { code, message } for failed keys
-// response.meta          — provider, model, content_type, partial_failure, request_id
+// response.meta          — provider, model, content_type, partial_failure, request_id, usage
 ```
 
 `content_type` is optional and defaults to `platform_strings`.

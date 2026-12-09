@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { StubBackend, type TranslationBackend } from '@mongodb-docs/translation-service';
+import { StubBackend, type TranslationBackend, type Usage } from '@mongodb-docs/translation-service';
 import { RebuildError } from 'translation-mdx-adapter';
-import { makeTranslateFn, translateMdxFile } from './batch.js';
+import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
 
 const MDX = `---
 description: Connect to a cluster.
@@ -13,6 +13,48 @@ Use \`mongosh\` to connect.
 `;
 
 const INLINE_MARKUP = '# Setup\n\nClick **Save** to apply the **shard key**.\n';
+
+describe('meterBackend', () => {
+  it('records the usage each call reported and forwards the result unchanged', async () => {
+    const seen: Array<Usage | undefined> = [];
+    const metered = meterBackend(new StubBackend(), (usage) => seen.push(usage));
+
+    const result = await metered.translateBatch({
+      source_locale: 'en-us',
+      target_locale: 'es',
+      content_type: 'platform_strings',
+      items: [{ key: 'a', text: 'Hello world' }],
+      term_sheet: [],
+      backend_preferences: { provider: 'auto', model: 'auto' },
+    });
+
+    expect(result.items).toEqual([{ key: 'a', status: 'ok', text: '[es] Hello world' }]);
+    expect(seen).toEqual([{ input: expect.any(Number), output: expect.any(Number) }]);
+    expect(seen[0]!.input).toBeGreaterThan(0);
+  });
+
+  it('reports nothing for backends that report no usage', async () => {
+    const seen: Array<Usage | undefined> = [];
+    const bare: TranslationBackend = {
+      name: 'bare',
+      async translateBatch(batch) {
+        return {
+          items: batch.items.map((item) => ({ key: item.key, status: 'ok' as const, text: item.text })),
+          meta: { provider: 'bare', model: 'bare-1' },
+        };
+      },
+    };
+    await meterBackend(bare, (usage) => seen.push(usage)).translateBatch({
+      source_locale: 'en-us',
+      target_locale: 'es',
+      content_type: 'platform_strings',
+      items: [{ key: 'a', text: 'x' }],
+      term_sheet: [],
+      backend_preferences: { provider: 'auto', model: 'auto' },
+    });
+    expect(seen).toEqual([undefined]);
+  });
+});
 
 describe('translateMdxFile', () => {
   it('translates a document through the adapter and preserves markup', async () => {

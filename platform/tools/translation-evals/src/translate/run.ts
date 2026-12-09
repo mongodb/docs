@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { TranslateFn } from 'translation-mdx-adapter';
+import type { TranslateResponse } from '@mongodb-docs/translation-service';
 import type { Config } from '../config.js';
 import {
   mergeTranslatorMeta,
@@ -11,6 +12,7 @@ import {
   type TranslatorMetaView,
 } from '../run/manifest.js';
 import { clip, logLine } from '../suite/log.js';
+import { UsageMeter } from '../usage.js';
 import { makeTranslateFn, translateMdxFile } from './batch.js';
 import { backendHasModel, resolveBackendName } from './backend.js';
 import { translateSubstitutions, type SubValue } from './references.js';
@@ -28,6 +30,7 @@ export interface TranslateSummary {
 
 const REFERENCES_FILE = '_references.json';
 const FAILURES_FILE = 'translate-failures.json';
+const USAGE_FILE = 'translate-usage.jsonl';
 
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -53,6 +56,21 @@ export async function translateRun(
 
   const metas: TranslatorMetaView[] = [];
   const scope = process.env.SUITE_SCOPE;
+  const usagePath = path.join(dir, USAGE_FILE);
+  const usageMeter = new UsageMeter();
+  const onMeta = (meta: TranslateResponse['meta']): void => {
+    metas.push(meta);
+    usageMeter.add(meta.usage);
+    fs.appendFileSync(
+      usagePath,
+      `${JSON.stringify({
+        at: new Date().toISOString(),
+        locale: currentLocale,
+        ...meta,
+      })}\n`,
+    );
+  };
+  let currentLocale = '';
   const logTranslateFailure = (file: string, msg: string, keys?: string) =>
     logLine({
       scope,
@@ -62,11 +80,11 @@ export async function translateRun(
     });
 
   for (const locale of targets) {
+    currentLocale = locale;
+    const localeUsageStart = usageMeter.totals();
     // A caller-supplied translateFn reports no meta, so the record honestly
     // shows the terminology as unobserved rather than defaulting it.
-    const fn =
-      translateFn ??
-      makeTranslateFn(cfg, locale, undefined, (meta) => metas.push(meta));
+    const fn = translateFn ?? makeTranslateFn(cfg, locale, undefined, onMeta);
     const files: Record<string, string> = {};
     const failures: TranslateFailure[] = [];
     let rebuilt = 0;
@@ -91,11 +109,18 @@ export async function translateRun(
     }
 
     const total = m.translatable.pages.length + m.translatable.includes.length;
+    const after = usageMeter.totals();
     logLine({
       scope,
       event: 'info',
       subject: 'stage=translate',
-      attrs: { locale, files: `${Object.keys(files).length}/${total}`, rebuilt: rebuilt || undefined },
+      attrs: {
+        locale,
+        files: `${Object.keys(files).length}/${total}`,
+        rebuilt: rebuilt || undefined,
+        tokens_in: after.input - localeUsageStart.input || undefined,
+        tokens_out: after.output - localeUsageStart.output || undefined,
+      },
     });
 
     const refsPath = path.join(projectDir, REFERENCES_FILE);
@@ -130,18 +155,26 @@ export async function translateRun(
     : {};
   fs.writeFileSync(failuresPath, JSON.stringify({ ...previous, ...summary.failures }, null, 2));
   const provider = resolveBackendName(cfg.translatorModel, cfg.translatorBackend);
-  setTranslator(
-    cfg,
-    project,
-    runId,
-    mergeTranslatorMeta(
-      provider,
-      // A backend with no model records none, rather than the configured LLM
-      // model name — otherwise an AWS Translate run reads as a gpt-* run.
-      backendHasModel(provider) ? (cfg.translatorModel ?? null) : null,
-      metas,
-    ),
+  const record = mergeTranslatorMeta(
+    provider,
+    // A backend with no model records none, rather than the configured LLM
+    // model name — otherwise an AWS Translate run reads as a gpt-* run.
+    backendHasModel(provider) ? (cfg.translatorModel ?? null) : null,
+    metas,
   );
+  setTranslator(cfg, project, runId, record);
   setStage(cfg, project, runId, 'translate', 'done');
+  if (record.usage.calls > 0) {
+    logLine({
+      scope,
+      event: 'info',
+      subject: 'stage=translate usage',
+      attrs: {
+        calls: record.usage.calls,
+        tokens_in: record.usage.input || undefined,
+        tokens_out: record.usage.output || undefined,
+      },
+    });
+  }
   return summary;
 }

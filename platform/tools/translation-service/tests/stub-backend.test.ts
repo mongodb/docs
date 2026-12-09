@@ -24,7 +24,9 @@ describe("StubBackend", () => {
     expect(result.items).toEqual([
       { key: "ask_mongodb_ai", status: "ok", text: "[es] Ask __PROT1__ AI" },
     ]);
-    expect(result.meta).toEqual({ provider: "stub", model: "stub-v1" });
+    expect(result.meta.provider).toBe("stub");
+    expect(result.meta.model).toBe("stub-v1");
+    expect(result.meta.usage).toEqual({ input: 8, output: 6 });
   });
 
   it("exposes the backend name and honors a model override", async () => {

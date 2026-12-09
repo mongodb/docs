@@ -46,6 +46,7 @@ describe("translation service end to end", () => {
       content_type: "platform_strings",
       partial_failure: false,
       request_id: "req_e2e_1",
+      usage: { input: 45, output: 28 },
     });
     // Output keys mirror input keys exactly, in order.
     expect(Object.keys(response.translations)).toEqual(Object.keys(catalogSample));

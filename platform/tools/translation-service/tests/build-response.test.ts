@@ -160,6 +160,35 @@ describe("buildResponse", () => {
     ]);
   });
 
+  it("passes backend usage through to response meta when reported", () => {
+    const response = buildResponse({
+      request,
+      segments: [],
+      outcomes: [],
+      backendMeta: {
+        provider: "openai",
+        model: "gpt-5.5",
+        usage: { input: 1200, output: 300, cache_read: 40, attempts: 2 },
+      },
+    });
+    expect(response.meta.usage).toEqual({
+      input: 1200,
+      output: 300,
+      cache_read: 40,
+      attempts: 2,
+    });
+  });
+
+  it("leaves usage absent from response meta when the backend reported none", () => {
+    const response = buildResponse({
+      request,
+      segments: [],
+      outcomes: [],
+      backendMeta: { provider: "stub", model: "stub-v1" },
+    });
+    expect(response.meta).not.toHaveProperty("usage");
+  });
+
   it("leaves terminology fields absent from response meta when the backend reported none", () => {
     const response = buildResponse({
       request,

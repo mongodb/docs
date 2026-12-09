@@ -57,7 +57,7 @@ function recordingFn(): { fn: TranslateTextFn; calls: TranslateTextInput[] } {
 }
 
 describe("AwsTranslateBackend", () => {
-  it("returns ok items and reports provider/model meta", async () => {
+  it("returns ok items and reports provider/model and character usage meta", async () => {
     const { fn } = recordingFn();
     const backend = new AwsTranslateBackend({ config, translateText: fn });
     const result = await backend.translateBatch(
@@ -66,10 +66,40 @@ describe("AwsTranslateBackend", () => {
     expect(result.items).toEqual([
       { key: "docs_home", status: "ok", text: "ES Home" },
     ]);
+    // recordingFn prefixes "ES ", so 4 input chars ("Home") became 7 output.
     expect(result.meta).toEqual({
       provider: "aws-translate",
       model: "translate-text",
+      usage: { input: 4, output: 7 },
     });
+  });
+
+  it("counts characters on the markup-wrapped text actually sent", async () => {
+    const { fn, calls } = recordingFn();
+    const backend = new AwsTranslateBackend({ config, translateText: fn });
+    const result = await backend.translateBatch(
+      batch([{ key: "a", text: "Ask __PROT1__" }], "pt-br"),
+    );
+    const sent = calls[0]!.text;
+    expect(result.meta.usage).toEqual({
+      input: [...sent].length,
+      output: [...`ES ${sent}`].length,
+    });
+  });
+
+  it("counts only the strings AWS accepted, not oversized ones", async () => {
+    const oversized = "x".repeat(AWS_MAX_TEXT_BYTES + 1);
+    const { fn, calls } = recordingFn();
+    const backend = new AwsTranslateBackend({ config, translateText: fn });
+    const result = await backend.translateBatch(
+      batch([
+        { key: "ok", text: "Home" },
+        { key: "big", text: oversized },
+      ]),
+    );
+    expect(result.items.find((i) => i.key === "big")?.status).toBe("error");
+    expect(calls).toHaveLength(1);
+    expect(result.meta.usage).toEqual({ input: 4, output: 7 });
   });
 
   it("sends mapped language codes and wrapped tokens", async () => {
@@ -375,13 +405,18 @@ describe("AwsTranslateBackend", () => {
     expect(result.meta).toEqual({
       provider: "aws-translate",
       model: "translate-text",
+      usage: { input: 15, output: 21 },
       terminology: "aws-translate-glossary",
       terminologyApplied: [],
     });
 
     const without = new AwsTranslateBackend({ config, translateText: fn });
     const plain = await without.translateBatch(batch());
-    expect(plain.meta).toEqual({ provider: "aws-translate", model: "translate-text" });
+    expect(plain.meta).toEqual({
+      provider: "aws-translate",
+      model: "translate-text",
+      usage: { input: 15, output: 21 },
+    });
   });
 
   it("aggregates and deduplicates applied terms across items", async () => {
@@ -397,6 +432,7 @@ describe("AwsTranslateBackend", () => {
     expect(result.meta).toEqual({
       provider: "aws-translate",
       model: "translate-text",
+      usage: { input: 15, output: 20 },
       terminology: "aws-translate-glossary",
       terminologyApplied: [{ sourceText: "shard", targetText: "partición" }],
     });

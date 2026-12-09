@@ -16,16 +16,63 @@ function envelope(innerJson: string): string {
 describe("parseOpenAiResponse", () => {
   it("returns a key/value map from a valid envelope", () => {
     const raw = envelope('{"translations":[{"key":"docs_home","value":"Inicio"}]}');
-    const map = parseOpenAiResponse(raw);
+    const map = parseOpenAiResponse(raw).translations;
     expect(map.get("docs_home")).toBe("Inicio");
     expect(map.size).toBe(1);
+  });
+
+  it("reads the usage block when the provider reports one", () => {
+    const raw = JSON.stringify({
+      output: [
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: '{"translations":[{"key":"a","value":"b"}]}',
+            },
+          ],
+        },
+      ],
+      usage: {
+        input_tokens: 120,
+        output_tokens: 45,
+        input_tokens_details: { cached_tokens: 30 },
+      },
+    });
+    expect(parseOpenAiResponse(raw).usage).toEqual({
+      input: 120,
+      output: 45,
+      cache_read: 30,
+    });
+  });
+
+  it("accepts the legacy prompt_tokens/completion_tokens spelling", () => {
+    const raw = JSON.stringify({
+      output_text: '{"translations":[{"key":"a","value":"b"}]}',
+      usage: { prompt_tokens: 10, completion_tokens: 4 },
+    });
+    expect(parseOpenAiResponse(raw).usage).toEqual({ input: 10, output: 4 });
+  });
+
+  it("reports no usage when the envelope has no recognizable usage block", () => {
+    const raw = envelope('{"translations":[{"key":"a","value":"b"}]}');
+    expect(parseOpenAiResponse(raw).usage).toBeUndefined();
+  });
+
+  it("reports no usage when the usage block has non-numeric tokens", () => {
+    const raw = JSON.stringify({
+      output_text: '{"translations":[{"key":"a","value":"b"}]}',
+      usage: { input_tokens: "lots", output_tokens: 4 },
+    });
+    expect(parseOpenAiResponse(raw).usage).toBeUndefined();
   });
 
   it("also reads a top-level output_text envelope", () => {
     const raw = JSON.stringify({
       output_text: '{"translations":[{"key":"a","value":"b"}]}',
     });
-    expect(parseOpenAiResponse(raw).get("a")).toBe("b");
+    expect(parseOpenAiResponse(raw).translations.get("a")).toBe("b");
   });
 
   it("skips non-output_text content parts within a message", () => {
@@ -43,7 +90,7 @@ describe("parseOpenAiResponse", () => {
         },
       ],
     });
-    expect(parseOpenAiResponse(raw).get("a")).toBe("b");
+    expect(parseOpenAiResponse(raw).translations.get("a")).toBe("b");
   });
 
   it("skips non-message output items that carry an output_text part", () => {
@@ -64,7 +111,7 @@ describe("parseOpenAiResponse", () => {
         },
       ],
     });
-    expect(parseOpenAiResponse(raw).get("a")).toBe("b");
+    expect(parseOpenAiResponse(raw).translations.get("a")).toBe("b");
   });
 
   it("throws provider_unparseable when the body is not JSON", () => {
@@ -112,7 +159,7 @@ describe("parseOpenAiResponse", () => {
         },
       ],
     });
-    expect(parseOpenAiResponse(raw).get("a")).toBe("b");
+    expect(parseOpenAiResponse(raw).translations.get("a")).toBe("b");
   });
 
   it("throws provider_invalid_shape when the model returns a duplicate key", () => {

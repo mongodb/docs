@@ -55,6 +55,20 @@ export interface ResolvedRequest {
   backend_preferences: BackendPreferences;
 }
 
+/** Token/character counts the provider reported for one completed call. */
+export interface Usage {
+  /** Billed input tokens, or characters for character-billed providers. */
+  input: number;
+  /** Billed output tokens, or characters for character-billed providers. */
+  output: number;
+  /** Long-lived prompt-cache read tokens, when the provider reports them. */
+  cache_read?: number | undefined;
+  /** Long-lived prompt-cache write tokens, when the provider reports them. */
+  cache_write?: number | undefined;
+  /** Network calls the provider billed (1, or 2 when a timeout retried). */
+  attempts?: number | undefined;
+}
+
 export interface TranslateResponse {
   source_locale: string;
   target_locale: string;
@@ -74,6 +88,8 @@ export interface TranslateResponse {
     terminology_applied?:
       | Array<{ source_text: string; target_text: string }>
       | undefined;
+    /** Provider-reported usage for the completed call, when the backend reports it. */
+    usage?: Usage | undefined;
   };
 }
 
@@ -136,6 +152,8 @@ export interface TranslationBatchResult {
     terminologyApplied?:
       | Array<{ sourceText: string; targetText: string }>
       | undefined;
+    /** Provider-reported usage for the completed call, when the backend reports it. */
+    usage?: Usage | undefined;
   };
 }
 

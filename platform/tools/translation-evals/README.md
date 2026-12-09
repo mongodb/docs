@@ -42,12 +42,13 @@ the most recent run for the project unless you pass `--run <id>`.
 
 ```
 data/<project>/<run>/
-  manifest.json                  eval pages, locales, translatable set, stage status
+  manifest.json                  eval pages, locales, translatable set, stage status, translator + usage totals
   prod/<locale>/<slug>.json      scraped production pages (en = source)
   local/<locale>/<slug>.json     scraped local pages (LLM output)
   translated/<locale>/           translated MDX overlay + _references.json
   dataset/rows.json              Braintrust rows
   translate-failures.json        per-file translate failures
+  translate-usage.jsonl          one line per translate call: locale, provider, model, usage
 ```
 
 ## Setup
@@ -447,6 +448,12 @@ including the referenced `_references.json` substitutions. A file that fails is
 recorded in `translate-failures.json` and the stage continues; the summary
 reports how many files translated and how many failed.
 
+Each backend response's `meta.usage` (provider-reported tokens, or characters
+for AWS Translate) is appended to `translate-usage.jsonl`, one line per call
+with its locale, and the manifest's `translator.usage` records the run's
+totals — including how many calls reported usage at all. The stage's log lines
+carry per-locale and run-wide token counts.
+
 Flags:
 
 | Flag | Required | Description |
@@ -622,7 +629,9 @@ judge: an include is evaluated as part of the page that inlines it. The
 included segments cannot dilute it. Experiment metadata records
 `covered_includes` (distinct includes reached across the rows) and
 `include_coverage`, which states that include segments are scored inside their
-pages — it is provenance, not a score.
+pages — it is provenance, not a score. It also records `judge_usage`: the
+token totals the judge provider reported across the experiment's calls, plus
+how many calls reported usage at all.
 
 A scrape that returns an empty page (for example an error page from the local
 site) is not recorded: the scrape stage warns and skips it, and the dataset
