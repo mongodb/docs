@@ -261,8 +261,8 @@ export const DownloadModal = ({ open, setOpen }: ModalProps) => {
       <H3 className={cx(headingStyle)}>Download Documentation</H3>
 
       <Body baseFontSize={BASE_FONT_SIZE} className={cx(bodyStyle)}>
-        Navigate the table to find the product and version you wish to download. Looking for another product? Visit
-        our&nbsp;
+        Navigate the table to find the product and version you wish to download. Offline downloads are updated once
+        daily. Looking for another product? Visit our&nbsp;
         <Link
           baseFontSize={BASE_FONT_SIZE}
           hideExternalIcon={false}
