@@ -7,7 +7,7 @@ from langchain_mongodb.agent_toolkit import (
     MongoDBDatabaseToolkit,
 )
 
-MONGODB_URI = '<connection-string>'
+MONGODB_URI = os.environ["MONGODB_URI"]
 DB_NAME = 'sample_restaurants'
 NATURAL_LANGUAGE_QUERY = 'Find all restaurants that serve hamburgers.'
 

@@ -19,9 +19,23 @@
 
       .. code-block::
 
-         npm install langchain@latest @langchain/community@latest @langchain/core@latest @langchain/mongodb@latest @langchain/openai@latest @langchain/textsplitters@latest pdf-parse@1 --legacy-peer-deps
+          npm install langchain@latest @langchain/community@latest @langchain/core@latest @langchain/mongodb@latest @langchain/openai@latest @langchain/textsplitters@latest pdf-parse@1 --legacy-peer-deps
 
    .. include:: /includes/avs/shared/steps-avs-nodejs-config-modules.rst
+
+   .. step:: Set environment variables outside the source code.
+
+      In your terminal, set these variables before you run the application.
+      Replace the placeholders with your API keys and MongoDB connection
+      string. Do not put real credentials in the JavaScript file:
+
+      .. code-block:: shell
+
+         export VOYAGEAI_API_KEY="<voyage-api-key>"
+         export OPENAI_API_KEY="<openai-api-key>"
+         export MONGODB_URI="<connection-string>"
+
+      .. include:: /includes/search-shared/find-connection-string.rst
 
    .. step:: Create a file named ``get-started.js`` and paste the following code.
 
@@ -29,9 +43,8 @@
       the following code into the file. You will add code to this file throughout 
       the tutorial.
       
-      This initial code snippet imports
-      required packages for this tutorial, defines environment variables,
-      and establishes a connection to your MongoDB cluster.
+      This initial code snippet imports the required packages, reads
+      your environment variables, and connects to your MongoDB cluster.
 
       .. code-block:: javascript
 
@@ -46,22 +59,5 @@
          import { StringOutputParser } from "@langchain/core/output_parsers";
          import * as fs from 'fs';
 
-         process.env.VOYAGEAI_API_KEY = "<api-key>"
-         process.env.OPENAI_API_KEY = "<api-key>";
-         process.env.MONGODB_URI = "<connection-string>";
          const client = new MongoClient(process.env.MONGODB_URI);
          const formatDocumentsAsString = (docs) => docs.map(d => d.pageContent).join("\n\n");
-
-   .. step:: Replace the placeholder values.
-
-      To finish setting up the environment, replace the ``<api-key>`` 
-      and ``<connection-string>`` placeholder values in ``get-started.js``
-      with your Voyage AI API Key, your OpenAI API Key and the |srv| :manual:`connection string 
-      </reference/connection-string/#find-your-mongodb-atlas-connection-string>`
-      for your MongoDB cluster respectively. Your connection string should use
-      the following format:
-
-      .. code-block::
-
-         mongodb+srv://<db_username>:<db_password>@<clusterName>.<hostname>.mongodb.net
-         
