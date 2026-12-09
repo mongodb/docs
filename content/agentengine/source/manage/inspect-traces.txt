@@ -400,8 +400,8 @@ whether dropped spans affect your traces.
 
 .. _agentic-platform-inspect-traces-export:
 
-Export Traces to Arize
-----------------------
+Export Traces to Observability Tools
+------------------------------------
 
 In addition to viewing your project's traces on the :guilabel:`Traces`
 page, you can export them to your own observability tool. The
@@ -410,153 +410,384 @@ page, you can export them to your own observability tool. The
 tools accept. By default, traces stay on the {+platform-short+} only.
 
 This section shows how to export traces to `Arize
-<https://arize.com/>`__. To export to a destination
-without preset settings, select :guilabel:`Custom (no preset)`
-from the :guilabel:`Preset` menu in the :guilabel:`Trace Export` window,
-and enter its OTLP connection details manually.
-
-.. important::
-
-   Currently, you must export the full content of your traces when
-   configuring trace export. This content includes model prompts
-   and completions, tool call inputs and outputs, and other sensitive
-   information. Metadata-only redaction is not yet available.
+<https://arize.com/>`__ or `Datadog <https://www.datadoghq.com/>`__.
+To export to a destination without preset settings, select
+:guilabel:`Custom` as the :guilabel:`Destination` in the
+:guilabel:`Trace Export` window, and enter its OTLP connection details
+manually.
 
 .. _agentengine-traces-export-prerequisites:
 
 Before You Start
 ~~~~~~~~~~~~~~~~
 
-Before you configure trace export to Arize, ensure that you have the
-following resources:
+.. tabs::
 
-- Arize project. To learn how to create a tracing project, see
-  `Instrument your Agent <https://arize.com/docs/ax/get-started/get-started-tracing>`__
-  in the Arize documentation.
-- Arize Space ID and project name, which send exported spans to the
-  specified Arize project. The Space ID appears in your browser's
-  address bar when you open your Space's home page in Arize,
-  in the form ``spaces/<space_id>/home``. The project name
-  is the name you gave the project when you created it.
-- Arize API key. To learn how to create an API key, see `Arize API keys
-  <https://arize.com/docs/ax/security-and-settings/api-keys>`__.
+   .. tab:: Arize
+      :tabid: export-prereq-arize
+
+      Before you configure trace export to Arize, ensure that you have
+      the following resources:
+
+      - Arize project. To learn how to create a tracing project, see
+        `Instrument your Agent
+        <https://arize.com/docs/ax/get-started/get-started-tracing>`__
+        in the Arize documentation.
+      - Arize Space ID and project name, which send exported spans to
+        the specified Arize project. The Space ID appears in your
+        browser's address bar when you open your Space's home page in
+        Arize, in the form ``spaces/<space_id>/home``. The project name
+        is the name you gave the project when you created it.
+      - Arize API key. To learn how to create an API key, see `Arize
+        API keys
+        <https://arize.com/docs/ax/security-and-settings/api-keys>`__.
+
+   .. tab:: Datadog
+      :tabid: export-prereq-datadog
+
+      Before you configure trace export to Datadog, ensure that you
+      have the following resources:
+
+      - Datadog site. Your site appears in your Datadog URL. The
+        {+platform-short+} supports the US1, US3, US5, EU1, AP1, AP2,
+        and UK1 sites. It doesn't support the US1-FED and US2-FED
+        government sites. To learn more about Datadog sites, see the
+        `Datadog documentation
+        <https://docs.datadoghq.com/getting_started/site/>`__.
+      - Datadog API key for your site. To create an API key, navigate
+        to :guilabel:`Organization Settings` > :guilabel:`API Keys` in
+        Datadog.
+      - Project with a deployed agent. Before saving and testing your
+        trace export settings, you must have a running agent runtime.
 
 Configure Trace Export
 ~~~~~~~~~~~~~~~~~~~~~~
 
-.. procedure::
-   :style: normal
+.. tabs::
 
-   .. step:: Open the Traces page.
+   .. tab:: Arize
+      :tabid: export-config-arize
 
-      Sign into the {+platform-short+} and navigate to the project that
-      contains the agent you want to export traces from.
+      .. procedure::
+         :style: normal
 
-      From the left navigation bar, select :guilabel:`Traces` from
-      the :guilabel:`Monitor` section.
+         .. step:: Open the Traces page.
 
-   .. step:: Turn on trace export.
+            Sign into the {+platform-short+} and navigate to the
+            project that contains the agent you want to export traces
+            from.
 
-      In the top right of the :guilabel:`Traces` page, click
-      the :guilabel:`Export` status chip to open the :guilabel:`Trace Export`
-      window.
+            From the left navigation bar, select :guilabel:`Traces`
+            from the :guilabel:`Monitor` section.
 
-      Switch the :guilabel:`Enable trace export` toggle to the on position.
+         .. step:: Turn on trace export.
 
-   .. step:: Configure the destination.
+            In the top right of the :guilabel:`Traces` page, click
+            the :guilabel:`Export` status chip to open the
+            :guilabel:`Trace Export` window.
 
-      In the :guilabel:`Destination` section of the :guilabel:`Trace Export`
-      window, configure the following settings:
+            Switch the :guilabel:`Enable trace export` toggle to the on
+            position.
 
-      a. From the :guilabel:`Preset` menu, select :guilabel:`Arize`.
-         The preset prefills the OTLP endpoint and protocol, and it adds
-         the :guilabel:`space_id` and :guilabel:`openinference.project.name`
-         fields.
+         .. step:: Configure the destination.
 
-         .. tip::
+            In the :guilabel:`Destination` section of the
+            :guilabel:`Trace Export` window, configure the following
+            settings:
 
-            Click the **Setup guide** link below the **Preset**
-            field to open Arize's OpenTelemetry instrumentation documentation.
+            a. For :guilabel:`Destination`, select :guilabel:`Arize`.
+               The destination prefills the OTLP endpoint and protocol,
+               and it adds the :guilabel:`space_id` and
+               :guilabel:`Project name` fields.
 
-      #. Confirm the :guilabel:`OTLP endpoint` value. The Arize preset
-         prefills ``https://otlp.arize.com/v1/traces``.
-      #. Confirm the :guilabel:`Protocol` value. The Arize preset sets this
-         field to ``HTTP/protobuf``, the only supported protocol.
-      #. In :guilabel:`space_id`, enter your Arize Space ID.
-      #. In :guilabel:`openinference.project.name`, enter your Arize
-         project name. Arize uses this value to send incoming spans
-         to the correct project.
-      #. In :guilabel:`Destination API key`, enter your Arize API key,
-         and then click :guilabel:`Save key`. The {+platform-short+}
-         stores the key and doesn't display it again.
-      #. Confirm the :guilabel:`Auth header name` value. The Arize
-         preset sets this field to ``api_key``.
+               .. tip::
 
-   .. step:: Configure content delivery.
+                  Click the **Setup guide** link below the
+                  **Destination** field to open Arize's OpenTelemetry
+                  instrumentation documentation.
 
-      In the :guilabel:`Delivery` section of the :guilabel:`Trace Export`
-      window, configure the following settings:
+            #. Confirm the :guilabel:`OTLP endpoint` value. The Arize
+               destination prefills
+               ``https://otlp.arize.com/v1/traces``.
+            #. Confirm the :guilabel:`Protocol` value. The Arize
+               destination sets this field to ``HTTP/protobuf``, the
+               only supported protocol.
+            #. In :guilabel:`space_id`, enter your Arize Space ID.
+            #. In the :guilabel:`Project name` field, enter your Arize
+               project name. The {+platform-short+} sends this value as
+               the ``openinference.project.name`` resource attribute,
+               which Arize uses to send incoming spans to the correct
+               project.
+            #. In :guilabel:`Destination API key`, enter your Arize API
+               key, and then click :guilabel:`Save key`. The
+               {+platform-short+} stores the key and doesn't display it
+               again.
+            #. Confirm the :guilabel:`Auth header name` value. The
+               Arize destination sets this field to ``api_key``.
 
-      a. Confirm that :guilabel:`Egress mode` is set to
-         :guilabel:`Agent Engine + customer mirror`. This field is
-         read-only.
-      #. Select the :guilabel:`I understand that full span content,
-         including prompts, completions, and tool payloads, will be
-         sent to the destination.` checkbox. This sets
-         :guilabel:`Content mode` to :guilabel:`Full content`, which is
-         currently the only available content mode.
-      #. Confirm that :guilabel:`Sampling` is set to :guilabel:`Always
-         on`. Currently, this is the only available sampling policy.
-      #. Leave :guilabel:`Skip TLS verification` unchecked. This feature
-         is not yet available.
+         .. step:: Configure content delivery.
 
-   .. step:: Save your settings.
+            In the :guilabel:`Delivery` section of the
+            :guilabel:`Trace Export` window, configure the following
+            settings:
 
-      Click :guilabel:`Save settings`. After saving, a popup message
-      appears that reads ``"Export is on"``. The :guilabel:`Export`
-      status chip updates to include your destination and an
-      :guilabel:`ON` badge.
+            a. Confirm that :guilabel:`Egress mode` is set to
+               :guilabel:`Agent Engine + customer mirror`. This field
+               is read-only.
+            #. For :guilabel:`Content mode`, select one of the
+               following options:
 
-   .. step:: Verify that traces appear in Arize.
+               - :guilabel:`Metadata only`, the default. The
+                 {+platform-short+} removes prompts, completions, and
+                 tool payloads from the copy that it sends to Arize.
+                 The :guilabel:`Traces` page in the
+                 {+platform-short+} always keeps the full trace.
+               - :guilabel:`Full content`. The {+platform-short+} sends
+                 spans as-is, including prompts, completions, tool
+                 payloads, and any memory content that the agent
+                 recalls. You must select the acknowledgement checkbox
+                 before you can save.
+            #. Confirm that :guilabel:`Sampling` is set to
+               :guilabel:`Always on`. Currently, this is the only
+               available sampling policy.
 
-      Invoke the agent in this project, either from the Playground UI or
-      through the invocation API. To learn more, see
-      :ref:`agent-engine-invoke-agent`.
+         .. step:: Save your settings.
 
-      The resulting trace appears on the :guilabel:`Traces` page in
-      the {+platform-short+} UI. The spans also appear in Arize,
-      on your Space's :guilabel:`Traces` page.
+            Click :guilabel:`Save settings`. After saving, a popup
+            message appears that reads ``"Export is on"``. The
+            :guilabel:`Export` status chip updates to include your
+            destination and an :guilabel:`ON` badge.
+
+         .. step:: Verify that traces appear in Arize.
+
+            Invoke the agent in this project, either from the
+            Playground UI or through the invocation API. To learn more,
+            see :ref:`agent-engine-invoke-agent`.
+
+            The resulting trace appears on the :guilabel:`Traces` page
+            in the {+platform-short+} UI. The spans also appear in
+            Arize, on your Space's :guilabel:`Traces` page.
+
+   .. tab:: Datadog
+      :tabid: export-config-datadog
+
+      .. procedure::
+         :style: normal
+
+         .. step:: Open the Traces page.
+
+            Sign into the {+platform-short+} and navigate to the
+            project that contains the agent you want to export traces
+            from.
+
+            From the left navigation bar, select :guilabel:`Traces`
+            from the :guilabel:`Monitor` section.
+
+         .. step:: Turn on trace export.
+
+            In the top right of the :guilabel:`Traces` page, click
+            the :guilabel:`Export` status chip to open the
+            :guilabel:`Trace Export` window.
+
+            Switch the :guilabel:`Enable trace export` toggle to the on
+            position.
+
+         .. step:: Configure the destination.
+
+            In the :guilabel:`Destination` section of the
+            :guilabel:`Trace Export` window, configure the following
+            settings:
+
+            a. For :guilabel:`Destination`, select :guilabel:`Datadog`.
+               Then, from the :guilabel:`Site` menu, select the label
+               that corresponds to your Datadog URL, as listed in the
+               `Datadog Sites
+               <https://docs.datadoghq.com/getting_started/site/>`__
+               documentation. The destination prefills the OTLP
+               endpoint, protocol, and auth header name. Don't edit
+               these values.
+            #. In the :guilabel:`Environment` field, enter a label for
+               your traces in Datadog, such as ``production`` or
+               ``staging``. You can filter your traces in Datadog by
+               this name. If you leave this field empty, the
+               environment dimension in Datadog is blank.
+            #. In the :guilabel:`Destination API key` field, enter your
+               Datadog API key, and then click :guilabel:`Save key`.
+               The {+platform-short+} stores the key and doesn't
+               display it again. The key isn't listed with your project
+               secrets and isn't visible to agents or tools.
+
+         .. step:: Configure content delivery.
+
+            In the :guilabel:`Delivery` section of the
+            :guilabel:`Trace Export` window, configure the following
+            settings:
+
+            a. Confirm that :guilabel:`Egress mode` is set to
+               :guilabel:`Agent Engine + customer mirror`. This field
+               is read-only.
+            #. For :guilabel:`Content mode`, select one of the
+               following options:
+
+               - :guilabel:`Metadata only`, the default. The
+                 {+platform-short+} removes prompts, completions, and
+                 tool payloads from the copy that it sends to Datadog.
+                 The :guilabel:`Traces` page in the
+                 {+platform-short+} always keeps the full trace.
+               - :guilabel:`Full content`. The {+platform-short+} sends
+                 spans as-is, including prompts, completions, tool
+                 payloads, and any memory content that the agent
+                 recalls. You must select the acknowledgement checkbox
+                 before you can save.
+            #. Confirm that :guilabel:`Sampling` is set to
+               :guilabel:`Always on`. Currently, this is the only
+               available sampling policy.
+
+         .. step:: Save and test your settings.
+
+            Click :guilabel:`Save & test`. The {+platform-short+} saves
+            your settings, checks your API key against your Datadog
+            site, and then sends an empty trace request to the site's
+            intake. The test passes only if both checks succeed.
+
+            A passing test means that your key is valid and that the
+            endpoint accepted a request. It doesn't confirm that your
+            agent's traces arrive. The test sends a request that
+            carries your API key to Datadog.
+
+         .. step:: Verify that traces appear in Datadog.
+
+            Invoke the agent in this project, either from the
+            Playground UI or through the invocation API. To learn more,
+            see :ref:`agent-engine-invoke-agent`.
+
+            In Datadog, go to :guilabel:`APM` > :guilabel:`Traces`. Set
+            the time range to include when you invoked the agent, and
+            filter by the environment name that you entered. Your
+            agent's service name and orchestration engine appear in the
+            same trace. To learn more, see `Trace Explorer
+            <https://docs.datadoghq.com/tracing/trace_explorer/>`__ in
+            the Datadog documentation.
+
+      After configuring trace export, you can update your Datadog API
+      key. To replace your key, enter the new key in
+      :guilabel:`Destination API key` and click :guilabel:`Replace
+      key`. Export restarts automatically to use the new key, which
+      causes trace export to briefly pause. To remove your key, click
+      :guilabel:`Remove key` and confirm. If you haven't configured any
+      other authentication headers, removing the key stops all exports
+      to Datadog.
 
 Troubleshoot Trace Export
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If the :guilabel:`Save settings` button stays disabled, or saving
-fails, verify the following requirements:
+.. tabs::
 
-- You must change at least one setting before you can save your
-  settings.
-- You must check the full-content box in the :guilabel:`Delivery`
-  section.
-- If you saved a :guilabel:`Destination API key`, you must also set
-  :guilabel:`Auth header name`.
-- You must save a :guilabel:`Destination API key` or set at least one
-  header value, such as :guilabel:`space_id`. You can save the settings
-  with only one of these set, but Arize requires both to authenticate.
-- Don't check the :guilabel:`Skip TLS verification` box. This can
-  prevent your settings from saving.
-- If the window reports that trace export isn't enabled in this
-  environment, the feature isn't available for your project yet.
+   .. tab:: Arize
+      :tabid: export-troubleshoot-arize
 
-If your traces do not appear in Arize after you invoke your agent, verify
-the following requirements:
+      If the :guilabel:`Save settings` button stays disabled, or saving
+      fails, verify the following requirements:
 
-- You must use the ``https://otlp.arize.com/v1/traces`` endpoint.
-  Ensure that your endpoint doesn't omit the ``/traces`` suffix.
-- Verify that your ``space_id`` and ``openinference.project.name`` match
-  the values in your Arize project.
-- Verify that you saved the correct Arize API key. To change it, click
-  :guilabel:`Replace key` in the :guilabel:`Destination API key`
-  section and enter the new key.
+      - You must change at least one setting before you can save your
+        settings.
+      - If you select :guilabel:`Full content`, you must select the
+        acknowledgement checkbox in the :guilabel:`Delivery` section.
+      - If you saved a :guilabel:`Destination API key`, you must also
+        set :guilabel:`Auth header name`.
+      - You must save a :guilabel:`Destination API key` or set at least
+        one header value, such as :guilabel:`space_id`. You can save
+        the settings with only one of these set, but Arize requires
+        both to authenticate.
+      - If the window reports that trace export isn't enabled in this
+        environment, the feature isn't available for your project yet.
+
+      If your traces do not appear in Arize after you invoke your
+      agent, verify the following requirements:
+
+      - You must use the ``https://otlp.arize.com/v1/traces``
+        endpoint. Ensure that your endpoint doesn't omit the
+        ``/traces`` suffix.
+      - Verify that your ``space_id`` and
+        ``openinference.project.name`` match the values in your Arize
+        project.
+      - Verify that you saved the correct Arize API key. To change it,
+        click :guilabel:`Replace key` in the :guilabel:`Destination API
+        key` section and enter the new key.
+
+   .. tab:: Datadog
+      :tabid: export-troubleshoot-datadog
+
+      The :guilabel:`Save & test` button might report the following
+      errors:
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 50 50
+
+         * - Error Message
+           - Cause
+
+         * - ``The destination rejected the API key. Check the key and
+             the selected site, then save and test again.``
+           - The key is incorrect, or it belongs to a different Datadog
+             site. Datadog returns the same response for both cases.
+
+         * - ``The destination could not be reached. Check the selected
+             site, and allowlist the platform egress addresses if your
+             destination filters by source IP.``
+           - The selected site is incorrect, or your network setup
+             filters traffic by source IP address.
+
+         * - ``No API key is stored yet. Enter the destination API key,
+             then save and test again.``
+           - You haven't saved an API key.
+
+         * - ``The key is valid, but the destination rejected the test
+             request.``
+           - Datadog accepted the key but returned an error for the
+             test request. Verify that your selected site matches your
+             Datadog site.
+
+         * - ``The test could not run because this project has no
+             deployed agent runtime yet. Deploy the project, then save
+             and test again.``
+           - Your project doesn't have a deployed agent runtime, or
+             its agent runtime failed to deploy.
+
+         * - ``Testing this destination needs a newer project runtime.
+             Redeploy your agent, then test again. Trace export itself
+             is not affected.``
+           - Your project runtime version is outdated.
+
+         * - ``Trace export settings are temporarily unavailable. Try
+             again in a moment.``
+           - The {+platform-short+} cannot run the test. This might
+             happen while the project runtime is starting or busy.
+
+         * - ``The test could not be completed. Try again, and check the
+             destination settings if it keeps failing.``
+           - The {+platform-short+} cannot identify why the test
+             failed.
+
+         * - ``Trace export is not enabled in this environment yet.``
+           - The feature isn't available for your project yet.
+
+      If the test passes but traces don't appear in Datadog, perform
+      the following troubleshooting tasks:
+
+      - Wait a few minutes. Datadog can take several minutes to
+        display traces.
+      - In Datadog, filter by the environment name that you entered.
+      - Invoke your agent to generate traffic.
+      - Confirm that the selected site matches the site of your API
+        key.
+
+      If the {+platform-short+} fails to send traces to Datadog, it
+      doesn't retry the export, and those traces don't appear in
+      Datadog. To confirm that your agent ran, navigate to the
+      :guilabel:`Traces` page in the {+platform-short+} UI. The run
+      appears there even when Datadog doesn't receive it.
 
 Next Steps
 ----------
