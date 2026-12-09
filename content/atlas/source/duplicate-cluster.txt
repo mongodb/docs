@@ -1,0 +1,209 @@
+.. default-domain:: mongodb
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+.. meta::
+   :keywords: atlas, duplicate cluster, clone cluster, staging environment, test environment, production data
+   :description: Duplicate an existing Atlas cluster's configuration, and optionally its data, to create a copy for testing, staging, or debugging without disrupting production.
+
+.. _duplicate-cluster:
+
+===================
+Duplicate a Cluster
+===================
+
+Duplicate an existing {+cluster+} to create a new {+cluster+} that
+uses the same configuration and, optionally, the same data. You can
+duplicate a {+cluster+} to help you:
+
+- Troubleshoot a live {+cluster+}. Create a replica of a production
+  {+cluster+} that includes the latest backup, so you can reproduce
+  and diagnose an issue without affecting the original.
+
+- Set up a lower environment. Create a development, test, or
+  staging {+cluster+} that mirrors production, so you can validate
+  code and configuration changes before you apply them.
+
+You can duplicate a {+cluster+} into the same project or into a
+different project, but not into a different organization. {+service+}
+supports duplicating both replica set and sharded {+clusters+}.
+
+Duplication is available only in the {+atlas-ui+}. To learn how
+{+service+} recommends that you organize projects for separate
+environments, see :ref:`arch-center-hierarchy`.
+
+Required Access
+---------------
+
+To duplicate a {+cluster+}, you must have:
+
+- :authrole:`Project Owner` or :authrole:`Project Cluster Creator`
+  access to the target project for the new {+cluster+}.
+
+- :authrole:`Project Read Only` access or higher to the project
+  that contains the source {+cluster+}.
+
+To restore data from a backup, you must also have
+:authrole:`Project Backup Manager` or :authrole:`Project Owner`
+access. You need this access on both the source and target
+projects.
+
+Considerations
+--------------
+
+What Is Duplicated
+~~~~~~~~~~~~~~~~~~
+
+The new {+cluster+} uses the following configuration from the
+source {+cluster+}:
+
+- Cloud provider and region
+- Instance size, storage, IOPS, and instance type
+- Global {+cluster+} configuration
+- Sharding settings
+- MongoDB version
+- Multi-cloud and multi-region settings
+- Backup settings
+- Advanced {+cluster+} settings
+
+What Isn't Duplicated
+~~~~~~~~~~~~~~~~~~~~~
+
+The following settings don't carry over to the new {+cluster+}:
+
+- Cluster name. The cluster receives a new name in the duplication flow.
+
+- Cluster tags.
+
+- Security settings.
+
+- Project-level settings. You must configure these in the target
+  project. Examples include:
+
+  - IP access lists
+  - {+encrypt-at-rest+} settings and customer-managed keys
+  - Push-based log export
+  - Third-party monitoring and alerting integrations
+  - Maintenance windows and protected hours
+  - Audit log capture and filtering
+  - Alerts, tags, networking, and project limits
+
+.. warning::
+
+   The new {+cluster+} uses the security settings of the target project,
+   which might be less restrictive than the source project.
+
+Clusters You Can't Duplicate
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+You can't duplicate the following {+clusters+}:
+
+- {+atlas-infinite-cluster+}s
+- {+Free-clusters+}
+- {+clusters+} that run an end-of-life MongoDB version
+- {+clusters+} that aren't idle, such as {+clusters+} that are
+  creating, updating, or repairing
+- {+clusters+} in a region that is temporarily unavailable
+- {+clusters+} in a project that you can't access
+- {+clusters+} that use deprecated configuration, such as an
+  unsupported instance size
+
+The duplication flow also stops you when the target project can't
+accept the new {+cluster+}. For example:
+
+- You haven't selected a target project.
+- Your target project reached its {+cluster+} limit.
+- Your target project already has a {+cluster+} with the same name.
+- Your source {+cluster+} has no usable backup, or you don't have
+  permission to restore it.
+- Your configuration isn't valid for the target project.
+
+Billing
+~~~~~~~
+
+{+service+} doesn't charge a separate fee for the duplication
+operation. The new {+cluster+} bills as a standard {+cluster+}
+while it exists.
+
+Procedure
+---------
+
+.. procedure::
+   :style: normal
+
+   .. include:: /includes/nav/steps-db-deployments-page.rst
+
+   .. step:: Start the duplication flow.
+
+      You can start the flow from any of these locations:
+
+      - Options menu for a {+cluster+} on the {+clusters+} list
+      - Options menu on the {+cluster+} details page
+      - Header of a {+Flex-cluster+} on its details page
+      - :guilabel:`Duplicate a Cluster` from a different project in
+        the empty state of the Atlas Home Page or the {+clusters+}
+        list, if the current project has no {+clusters+}
+
+   .. step:: Select the target project.
+
+      In the :guilabel:`Target Project` list, select the project
+      that receives the new {+clusters+}. The target project can be
+      any project in the organization.
+
+   .. step:: Select the {+clusters+} to duplicate.
+
+      If you started the flow from a specific {+cluster+}, that
+      {+cluster+} is already selected. Otherwise, select one or more
+      {+clusters+} from the list. The source {+clusters+} can be in
+      any project in the organization that you have access to.
+
+   .. step:: (Optional) Edit the name for each new {+cluster+}.
+
+      You can click :icon-fa4:`pencil` to edit the default name for
+      each new {+cluster+}.
+
+   .. step:: (Optional) Include data from backup.
+
+      Select :guilabel:`Include data from backup` to restore data
+      from the latest backup. To restore from a specific backup
+      instead of the latest one, see :ref:`restore-from-snapshot`
+      after you create the new {+clusters+}.
+
+   .. step:: Click :guilabel:`Review Clusters`.
+
+   .. step:: Review the new {+clusters+}, and then click
+      :guilabel:`Duplicate Cluster`.
+
+      {+service+} creates the new {+cluster+} in the background. You
+      can monitor its progress from the {+cluster+} list of the
+      target project. If you chose to restore data, the restore job
+      appears in the backup restore job list for that project.
+
+Next Steps
+----------
+
+- To test failover and regional outage behavior on the copy, see
+  :ref:`test-failover-or-outage`.
+
+- To diagnose slow operations on the copy, see
+  :ref:`analyze-slow-queries`.
+
+Learn More
+----------
+
+- To create a {+cluster+} from scratch instead, see
+  :ref:`create-new-cluster`.
+
+- To restore data from a specific backup, see
+  :ref:`restore-from-snapshot`.
+
+- To learn about {+service+} project roles, see
+  :ref:`user-roles`.

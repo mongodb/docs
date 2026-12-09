@@ -487,6 +487,11 @@ const tocData: TocItem[] = [
             url: '/docs/atlas/tutorial/move-cluster',
           },
           {
+            label: 'Duplicate a Cluster',
+            contentSite: 'cloud-docs',
+            url: '/docs/atlas/duplicate-cluster',
+          },
+          {
             label: 'Pre-Defined Tags',
             contentSite: 'cloud-docs',
             url: '/docs/atlas/reference/replica-set-tags',
