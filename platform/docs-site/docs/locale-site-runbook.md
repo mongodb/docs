@@ -2,7 +2,7 @@
 
 Stand up a translated docs site for one project in one locale (for example `atlas`, `landing` or `voyageai` in `es`).
 
-Pipeline: `docs-mdx-en-us` → `mdx-locale-sync.yml` translates → `10gen/docs-mdx-<LOCALE>` → Netlify build fetches it → site.
+Pipeline: `docs-mdx-en-us` → `mdx-locale-sync.yml` translates the content and the unified table of contents (TOC) → `10gen/docs-mdx-<LOCALE>` → Netlify build fetches both → site.
 
 ## Values you need
 
@@ -27,6 +27,7 @@ Use the `PROJECT` value for the workflow's content path, `DOCS_PROJECT` and `FOR
 
 - #25730 (`DOCS_LOCALE` build mode) is merged to `main`.
 - `PROJECT` exists under `content-mdx/` in `10gen/docs-mdx-en-us` (browse the repo on GitHub to check). If not, run **Sync MDX to docs-mdx-en-us** first: Actions → that workflow → Run workflow, branch `main`, set `paths` to the project.
+- `table-of-contents/toc.json` exists in `10gen/docs-mdx-en-us`. The same workflow writes it. Without it, the locale sync skips the TOC and the site's sidebar stays in English.
 
 ## 1. Create the locale repo (MANA)
 
@@ -50,9 +51,11 @@ In GitHub: **Actions** → **Sync MDX to a locale repo** → **Run workflow**.
 
 Wait for the run to finish. The job summary and log show `translated / copied / removed / failed`. Any failed file fails the run. Re-run with `mode` = `incremental` to retry only the failures.
 
-Later runs use `incremental`, which translates only files whose source changed.
+Every run also syncs the unified TOC, whatever the content path. An `incremental` run translates only TOC strings that are new or changed since the last run, so an unchanged TOC makes no translation calls. A `full` run retranslates every TOC string, including when the locale repo already has a TOC from another project. The log prints a `toc: translated=… reused=… removed=… failed=…` line, and a failed TOC string fails the run like a failed file.
 
-Check: `10gen/docs-mdx-<LOCALE>` has `content-mdx/<PROJECT>/` and `translation-manifest.json` on `main`.
+Later runs use `incremental`, which translates only files and TOC strings whose source changed.
+
+Check: `10gen/docs-mdx-<LOCALE>` has `content-mdx/<PROJECT>/`, `table-of-contents/toc.json`, `table-of-contents/toc-strings.json` and `translation-manifest.json` on `main`.
 
 ## 3. Create the Netlify site
 
@@ -80,9 +83,13 @@ Do not set `ENV` or `NEXT_PUBLIC_ALLOW_INDEXING`. `netlify.toml` overrides them 
 A sync does not rebuild the site. Trigger a deploy from the Netlify dashboard (**Deploys** → **Trigger deploy** → **Deploy site**) after the first sync and after every later sync.
 
 1. Trigger the deploy.
-2. In the build log, confirm the extension names `10gen/docs-mdx-<LOCALE>` with a non-zero file count.
+2. In the build log, confirm:
+   - The extension names `10gen/docs-mdx-<LOCALE>` with a non-zero file count.
+   - `Wrote …/data.copied.ts from the translated TOC in 10gen/docs-mdx-<LOCALE>@main`.
+   - `DOCS_LOCALE is "<LOCALE>"; keeping the TOC the SSG extension wrote for this locale build.` during the install.
 3. Open the deploy and confirm:
    - Pages load under the site root from the project reference table and are translated.
+   - The sidebar, breadcrumbs and previous/next labels are translated, and their links start with `/<LOCALE>/docs/`.
    - `_next` assets load from the same prefix.
    - The page has a `noindex` robots tag.
 
@@ -95,3 +102,5 @@ A sync does not rebuild the site. Trigger a deploy from the Netlify dashboard (*
 | Netlify build fails fetching content | `DOCS_MDX_REPO_TOKEN` missing, expired, or not scoped to the locale repo |
 | Site shows English content | `DOCS_LOCALE` not set, or set to `en-us` |
 | Sync succeeds but site is stale | Site was not redeployed after the sync |
+| Pages are translated but the sidebar is English, and the build log warns `has no table-of-contents/toc.json; falling back to the English TOC` | The locale repo has no TOC. Check that `10gen/docs-mdx-en-us` has `table-of-contents/toc.json`, re-run the sync, then redeploy. |
+| Netlify build fails with `table-of-contents/toc.json in … is not valid JSON` or `is not a non-empty array` | The locale repo's TOC is broken. Check the last sync's `toc:` line for failures, re-run the sync, then redeploy. |

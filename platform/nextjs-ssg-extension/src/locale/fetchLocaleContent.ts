@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 
+export const LOCALE_TOC_PATH = 'table-of-contents/toc.json';
+
 export const getLocaleRepo = (locale: string): string => `10gen/docs-mdx-${locale}`;
 
 export const fetchLocaleContent = async ({
@@ -16,7 +18,12 @@ export const fetchLocaleContent = async ({
 	token: string;
 	destDir: string;
 	ref?: string;
-}): Promise<{ repo: string; ref: string; fileCount: number }> => {
+}): Promise<{
+	repo: string;
+	ref: string;
+	fileCount: number;
+	tocJson: string | null;
+}> => {
 	const repo = getLocaleRepo(locale);
 	// GitHub's /tarball/ endpoint returns a gzipped tar that AdmZip cannot read;
 	// /zipball/ returns a zip wrapped in one `<owner>-<repo>-<sha>/` directory.
@@ -34,6 +41,7 @@ export const fetchLocaleContent = async ({
 	const marker = `content-mdx/${scope}/`;
 	const scopeDir = path.resolve(destDir, scope);
 	const entries: { relativePath: string; data: Buffer }[] = [];
+	let tocJson: string | null = null;
 
 	for (const entry of new AdmZip(archive).getEntries()) {
 		if (entry.isDirectory) continue;
@@ -42,6 +50,10 @@ export const fetchLocaleContent = async ({
 		const segments = entry.entryName.split('/');
 		if (segments.length < 2) continue;
 		const withoutTopLevel = segments.slice(1).join('/');
+		if (withoutTopLevel === LOCALE_TOC_PATH) {
+			tocJson = entry.getData().toString('utf-8');
+			continue;
+		}
 		if (!withoutTopLevel.startsWith(marker)) continue;
 		const relativePath = withoutTopLevel.slice(marker.length);
 		if (!relativePath) continue;
@@ -69,5 +81,5 @@ export const fetchLocaleContent = async ({
 		fileCount += 1;
 	}
 
-	return { repo, ref, fileCount };
+	return { repo, ref, fileCount, tocJson };
 };

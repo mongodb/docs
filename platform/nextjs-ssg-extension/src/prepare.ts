@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import type { ConfigEnvironmentVariables } from "./util/configEnvironment";
 import type { StaticEnvVars } from "./util/assertDbEnvVars";
-import type { BuildUtils } from "./util/buildUtils";
+import type { BuildRunner, BuildUtils } from "./util/buildUtils";
 import { updateConfig } from "./contentMetadata/config";
 import { findAllContentPaths } from "./contentMetadata/findContentPaths";
 import type { Environments } from "./util/databaseConnection/types";
@@ -29,7 +29,10 @@ import { resolvePathsToBuild } from "./util/resolvePathsToBuild";
 import { APP_DIR } from "./constants";
 import { isLocaleBuild, shouldPublishArtifacts } from "./handleEnvs";
 import { logDiskMetrics } from "./util/diskMetrics";
-import { fetchLocaleContent } from "./locale/fetchLocaleContent";
+import {
+	fetchLocaleContent,
+	LOCALE_TOC_PATH,
+} from "./locale/fetchLocaleContent";
 
 const TOML_SEARCH_MAX_DEPTH = 5;
 
@@ -54,6 +57,100 @@ export const resolveLocaleScope = (config: {
 		);
 	}
 	return { locale, scope: config.DOCS_PROJECT.split("/")[0] };
+};
+
+export type LocaleToc = {
+	locale: string;
+	json: string | null;
+	source: string;
+};
+
+// build-toc.sh keeps data.copied.ts when it starts with this line.
+export const localeTocHeader = (locale: string) =>
+	`// Auto-generated from toc.json (locale build: ${locale})`;
+
+const writeTocModule = async (
+	tocDataDir: string,
+	tocJsonContent: string,
+	locale: string | undefined,
+) => {
+	await fs.mkdir(tocDataDir, { recursive: true });
+	const outputPath = path.join(tocDataDir, "data.copied.ts");
+	const header = locale
+		? localeTocHeader(locale)
+		: "// Auto-generated from toc.json";
+	// TypeScript rejects a line break before `as`, so a trailing newline in
+	// toc.json would make the module unparseable.
+	const tsContent = `${header}\nexport const tocData = ${tocJsonContent.trimEnd()} as const;\n`;
+	await fs.writeFile(outputPath, tsContent, "utf-8");
+	return outputPath;
+};
+
+// A malformed locale TOC fails the build instead of falling back: it means the
+// translation job is broken, and an English fallback would hide that.
+export const writeTocData = async ({
+	run,
+	tableOfContentsCWD,
+	tocDataDir,
+	localeToc,
+}: {
+	run: BuildRunner;
+	tableOfContentsCWD: string;
+	tocDataDir: string;
+	localeToc?: LocaleToc;
+}): Promise<void> => {
+	if (localeToc?.json != null) {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(localeToc.json);
+		} catch (error) {
+			throw new Error(
+				`${LOCALE_TOC_PATH} in ${localeToc.source} is not valid JSON: ${(error as Error).message}`,
+			);
+		}
+		if (!Array.isArray(parsed) || parsed.length === 0) {
+			throw new Error(
+				`${LOCALE_TOC_PATH} in ${localeToc.source} is not a non-empty array of TOC entries`,
+			);
+		}
+		const outputPath = await writeTocModule(
+			tocDataDir,
+			localeToc.json,
+			localeToc.locale,
+		);
+		console.log(
+			`[ssg-extension] Wrote ${outputPath} from the translated TOC in ${localeToc.source}`,
+		);
+		return;
+	}
+
+	if (localeToc) {
+		console.warn(
+			`[ssg-extension] WARNING: ${localeToc.source} has no ${LOCALE_TOC_PATH}; falling back to the English TOC built from the monorepo. Sidebar, breadcrumb and previous/next labels will be in English.`,
+		);
+	}
+
+	await buildUnifiedTOC({ run, tableOfContentsCWD });
+
+	try {
+		const tocJsonPath = path.join(tableOfContentsCWD, "output", "toc.json");
+		const tocJsonContent = await fs.readFile(tocJsonPath, "utf-8");
+		const outputPath = await writeTocModule(
+			tocDataDir,
+			tocJsonContent,
+			localeToc?.locale,
+		);
+		console.log(`[ssg-extension] Successfully created ${outputPath}`);
+	} catch (error) {
+		// English builds are rebuilt again by docs-site's postinstall; a locale
+		// build skips that rebuild, so a failure here must not pass silently.
+		if (localeToc) {
+			throw new Error(
+				`[ssg-extension] Failed to write the English fallback TOC for ${localeToc.source}: ${(error as Error).message}`,
+			);
+		}
+		console.error("[ssg-extension] Error creating tocData export:", error);
+	}
 };
 
 /** Parses content, converts it to MDX, and writes the prefix maps and TOC
@@ -101,6 +198,7 @@ export const prepare = async ({
 		console.log(`Found ${contentDirectories.length} snooty.toml files`);
 	}
 
+	let localeToc: LocaleToc | undefined;
 	if (localeScope) {
 		const token = process.env.DOCS_MDX_REPO_TOKEN;
 		if (!token) {
@@ -109,7 +207,7 @@ export const prepare = async ({
 			);
 		}
 		const { mdxOutputDir } = getRepoPaths(undefined, APP_DIR);
-		const { repo, ref, fileCount } = await fetchLocaleContent({
+		const { repo, ref, fileCount, tocJson } = await fetchLocaleContent({
 			locale: localeScope.locale,
 			scope: localeScope.scope,
 			token,
@@ -118,6 +216,11 @@ export const prepare = async ({
 		console.log(
 			`[ssg-extension] Fetched ${fileCount} MDX file(s) from ${repo}@${ref} for locale "${localeScope.locale}" (scope "${localeScope.scope}")`,
 		);
+		localeToc = {
+			locale: localeScope.locale,
+			json: tocJson,
+			source: `${repo}@${ref}`,
+		};
 	} else {
 		await getParser({
 			run: utils.run,
@@ -219,26 +322,17 @@ export const prepare = async ({
 		undefined,
 		APP_DIR,
 	);
-	const tableOfContentsCWD = absoluteContentPath("table-of-contents");
-	await buildUnifiedTOC({
+	await writeTocData({
 		run: utils.run,
-		tableOfContentsCWD,
+		tableOfContentsCWD: absoluteContentPath("table-of-contents"),
+		tocDataDir,
+		localeToc,
 	});
-
-	try {
-		const tocJsonPath = path.join(tableOfContentsCWD, "output", "toc.json");
-		await fs.mkdir(tocDataDir, { recursive: true });
-		const tocJsonContent = await fs.readFile(tocJsonPath, "utf-8");
-		const tsContent = `// Auto-generated from toc.json\nexport const tocData = ${tocJsonContent} as const;\n`;
-		const outputPath = path.join(tocDataDir, "data.copied.ts");
-		await fs.writeFile(outputPath, tsContent, "utf-8");
-		console.log(`[ssg-extension] Successfully created ${outputPath}`);
-	} catch (error) {
-		console.error("[ssg-extension] Error creating tocData export:", error);
-	}
 
 	await logDiskMetrics(
 		"onPreBuild:after-toc",
-		"unified TOC built and toc data written",
+		localeToc?.json != null
+			? "translated TOC data written"
+			: "unified TOC built and toc data written",
 	);
 };

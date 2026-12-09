@@ -16,7 +16,7 @@ The package is named `ssg-extension`, so use `pnpm --filter ssg-extension`. The 
 4. Picks the content paths to build from `FORCE_REBUILD_PATHS` (`src/util/resolvePathsToBuild.ts`)
 5. Parses each path, runs the persistence module in `dotcomprd` and `dotcomstg`, and converts the AST to MDX in `content-mdx/`
 6. Writes `prefix-map.json` and `dir-name-to-prefix.json` to `docs-site/src/generated/`
-7. Builds the unified table of contents and writes `docs-site/src/context/toc-data/data.copied.ts`
+7. Builds the unified table of contents and writes `docs-site/src/context/toc-data/data.copied.ts`. A locale build (`DOCS_LOCALE` set to anything other than `en-us`) writes the locale repo's translated `table-of-contents/toc.json` instead, and falls back to building the English TOC when the locale repo has none
 
 **`onSuccess`** (`src/index.ts`, `dotcomprd` and `dotcomstg` only): search manifests (S3 and the Atlas search cluster), llms.txt, then offline docs bundles uploaded to S3. A failed search or llms.txt step is logged and does not skip the steps after it. Any other `ENV` skips all of them.
 

@@ -62,7 +62,7 @@ describe('fetchLocaleContent', () => {
       'https://api.github.com/repos/10gen/docs-mdx-es/zipball/main',
       { headers: { Authorization: 'Bearer t' } },
     );
-    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 2 });
+    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 2, tocJson: null });
     await expect(fs.readFile(path.join(destDir, 'voyageai/index.mdx'), 'utf-8')).resolves.toBe('hola');
     await expect(fs.stat(path.join(destDir, 'manual'))).rejects.toThrow();
   });
@@ -84,7 +84,7 @@ describe('fetchLocaleContent', () => {
       'https://api.github.com/repos/10gen/docs-mdx-es/zipball/release-8.0',
       { headers: { Authorization: 'Bearer secret-token' } },
     );
-    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'release-8.0', fileCount: 1 });
+    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'release-8.0', fileCount: 1, tocJson: null });
   });
 
   it('clears stale content from the scope directory before extracting', async () => {
@@ -127,7 +127,7 @@ describe('fetchLocaleContent', () => {
       destDir,
     });
 
-    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 2 });
+    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 2, tocJson: null });
     await expect(fs.readFile(path.join(destDir, 'voyageai/index.mdx'), 'utf-8')).resolves.toBe('hola');
   });
 
@@ -150,11 +150,74 @@ describe('fetchLocaleContent', () => {
       destDir,
     });
 
-    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 1 });
+    expect(result).toEqual({ repo: '10gen/docs-mdx-es', ref: 'main', fileCount: 1, tocJson: null });
     await expect(fs.readFile(path.join(destDir, 'voyageai/index.mdx'), 'utf-8')).resolves.toBe('hola');
     await expect(fs.stat(path.join(destDir, 'voyageai/empty-dir'))).rejects.toThrow();
     await expect(fs.stat(path.join(destDir, 'manual'))).rejects.toThrow();
     await expect(fs.stat(path.join(destDir, 'translation-manifest.json'))).rejects.toThrow();
+  });
+
+  it('returns the root table-of-contents/toc.json without writing it to disk', async () => {
+    stubFetch(
+      zipball({
+        'content-mdx/voyageai/index.mdx': 'hola',
+        'table-of-contents/toc.json': '[{"label":"Inicio"}]',
+        'table-of-contents/toc-strings.json': '{}',
+      }),
+    );
+
+    const result = await fetchLocaleContent({
+      locale: 'es',
+      scope: 'voyageai',
+      token: 't',
+      destDir,
+    });
+
+    expect(result).toEqual({
+      repo: '10gen/docs-mdx-es',
+      ref: 'main',
+      fileCount: 1,
+      tocJson: '[{"label":"Inicio"}]',
+    });
+    await expect(fs.stat(path.join(destDir, 'table-of-contents'))).rejects.toThrow();
+  });
+
+  it('returns null for tocJson when the locale repo has no toc.json', async () => {
+    stubFetch(
+      zipball({
+        'content-mdx/voyageai/index.mdx': 'hola',
+        'table-of-contents/toc-strings.json': '{}',
+      }),
+    );
+
+    const result = await fetchLocaleContent({
+      locale: 'es',
+      scope: 'voyageai',
+      token: 't',
+      destDir,
+    });
+
+    expect(result.tocJson).toBeNull();
+    expect(result.fileCount).toBe(1);
+  });
+
+  it('ignores a toc.json that is not at the root of the repo', async () => {
+    stubFetch(
+      zipball({
+        'content-mdx/voyageai/index.mdx': 'hola',
+        'content-mdx/voyageai/table-of-contents/toc.json': '[]',
+        'nested/table-of-contents/toc.json': '[]',
+      }),
+    );
+
+    const result = await fetchLocaleContent({
+      locale: 'es',
+      scope: 'voyageai',
+      token: 't',
+      destDir,
+    });
+
+    expect(result.tocJson).toBeNull();
   });
 
   it('fails when the scope has no entries', async () => {
