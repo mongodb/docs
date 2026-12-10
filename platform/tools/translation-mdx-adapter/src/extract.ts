@@ -3,7 +3,7 @@ import type { ContentObject, ManifestEntry, BlockNode } from './types.js';
 import { isJsxElement } from './types.js';
 import { parseMdx } from './mdast.js';
 import { segmentsFor, joinKey, labelOf } from './keys.js';
-import { ruleFor, isTranslatableProp } from './component-registry.js';
+import { ruleForNode, isTranslatableProp } from './component-registry.js';
 import { serializeInline } from './inline.js';
 import { extractFrontmatter } from './frontmatter.js';
 
@@ -58,12 +58,12 @@ export function extract(
 
       if (isJsxElement(node)) {
         const name = node.name ?? '';
-        const rule = ruleFor(name);
+        const rule = ruleForNode(node);
+        // A flow element has no sentence to inline into, so its primaryTextProp is extracted here; the inline loop below skips it because the attr-wrap already carries it.
         for (const attr of node.attributes) {
           if (
             attr.type === 'mdxJsxAttribute' &&
-            isTranslatableProp(name, attr.name) &&
-            attr.name !== rule.primaryTextProp &&
+            (isTranslatableProp(name, attr.name) || attr.name === rule.primaryTextProp) &&
             typeof attr.value === 'string' &&
             attr.value.length > 0
           ) {
@@ -101,7 +101,7 @@ export function extract(
           if (!isJsxElement(p.node)) continue;
           const jsxNode = p.node;
           const name = jsxNode.name ?? '';
-          const rule = ruleFor(name);
+          const rule = ruleForNode(jsxNode);
           const label = labelOf(jsxNode);
           const idx = jsxCounts.get(label) ?? 0;
           jsxCounts.set(label, idx + 1);

@@ -1,3 +1,5 @@
+import type { JsxElement } from './types.js';
+
 export type ComponentKind = 'container' | 'opaque' | 'reference';
 
 export interface ComponentRule {
@@ -154,4 +156,17 @@ const REGISTRY: Record<string, ComponentRule> = {
 /** The rule for a component, or the safe default for unregistered names. */
 export function ruleFor(name: string): ComponentRule {
   return REGISTRY[name] ?? DEFAULT_RULE;
+}
+
+/** A substitution Reference renders its `value` as visible text, so `value` is its text prop, not `title`. */
+export function ruleForNode(node: JsxElement): ComponentRule {
+  const getAttr = (name: string) =>
+    node.attributes?.find((a) => a.type === 'mdxJsxAttribute' && a.name === name)?.value;
+  if (node.name === 'Reference' && getAttr('type') === 'substitution') {
+    const value = getAttr('value');
+    // Version numbers and symbols (7.0, 8.0.x, ©) have no prose to translate.
+    const isProse = typeof value === 'string' && /\p{L}{2,}/u.test(value) && !/^v?\d+(\.[\dx]+)*$/.test(value);
+    return { kind: 'reference', translatableProps: [], primaryTextProp: isProse ? 'value' : undefined };
+  }
+  return ruleFor(node.name ?? '');
 }

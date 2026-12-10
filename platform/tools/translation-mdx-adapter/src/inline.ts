@@ -1,11 +1,11 @@
 import type { PhrasingContent } from 'mdast';
-import type { PlaceholderRecord } from './types.js';
+import type { JsxElement, PlaceholderRecord } from './types.js';
 import {
   isWrapPlaceholder,
   isWrapTextPlaceholder,
   isAttrWrapPlaceholder,
 } from './types.js';
-import { ruleFor } from './component-registry.js';
+import { ruleForNode } from './component-registry.js';
 import { RebuildError } from './validate.js';
 
 /**
@@ -47,9 +47,8 @@ function isWrapNode(node: PhrasingContent): boolean {
     return true;
   }
   if (node.type === 'mdxJsxTextElement') {
-    const name = (node as { name?: string | null }).name ?? '';
     const children = (node as { children?: PhrasingContent[] }).children ?? [];
-    return ruleFor(name).kind !== 'opaque' && children.length > 0;
+    return ruleForNode(node as unknown as JsxElement).kind !== 'opaque' && children.length > 0;
   }
   return false;
 }
@@ -63,10 +62,9 @@ function isWrapNode(node: PhrasingContent): boolean {
  */
 function attrTextProp(node: PhrasingContent): string | undefined {
   if (node.type !== 'mdxJsxTextElement') return undefined;
-  const name = (node as { name?: string | null }).name ?? '';
   const children = (node as { children?: PhrasingContent[] }).children ?? [];
   if (children.length > 0) return undefined;
-  const prop = ruleFor(name).primaryTextProp;
+  const prop = ruleForNode(node as unknown as JsxElement).primaryTextProp;
   if (!prop) return undefined;
   const attrs = (node as { attributes?: { type: string; name: string; value?: unknown }[] }).attributes ?? [];
   const found = attrs.find(

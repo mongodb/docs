@@ -191,7 +191,7 @@ it.
   `Step`, `Tabs` / `Tab`, tables, `Collapsible`, `Include` / `Replacement`,
   `IoCodeBlock`, `VersionAdded`, `Target`).
 - **opaque** — do not recurse; only listed props translate (`Image`, `Abbr`).
-- **reference** — preserve verbatim (`Reference`, `RefRole`, `RefTarget`).
+- **reference** — preserve verbatim (`Reference`, `RefRole`, `RefTarget`), except a `Reference`'s primary text prop: its `title` (including a standalone one) and, for `type="substitution"`, its prose `value` (not version numbers or symbols) are extracted and translated.
 
 `Target` is a container, not a reference: the RST definition directives
 (`.. query::`, `.. method::`, …) and `.. _label:` targets both convert to a
