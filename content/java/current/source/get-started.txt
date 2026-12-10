@@ -4,252 +4,244 @@
 Get Started with the Java Driver
 ================================
 
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
 .. facet::
    :name: genre
    :values: tutorial
- 
+
 .. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the {+driver-short+}.
+   :description: Learn how to create a Java application that connects to a MongoDB Atlas deployment by using the official MongoDB Java Driver, then run a query on your data.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-The {+driver-short+} is a synchronous API that you can use to interact with MongoDB
-from your Java application. This guide shows you how to create an application that
-uses the {+driver-short+} to connect to a MongoDB cluster hosted on MongoDB Atlas
-and query data in your cluster.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a synchronous API that you can use to
+connect to and communicate with MongoDB from your {+driver+}
+application.
 
-.. tip:: 
+Follow the steps in this guide to connect a sample {+driver+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
-   MongoDB Atlas is a fully managed cloud database service
-   that hosts your MongoDB deployments. You can create your own free (no credit card required)
-   MongoDB Atlas deployment by following the steps in this guide.
+.. tip::
 
-Follow this tutorial to connect a sample Java application to a MongoDB Atlas
-deployment. The tutorial includes the following sections:
-
-- :ref:`java-get-started-download-and-install`: Learn how to install
-  the {+driver-short+}.
-- :ref:`java-get-started-create-deployment`: Learn how to create
-  a free MongoDB deployment on Atlas.
-- :ref:`java-get-started-connection-string`: Learn how to retrieve
-  your Atlas deployment's connection string.
-- :ref:`java-connect-to-mongodb`: Learn how to create an application
-  that connects to MongoDB and queries data stored in your deployment.
-
-If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _java-get-started-download-and-install:
+.. _java-get-started-create-deployment:
+.. _java-get-started-connection-string:
 
 Download and Install
 --------------------
 
-Complete the following steps to install the {+driver-short+} and
-its dependencies in your development environment.
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-.. procedure::
-   :style: connected
+   .. selected-content::
+      :selections: macos
 
-   .. step:: Install the driver dependencies.
-    
-      Before you begin this tutorial, ensure that you install
-      the following dependencies:
+      .. procedure::
+         :style: connected
 
-      - `JDK <https://www.oracle.com/java/technologies/javase-downloads.html>`__ 
-        version 8 or later 
-      - Integrated development environment (IDE), such as `IntelliJ IDEA <https://www.jetbrains.com/idea/download/>`__
-        or `Eclipse <https://www.eclipse.org/downloads/packages/>`__
+         .. step:: Install prerequisites.
 
-      .. note::
+            Ensure that you have the following components installed
+            in your development environment:
 
-         This tutorial shows how to install the {+driver-short+} by using
-         Maven or Gradle in an IDE. If you do not use an IDE, visit `Building Maven
-         <https://maven.apache.org/guides/development/guide-building-maven.html>`__
-         or `Creating New Gradle Builds <https://guides.gradle.org/creating-new-gradle-builds/>`__
-         to learn how to set up your project.
+            - `JDK 17 or later <https://www.oracle.com/java/technologies/downloads/>`__
+            - `Apache Maven <https://maven.apache.org/download.cgi>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-   .. step:: Add the {+driver-short+} Bill of Materials.
+         .. step:: Set your connection string.
 
-      .. _java-get-started-install-bom:
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      .. sharedinclude:: dbx/jvm/bom.rst
-         
-         .. replacement:: gradle-filename
-            
-            ``build.gradle.kts``
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-   .. step:: Install the {+driver-short+}.
+            .. tabs::
 
-      If you use Maven, add the following code to your ``pom.xml`` dependencies list:
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      .. code-block:: xml
+                  .. code-block:: bash
 
-         <dependencies>
-            ...
-             <dependency>
-                 <groupId>org.mongodb</groupId>
-                 <artifactId>mongodb-driver-sync</artifactId>
-             </dependency>
-         </dependencies>
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-      If you use Gradle, add the following code to your ``build.gradle.kts`` dependencies list:
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      .. code-block:: groovy
-        
-         dependencies {
-           ...
-           implementation("org.mongodb:mongodb-driver-sync")
-         }
-      
-      Because you installed the BOM, you can omit a version in the
-      {+driver-short+} dependency entry. The version you specify in the
-      BOM determines the dependency versions to install.
+                  .. code-block:: bash
 
-      After you configure your dependencies, ensure they are available to your
-      project by running your dependency manager and refreshing
-      the project in your IDE.
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-After you complete these steps, you have a new project 
-and the driver dependencies installed.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-.. _java-get-started-create-deployment:
+            .. tip::
 
-Create a MongoDB Deployment
----------------------------
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+         .. step:: Clone the sample application.
 
-.. procedure::
-   :style: connected
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-   .. step:: Create a free MongoDB deployment on Atlas.
+            .. code-block:: bash
 
-      Complete the :ref:`MongoDB Get Started <unified-get-started>`
-      guide to set up a new Atlas account and a free cluster.
-      Ensure that you :atlas:`load sample data </sample-data/>` and
-      :atlas:`add your IP address </security/add-ip-address-to-list/>` to the IP access
-      list.
-      
-   .. step:: Save your credentials.
+               git clone https://github.com/mongodb/docs-get-started
 
-      After you create your database user, save that user's 
-      username and password to a safe location for use in an upcoming step.
-  
-After you complete these steps, you have a new free cluster
-on Atlas, database user credentials, and sample data loaded
-in your database.
+         .. step:: Install dependencies.
 
-.. _java-get-started-connection-string:
+            Navigate into the project directory and compile the
+            application to download its dependencies:
 
-Create a Connection String
---------------------------
+            .. code-block:: bash
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+               cd docs-get-started/java/hello-world && mvn compile
 
-The connection string includes the hostname or IP address and 
-port of your deployment, the authentication mechanism, user credentials 
-when applicable, and connection options.
+   .. selected-content::
+      :selections: windows
 
-.. procedure::
-   :style: connected
+      .. procedure::
+         :style: connected
 
-   .. step:: Find your MongoDB Atlas connection string.
+         .. step:: Install prerequisites.
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <java-get-started-create-deployment>`,
-      log into your Atlas account and navigate to the :guilabel:`Clusters` 
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect` 
-      button for your new deployment.
+            Ensure that you have the following components installed
+            in your development environment:
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+            - `JDK 17 or later <https://www.oracle.com/java/technologies/downloads/>`__
+            - `Apache Maven <https://maven.apache.org/download.cgi>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+         .. step:: Set your connection string.
 
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` and select
-      "Java" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-   .. step:: Copy your connection string.
+            .. tabs::
 
-      Click the button on the right of the connection string to copy it to
-      your clipboard, as shown in the following screenshot:
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_java.png
-         :alt: The connection string copy button in the Atlas UI
+                  .. code-block:: powershell
 
-   .. step:: Update the password placeholder.
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      Save this file to a safe location for use in the next step.
+                  .. code-block:: powershell
 
-After completing these steps, you have a connection string that
-contains your database username and password.
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-Run a Sample Query
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
+
+            .. tip::
+
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
+
+         .. step:: Clone the sample application.
+
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
+
+            .. code-block:: powershell
+
+               git clone https://github.com/mongodb/docs-get-started
+
+         .. step:: Install dependencies.
+
+            Navigate into the project directory and compile the
+            application to download its dependencies:
+
+            .. code-block:: powershell
+
+               cd docs-get-started/java/hello-world
+               mvn compile
+
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory
+with the driver dependencies installed.
+
+Connect to MongoDB
 ------------------
 
-.. facet::
-   :name: genre
-   :values: tutorial
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-.. meta::
-   :keywords: test connection, runnable, code example
+.. code-block:: none
 
-After retrieving the connection string for your MongoDB Atlas deployment,
-you can connect to the deployment from your Java application and query
-the Atlas sample datasets.
+   mvn compile exec:java
 
-.. procedure::
-   :style: connected
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then queries
+the collection and prints one matching document:
 
-   .. step:: Create your Java application file.
+.. code-block:: none
+   :copyable: false
 
-      In your project's base package directory, create a file called
-      ``QuickStart.java``. Copy and paste the following code into this file,
-      which queries the ``movies`` collection in the ``sample_mflix`` database:
+   {"_id": {"$oid": "..."}, "name": "Wireless Mouse", "category": "Electronics", "price": {"$numberDecimal": "24.99"}, "tags": ["wireless", "usb", "ergonomic"]}
 
-      .. literalinclude:: includes/code-examples/tested/java/driver-sync/getStarted/GetStarted.snippet.example.java
-         :language: java
-         :start-after: begin QuickStart
-         :end-before: end QuickStart
-         :dedent:
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
 
-   .. step:: Assign the connection string.
-
-      Replace the ``<connection string uri>`` placeholder with the connection string
-      that you copied from the :ref:`java-get-started-connection-string` step of this
-      guide.
-      
-   .. step:: Run your Java application.
-
-      Run your application in your IDE or your shell. Your output
-      contains details about the retrieved movie document:
-
-      .. include:: /includes/get-started/query-output.rst
-
-      .. include:: /includes/get-started/jdk-tls-issue.rst
-
-After you complete these steps, you have a Java application that
-connects to your MongoDB deployment, runs a query on the sample
-data, and returns a matching document.
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _java-get-started-next-steps:
 
@@ -258,16 +250,16 @@ Next Steps
 
 Congratulations on completing the tutorial!
 
+In this tutorial, you created a {+driver+} application that
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
+
+Learn more about the {+driver-short+} from the following resources:
+
+- Learn how to insert documents in the :ref:`<java-fundamentals-insert>` section.
+- Learn how to find documents in the :ref:`<java-query>` section.
+- Learn how to update documents in the :ref:`<java-fundamentals-change-document>` section.
+- Learn how to delete documents in the :ref:`<java-fundamentals-delete>` section.
+
 .. include:: /includes/get-started/quickstart-troubleshoot.rst
-
-In this tutorial, you created a {+driver-short+} application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query. 
-
-You can continue to develop your sample application by 
-visiting the following guides:
-
-- :ref:`java-db-coll`: Learn more about interacting with
-  MongoDB databases and collections.
-- :ref:`java-integrations`: Learn about the third-party
-  integrations that you can use with the {+driver-short+}.

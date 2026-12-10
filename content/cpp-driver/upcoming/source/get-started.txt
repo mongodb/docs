@@ -15,342 +15,360 @@ Get Started with the C++ Driver
    :values: tutorial
 
 .. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the C++ driver.
+   :description: Learn how to create a C++ application that connects to a MongoDB Atlas deployment by using the MongoDB C++ Driver, then insert sample data and run a query.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-The {+driver-long+} is a C++ package that you can use to connect to MongoDB and
-interact with data stored in your deployment. This guide shows you how to create an
-application that uses the {+driver-short+} to connect to a MongoDB cluster hosted on
-MongoDB Atlas and query data in your cluster.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a synchronous API that you can use to
+connect to and communicate with MongoDB from your {+language+}
+application.
+
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
 .. tip::
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas
-   deployment by following the steps in this guide.
-
-Follow this guide to connect a sample C++ application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _cpp-quick-start-download-and-install:
+.. _cpp-quick-start-create-deployment:
+.. _cpp-quick-start-connection-string:
 
 Download and Install
 --------------------
 
-.. procedure::
-   :style: connected
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-   .. step:: Install all dependencies.
+   .. selected-content::
+      :selections: macos
 
-      Before you begin this tutorial, ensure you have the following dependencies
-      installed in your development environment:
+      .. procedure::
+         :style: connected
 
-      - Compiler that supports C++17, such as `GCC <https://gcc.gnu.org/install/>`__, `Clang <https://clang.llvm.org/>`__,
-        or `Visual Studio <https://visualstudio.microsoft.com/>`__
-      - `CMake <https://cmake.org/>`__ v3.15 or later
-      - `pkg-config <https://www.freedesktop.org/wiki/Software/pkg-config/>`__
+         .. step:: Install prerequisites.
 
-      .. note:: Pre-C++17 Configurations
+            Ensure that you have the following components installed
+            in your development environment:
 
-         Although C++11 is the minimum supported language version, this tutorial
-         configures the {+driver-short+} to use the C++17 standard library
-         as recommended by the :ref:`cpp-polyfill-config` section. If you want to install
-         the driver for pre-C++17 configurations, set the ``CMAKE_CXX_STANDARD``
-         configuration option to your C++ version. Then, the driver will automatically use
-         bsoncxx library polyfill implementations for required C++17 features.
+            .. tabs::
 
-   .. step:: Download the {+driver-short+}.
+               .. tab:: macOS
+                  :tabid: macos
 
-      To download the latest version of the {+driver-short+} from the ``mongo-cxx-driver`` Github
-      repository, run the following commands in your shell from your working directory:
+                  - `CMake 3.15 or later <https://cmake.org/download/>`__
+                  - A C++17-compatible compiler
+                  - `Homebrew <https://brew.sh/>`__
+                  - `Atlas CLI
+                    <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+                    1.52.0 or later
 
-      .. code-block:: bash
+               .. tab:: Linux
+                  :tabid: linux
 
-         curl -OL https://github.com/mongodb/mongo-cxx-driver/releases/download/r{+full-version+}/mongo-cxx-driver-r{+full-version+}.tar.gz
-         tar -xzf mongo-cxx-driver-r{+full-version+}.tar.gz
-         cd mongo-cxx-driver-r{+full-version+}/build
+                  - `CMake 3.15 or later <https://cmake.org/download/>`__
+                  - A C++17-compatible compiler
+                  - `vcpkg <https://github.com/microsoft/vcpkg>`__
+                  - `Atlas CLI
+                    <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+                    1.52.0 or later
 
-   .. step:: Configure the driver for installation.
+         .. step:: Set your connection string.
 
-      Select the tab corresponding to your operating system and run following command from your
-      ``mongo-cxx-driver-r{+full-version+}/build`` directory:
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      .. tabs::
+            Select the tab for your deployment type, and then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-          .. tab:: macOS / Linux
-             :tabid: configure-mac-linux
+            .. tabs::
 
-             .. code-block:: bash
+               .. tab:: Local Deployment
+                  :tabid: local
 
-                cmake ..                                \
-                    -DCMAKE_BUILD_TYPE=Release          \
-                    -DCMAKE_CXX_STANDARD=17
+                  .. code-block:: bash
 
-             This command instructs CMake to install ``mongocxx`` into the ``/usr/local`` directory.
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-          .. tab:: Windows
-             :tabid: configure-windows
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-             .. code-block:: bash
+                  .. code-block:: bash
 
-                'C:\<path>\cmake.exe' .. \
-                    -G "Visual Studio <version> <year>" -A "x64"         \
-                    -DCMAKE_CXX_STANDARD=17                     \
-                    -DCMAKE_INSTALL_PREFIX=C:\mongo-cxx-driver  \
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-             This command instructs CMake to install ``mongocxx`` into the ``C:\mongo-cxx-driver``
-             directory. Replace the following placeholder values:
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-             - ``<path>``: The path to your CMake executable
-             - ``<version>``: Your Visual Studio version number
-             - ``<year>``: The year corresponding to your Visual Studio version
+            .. tip::
 
-   .. step:: Build and install the driver.
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-      Select the tab corresponding to your operating system and run following commands to install
-      the driver:
+         .. step:: Clone the sample application.
 
-      .. tabs::
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
 
-          .. tab:: macOS / Linux
-             :tabid: configure-mac-linux
+            .. code-block:: bash
 
-             .. code-block:: bash
+               git clone https://github.com/mongodb/docs-get-started
 
-                cmake --build .
-                sudo cmake --build . --target install
+         .. step:: Install the C++ driver.
 
-          .. tab:: Windows
-             :tabid: configure-windows
+            This project requires the {+driver-short+} version 4.4
+            or later. Install it by using your platform's package
+            manager:
 
-             .. code-block:: bash
+            .. tabs::
 
-                cmake --build . --config Release
-                cmake --build . --config Debug
-                cmake --install . --config Release
-                cmake --install . --config Debug
+               .. tab:: macOS
+                  :tabid: macos
 
-             .. note:: Windows Build Configurations
+                  On macOS, install the {+driver-short+} with
+                  `Homebrew <https://brew.sh/>`__:
 
-                To avoid Windows linker errors due to conflicting build configurations,
-                the preceding commands build and install both the ``Release`` and ``Debug``
-                configurations. To learn more about these configurations, see :ref:`cpp-shared-lib-msvc`
-                in the API and ABI Versioning guide.
+                  .. code-block:: bash
 
-After you complete these steps, you have the {+driver-short+} installed
-on your machine.
+                     brew install mongo-cxx-driver
 
-.. _cpp-quick-start-create-deployment:
+               .. tab:: Linux
+                  :tabid: linux
 
-Create a MongoDB Deployment
----------------------------
+                  On most Linux distributions, the packaged version
+                  of the {+driver-short+} is too old for this sample
+                  application. Use vcpkg to install the version
+                  pinned in the sample application's manifest,
+                  replacing ``<vcpkg root>`` with your vcpkg
+                  installation path:
 
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+                  .. code-block:: bash
 
-.. procedure::
-   :style: connected
+                     cd docs-get-started/cpp/hello-world
+                     <vcpkg root>/vcpkg install
+            .. note::
 
-   .. step:: Create a Free MongoDB deployment on Atlas.
+               MongoDB doesn't maintain the Homebrew and vcpkg
+               packages, so they might not include the latest
+               release. To build the latest version of the
+               {+driver-short+} from source, see
+               :ref:`cpp-installation-advanced`.
 
-      Complete the `MongoDB Get Started <https://www.mongodb.com/docs/get-started/?language=cpp>`__
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
+         .. step:: Configure and build the application.
 
-   .. step:: Save your credentials.
+            .. tabs::
 
-      After you create your database user, save that user's
-      username and password to a safe location for use in an upcoming step.
+               .. tab:: macOS
+                  :tabid: macos
 
-After you complete these steps, you have a new free cluster on Atlas,
-database user credentials, and sample data loaded into your database.
+                  Navigate into the project directory, and then
+                  configure and build the application:
 
-.. _cpp-quick-start-connection-string:
+                  .. code-block:: bash
 
-Create a Connection String
---------------------------
+                     cd docs-get-started/cpp/hello-world
+                     cmake -S . -B build
+                     cmake --build build
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+               .. tab:: Linux
+                  :tabid: linux
 
-The connection string includes the hostname or IP address and
-port of your deployment, the authentication mechanism, user credentials
-when applicable, and connection options.
+                  Run the following commands to include the vcpkg
+                  toolchain file. This allows CMake to locate the
+                  driver. Replace ``<vcpkg root>`` with your vcpkg
+                  installation path.
 
-To connect to an instance or deployment not hosted on Atlas, see the
-:ref:`cpp-connection-targets` guide.
+                  .. code-block:: bash
 
-.. procedure::
-   :style: connected
+                     cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg root>/scripts/buildsystems/vcpkg.cmake
+                     cmake --build build
 
-   .. step:: Find your MongoDB Atlas connection string.
+   .. selected-content::
+      :selections: windows
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <cpp-quick-start-create-deployment>`,
-      log into your Atlas account and navigate to the :guilabel:`Clusters`
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect`
-      button for your new deployment.
+      .. procedure::
+         :style: connected
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+         .. step:: Install prerequisites.
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+            Ensure that you have the following components installed
+            in your development environment:
 
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` section and select
-      "C++" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
+            - `CMake 3.15 or later <https://cmake.org/download/>`__
+            - A C++17-compatible compiler
+            - `vcpkg <https://github.com/microsoft/vcpkg>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+         .. step:: Set your connection string.
 
-   .. step:: Copy your connection string.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      Click the button on the right of the connection string to copy it
-      to your clipboard, as shown in the following screenshot:
+            Select the tab for your deployment type, and then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_cpp.png
-         :alt: The copy button next to the connection string in the Atlas UI
+            .. tabs::
 
-   .. step:: Update the password placeholder.
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
+                  .. code-block:: powershell
 
-      Save this file to a safe location for use in the next step.
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-After completing these steps, you have a connection string that
-corresponds to your Atlas cluster.
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
+
+                  .. code-block:: powershell
+
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
+
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
+
+            .. tip::
+
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
+
+         .. step:: Clone the sample application.
+
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
+
+            .. code-block:: powershell
+
+               git clone https://github.com/mongodb/docs-get-started
+
+         .. step:: Install the C++ driver.
+
+            Use vcpkg to install the {+driver-short+}, replacing
+            ``<vcpkg root>`` with your vcpkg installation path:
+
+            .. code-block:: powershell
+
+               cd docs-get-started/cpp/hello-world
+               <vcpkg root>/vcpkg install
+            .. note::
+
+               MongoDB doesn't maintain the vcpkg package, so it
+               might not include the latest release. To build
+               the latest version of the {+driver-short+} from
+               source, see :ref:`cpp-installation-advanced`.
+
+         .. step:: Configure and build the application.
+
+            Run the following commands to include the vcpkg
+            toolchain file. This allows CMake to locate the driver.
+            Replace ``<vcpkg root>`` with your vcpkg installation
+            path.
+
+            .. code-block:: powershell
+
+               cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg root>/scripts/buildsystems/vcpkg.cmake
+               cmake --build build --config Release
+
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and the sample application
+built.
 
 .. _cpp-quick-start-connect-to-mongodb:
 
-Run a Sample Query
+Connect to MongoDB
 ------------------
 
-.. facet::
-   :name: genre
-   :values: tutorial
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-.. meta::
-   :keywords: test connection, runnable, code example
+.. tabs::
 
-.. procedure::
-   :style: connected
-
-   .. step:: Create a project directory.
-
-      From your root directory, run the following command in your shell to create a directory called
-      ``cpp-quickstart`` for this project:
-
-      .. code-block:: bash
-
-         mkdir cpp-quickstart
-
-      Run the following commands to create a ``quickstart.cpp`` application file in the ``cpp-quickstart``
-      directory:
-
-      .. code-block:: bash
-
-         cd cpp-quickstart
-         touch quickstart.cpp
-
-   .. step:: Create your {+driver-short+} application.
-
-      Copy and paste the following code into the ``quickstart.cpp`` file, which queries
-      the ``movies`` collection in the ``sample_mflix`` database:
-
-      .. literalinclude:: /shared/drivers-get-started/cpp/get-started-connect.cpp
-         :language: cpp
-         :dedent:
-
-   .. step:: Assign the connection string.
-
-      Replace the ``<connection string>`` placeholder with the
-      connection string that you copied from the :ref:`cpp-quick-start-connection-string`
-      step of this guide.
-
-   .. step:: Run your C++ application.
-
-      In your shell, run the following commands to compile and run this application:
+   .. tab:: macOS / Linux
+      :tabid: macos-linux
 
       .. code-block:: none
 
-         c++ --std=c++17 quickstart.cpp $(pkg-config --cflags --libs libmongocxx) -o ./app.out
-         ./app.out
+         ./build/hello-world
 
-      .. tip::
-
-         MacOS users might see the following error after running the preceding commands:
-
-         .. code-block:: bash
-            :copyable: false
-
-            dyld[54430]: Library not loaded: @rpath/libmongocxx._noabi.dylib
-
-         To resolve this error, use the ``-Wl,-rpath`` linker option to set the ``@rpath``, as shown
-         in the following code:
-
-         .. code-block:: none
-
-            c++ --std=c++17 quickstart.cpp -Wl,-rpath,/usr/local/lib/ $(pkg-config --cflags --libs libmongocxx) -o ./app.out
-            ./app.out
-
-      The command line output contains details about the retrieved movie
-      document:
+   .. tab:: Windows
+      :tabid: windows
 
       .. code-block:: none
-         :copyable: false
 
-         { "_id" : { "$oid" : "573a1399f29313caabceeb20" },
-         "plot" : "Two imprisoned men bond over a number of years, finding solace
-         and eventual redemption through acts of common decency.",
-         ...
-         "title" : "The Shawshank Redemption",
-         ...
+         ./build/Release/hello-world.exe
 
-      If you encounter an error or if your application prints ``"No result found"``,
-      ensure that you specified the proper connection string in the ``quickstart.cpp``
-      file and that you loaded the sample data.
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then queries
+the collection and prints one matching document:
 
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
+.. code-block:: none
+   :copyable: false
+
+   { "_id" : { "$oid" : "..." }, "name" : "Wireless Mouse", "category" : "Electronics", "price" : { "$numberDecimal" : "24.99" }, "tags" : [ "wireless", "usb", "ergonomic" ] }
+
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
+
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _cpp-quick-start-next-steps:
 
 Next Steps
 ----------
 
-.. facet::
-   :name: genre
-   :values: reference
+Congratulations on completing the tutorial!
 
-.. meta::
-   :keywords: learn more
+In this tutorial, you created a {+language+} application that
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
-Congratulations on completing the quick start tutorial!
+Learn more about the {+driver-short+} from the following resources:
+
+- Learn how to perform read operations in the
+  :ref:`<cpp-retrieve>` guide.
+- Learn how to perform insert operations in the
+  :ref:`<cpp-write-insert>` guide.
+- Learn how to perform update operations in the
+  :ref:`<cpp-write-update>` guide.
 
 .. include:: /includes/get-started/troubleshoot.rst
-
-In this tutorial, you created a C++ application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
-
-Learn more about {+driver-short+} from the following resources:
-
-- Learn how to perform read operations in the :ref:`<cpp-retrieve>` guide.
-
-- Learn how to perform insert operations in the :ref:`<cpp-write-insert>` guide.
-
-- Learn how to perform update operations in the :ref:`<cpp-write-update>` guide.

@@ -13,310 +13,254 @@ Get Started with the Kotlin Sync Driver
 .. facet::
    :name: genre
    :values: tutorial
- 
+
 .. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the Kotlin Sync driver.
+   :description: Learn how to create a Kotlin application that connects to a MongoDB Atlas deployment by using the official Kotlin Sync driver, then run a query on your data.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-You can use the {+driver-short+} to connect to and communicate with
-MongoDB. This guide shows you how to create an application that uses
-the {+driver-short+} to connect to a MongoDB cluster hosted on
-MongoDB Atlas and interact with data.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a synchronous API that you can use to
+connect to and communicate with MongoDB from your {+language+}
+application.
 
-.. tip:: 
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official MongoDB drivers <>`.
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas 
-   deployment by following the steps in this guide.
+.. tip::
 
-Follow this guide to connect a sample {+language+} application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see the :driver:`list of official MongoDB drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
+.. _kotlin-sync-download-and-install:
 .. _kotlin-sync-download-install:
 
 Download and Install
 --------------------
 
-This section demonstrates how to create a project and add the
-{+driver-short+} dependencies by using `Gradle <https://gradle.org/>`__
-or `Maven <https://maven.apache.org/>`__.
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-.. procedure::
-   :style: connected
+   .. selected-content::
+      :selections: macos
 
-   .. step:: Create a {+language+} project.
+      .. procedure::
+         :style: connected
 
-      First, make sure that your system has {+language+} installed and
-      running on JDK 1.8 or later.
+         .. step:: Install prerequisites.
 
-      We recommend that you use an integrated development
-      environment (IDE) such as IntelliJ IDEA or Eclipse IDE to
-      configure Gradle or Maven to build and run your project.
+            Ensure that you have the following components installed in
+            your development environment:
 
-      .. tip::
-      
-         If you are not using an IDE, see the
-         `Creating New Gradle Builds
-         <https://guides.gradle.org/creating-new-gradle-builds/>`__ guide 
-         or the `Building Maven
-         <https://maven.apache.org/guides/development/guide-building-maven.html>`__ guide
-         for more information on how to set up your project.
+            - `JDK 17 or later <https://www.oracle.com/java/technologies/downloads/>`__
+            - `Apache Maven <https://maven.apache.org/download.cgi>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      For more information on getting started with
-      {+language+} and creating your first project, see `Get started with Kotlin/JVM
-      <{+kotlin-docs+}/docs/jvm-get-started.html>`__ in the {+language+}
-      language documentation.
+         .. step:: Set your connection string.
 
-   .. step:: Add the Driver Bill of Materials.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      .. _kotlin-sync-get-started-install-bom:
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      .. sharedinclude:: dbx/jvm/bom.rst
+            .. tabs::
 
-         .. replacement:: gradle-filename
+               .. tab:: Local Deployment
+                  :tabid: local
 
-            ``build.gradle.kts``
+                  .. code-block:: bash
 
-   .. step:: Add MongoDB as a dependency.
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-      If you are using Gradle to manage your
-      packages, add the following entry to your ``build.gradle.kts``
-      dependencies list:
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      .. include:: /includes/kotlin-sync-driver-gradle-versioned.rst
+                  .. code-block:: bash
 
-      If you are using Maven to manage your
-      packages, add the following entry to your ``pom.xml`` dependencies list:
-      
-      .. include:: /includes/kotlin-sync-driver-maven-versioned.rst
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-      Because you installed the BOM, you can omit a version in the
-      {+driver-short+} dependency entry. The version you specify in the
-      BOM determines the dependency versions to install.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-      After you configure your dependencies, ensure that they are
-      available to your project by running the dependency manager and
-      refreshing the project in your IDE.
-      
-   .. step:: Add the serialization library dependencies.
+            .. tip::
 
-      To enable the driver to convert between {+language+} objects and BSON, the
-      data format for documents in MongoDB, you must also add one or both of the
-      following serialization packages to your application:
-      
-      - ``bson-kotlinx`` *(Recommended)*
-      - ``bson-kotlin``
-      
-      If you are using Gradle to manage your packages, add one of the following
-      entries to your ``build.gradle.kts`` dependencies list: 
-      
-      .. include:: /includes/serialization-libs-gradle-versioned.rst
-      
-      If you are using Maven to manage your packages, add one of the following
-      entries to your ``pom.xml`` dependencies list:
-      
-      .. include:: /includes/serialization-libs-maven-versioned.rst
-      
-      After you configure your dependencies, ensure that they are available to your
-      project by running the dependency manager and refreshing the
-      project in your IDE.
-      
-      To learn more about these packages, see :ref:`kotlin-sync-serialization`.
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-After you complete these steps, you have a new project directory
-and the driver dependencies installed.
+         .. step:: Clone the sample application.
 
-.. _kotlin-sync-get-started-create-deployment:
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
 
-Create a MongoDB Deployment
----------------------------
+            .. code-block:: bash
 
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+               git clone https://github.com/mongodb/docs-get-started
 
-.. procedure::
-   :style: connected
+         .. step:: Install dependencies.
 
-   .. step:: Create a free MongoDB deployment in Atlas.
+            Navigate into the project directory and compile the
+            application to download its dependencies:
 
-      Complete the MongoDB :ref:`Get Started <unified-get-started>`
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
-      
-   .. step:: Save your credentials.
+            .. code-block:: bash
 
-      After you create your database user, save the user's 
-      username and password to a safe location for use in an upcoming step.
-  
-After you complete these steps, you have a new free cluster
-on Atlas, database user credentials, and sample data loaded
-in your database.
+               cd docs-get-started/kotlin-sync/hello-world && mvn compile
 
-.. _kotlin-sync-get-started-connection-string:
+   .. selected-content::
+      :selections: windows
 
-Create a Connection String
---------------------------
+      .. procedure::
+         :style: connected
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+         .. step:: Install prerequisites.
 
-The connection string includes the hostname or IP address and 
-port of your deployment, the authentication mechanism, user credentials 
-when applicable, and connection options.
+            Ensure that you have the following components installed in
+            your development environment:
 
-To connect to an instance or deployment not hosted on Atlas, see the :ref:`kotlin-sync-connection-targets` guide.
+            - `JDK 17 or later <https://www.oracle.com/java/technologies/downloads/>`__
+            - `Apache Maven <https://maven.apache.org/download.cgi>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-.. procedure::
-   :style: connected
+         .. step:: Set your connection string.
 
-   .. step:: Find your MongoDB Atlas connection string.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <kotlin-sync-get-started-create-deployment>`,
-      log into your Atlas account and navigate to the :guilabel:`Clusters` 
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect` 
-      button for your new deployment.
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+            .. tabs::
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      Click the :guilabel:`Drivers` button under the
-      :guilabel:`Connect to your application` section and select
-      "Kotlin" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
-      
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+                  .. code-block:: powershell
 
-   .. step:: Copy your connection string.
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-      Click the button on the right of the connection string to copy it to
-      your clipboard as shown in the following screenshot:
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_kotlin.png
-         :alt: The connection string copy button in the Atlas UI
+                  .. code-block:: powershell
 
-   .. step:: Update the password placeholder.
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's 
-      password. The connection string is already populated with your database
-      user's username.
-      
-      Save this file to a safe location for use in the next step.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-After completing these steps, you have a connection string that
-contains your database username and password.
+            .. tip::
+
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
+
+         .. step:: Clone the sample application.
+
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
+
+            .. code-block:: powershell
+
+               git clone https://github.com/mongodb/docs-get-started
+
+         .. step:: Install dependencies.
+
+            Navigate into the project directory and compile the
+            application to download its dependencies:
+
+            .. code-block:: powershell
+
+               cd docs-get-started/kotlin-sync/hello-world
+               mvn compile
+
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory
+with the driver dependencies installed.
 
 .. _kotlin-sync-connect-to-mongodb:
-.. _kotlin-sync-run-sample-query:
 
-Run a Sample Query
+Connect to MongoDB
 ------------------
 
-.. procedure::
-   :style: connected
+From the ``hello-world`` directory, run the following
+command to start the application:
 
-   .. step:: Create the application file.
-    
-      Create a file called ``DemoDataClassExample.kt`` in your project.
+.. code-block:: none
 
-      Copy the following sample code into the file and replace the value of
-      the ``<connection URI string>`` placeholder with your MongoDB
-      Atlas connection string that you saved in the preceding step.
+   mvn compile exec:java
 
-      .. literalinclude:: /shared/drivers-get-started/kotlin-sync/get-started-connect.kt
-         :language: kotlin
-         :caption: DemoDataClassExample.kt
+When you run the application, it inserts a few sample product documents
+into the ``get_started.products`` collection, and then queries the
+collection and prints one matching document:
 
-      .. note::
-      
-         This example uses a {+language+} data class to model MongoDB data.
+.. code-block:: none
+   :copyable: false
 
-   .. step:: Run the application.
+   {"_id": {"$oid": "..."}, "name": "Wireless Mouse", "category": "Electronics", "price": {"$numberDecimal": "24.99"}, "tags": ["wireless", "usb", "ergonomic"]}
 
-      When you run the application, it prints the details
-      of a movie document that matches the query, as shown in the
-      following output:
+If you encounter an error or see no output, verify that you set the
+``MONGODB_URI`` environment variable correctly.
 
-      .. code-block:: none
-         :copyable: false
-         
-         Movie(title=Before Sunrise, year=1995, directors=[Richard Linklater])
-
-      If you don't see any output or receive an error, check whether you
-      included the proper connection string in your application. Also, confirm
-      that you successfully loaded the sample dataset into your MongoDB Atlas cluster.
-
-      After completing this step, you have a working application that uses
-      the {+driver-short+} to connect to your MongoDB cluster, run a query on the
-      sample data, and print out the result.
-
-   .. step:: Use the Document class to model data (alternative).
-
-      The preceding step demonstrates how to run a query on a sample
-      collection to retrieve data by using a {+language+} data class. This section
-      shows how to use the `Document <https://mongodb.github.io/mongo-java-driver/{+version-number+}/apidocs/bson/org/bson/Document.html>`__
-      class to store and retrieve data from MongoDB.
-
-      In a file called ``DemoDocumentExample.kt``, paste the following sample
-      code to run a query on your sample dataset in MongoDB Atlas. Replace the
-      value of the ``<connection URI string>`` placeholder with your
-      MongoDB Atlas connection string:
-
-      .. literalinclude:: /includes/get-started/DemoDocumentExample.kt
-         :caption: DemoDocumentExample.kt
-         :language: kotlin
-
-      When you run the application, it prints the details
-      of a movie document that matches the query, as shown in the
-      following output:
-
-      .. code-block:: none
-         :copyable: false
-      
-         Document{{_id=..., plot=A young man and woman ..., genres=[Drama, Romance], ...}}
-
-      If you don't see any output or receive an error, check whether you
-      included the proper connection string in your application. Also, confirm
-      that you successfully loaded the sample dataset into your MongoDB
-      Atlas cluster.
-
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
-
-.. tip:: Data Classes
-
-   To learn more about using data classes to store and retrieve data,
-   see the :ref:`kotlin-sync-data-format-data-classes` guide.
+After you complete these steps, you have a working application. The
+application uses the driver to connect to your MongoDB deployment,
+insert sample data, query it, and print the result.
 
 .. _kotlin-sync-get-started-next-steps:
+.. _kotlin-sync-next-steps:
 
 Next Steps
 ----------
 
 Congratulations on completing the tutorial!
 
-.. include:: /includes/get-started/quickstart-troubleshoot.rst
-
-In this tutorial, you created a {+language+} application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+In this tutorial, you created a {+language+} application that connects
+to a MongoDB deployment hosted on MongoDB Atlas. The application inserts
+sample data, retrieves a document that matches a query, and prints the
+result.
 
 Learn more about the {+driver-short+} from the following resources:
 
-- Learn how to perform read operations in the :ref:`<kotlin-sync-read>` section.
+- Learn how to perform read operations in the :ref:`<kotlin-sync-read>`
+  section.
 
-- Learn how to perform write operations in the :ref:`<kotlin-sync-write>` section.
+- Learn how to perform write operations in the :ref:`<kotlin-sync-write>`
+  section.
+
+.. include:: /includes/get-started/quickstart-troubleshoot.rst

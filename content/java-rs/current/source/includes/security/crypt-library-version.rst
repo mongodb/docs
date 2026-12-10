@@ -9,7 +9,7 @@ is compatible with ``mongodb-crypt`` v{+full-version+}.
 
    .. replacement:: installation-guide
 
-      :ref:`Add the Driver Bill of Materials <java-rs-get-started-install-bom>` step of the Download and Install guide.
+      :ref:`Add the Driver Bill of Materials <java-rs-install-bom>` section.
 
 Select from the following :guilabel:`Maven` and
 :guilabel:`Gradle` tabs to see how to add the ``mongodb-crypt``

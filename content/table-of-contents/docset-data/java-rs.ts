@@ -16,34 +16,6 @@ const tocData: TocItem[] = [
         label: 'Get Started',
         contentSite: 'java-rs',
         url: '/docs/languages/java/reactive-streams-driver/:version/getting-started',
-        collapsible: true,
-        items: [
-          {
-            label: 'Download & Install',
-            contentSite: 'java-rs',
-            url: '/docs/languages/java/reactive-streams-driver/:version/get-started/download-and-install',
-          },
-          {
-            label: 'Create a Deployment',
-            contentSite: 'java-rs',
-            url: '/docs/languages/java/reactive-streams-driver/:version/get-started/create-a-deployment',
-          },
-          {
-            label: 'Create a Connection String',
-            contentSite: 'java-rs',
-            url: '/docs/languages/java/reactive-streams-driver/:version/get-started/create-a-connection-string',
-          },
-          {
-            label: 'Run a Sample Query',
-            contentSite: 'java-rs',
-            url: '/docs/languages/java/reactive-streams-driver/:version/get-started/run-sample-query',
-          },
-          {
-            label: 'Next Steps',
-            contentSite: 'java-rs',
-            url: '/docs/languages/java/reactive-streams-driver/:version/get-started/next-steps',
-          },
-        ],
       },
       {
         label: 'Connect',

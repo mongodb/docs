@@ -15,243 +15,238 @@ Get Started with the {+driver-short+}
    :values: tutorial
 
 .. meta::
-   :description: Connect your .NET application to a MongoDB Atlas cluster using the .NET/C# driver, and run queries on sample data.
+   :description: Learn how to create a C# application that connects to a MongoDB Atlas deployment by using the official .NET/C# driver, then run a query.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-The {+driver-short+} is a NuGet package that you can use to connect
-to and communicate with MongoDB. This guide shows you how to create an
-application that uses the {+driver-short+} to connect to a MongoDB cluster hosted on
-MongoDB Atlas.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a NuGet package that you can use to
+connect to and communicate with MongoDB.
+
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
 .. tip::
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas
-   deployment by following the steps in this guide.
-
-Follow this guide to connect a sample {+language+} application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _csharp-get-started-download-driver:
-
-Download the {+driver-short+}
-----------------------------
-
-.. procedure::
-   :style: connected
-
-   .. step:: Create a project directory.
-
-      In your shell, run the following commands to create a
-      directory called ``csharp-quickstart`` and initialize a {+framework+} project for
-      a new console application:
-
-      .. code-block:: bash
-
-         mkdir csharp-quickstart
-         cd csharp-quickstart
-         dotnet new console
-
-   .. step:: Install the {+driver-short+}.
-
-      Run the following command to install the current version of the {+driver-short+}
-      as a dependency of your project:
-
-      .. code-block:: bash
-
-         dotnet add package MongoDB.Driver
-
-After you complete these steps, you have a new {+framework+} project
-and the {+driver-short+} installed.
-
 .. _csharp-get-started-deploy-cluster:
-
-Deploy a MongoDB Atlas Cluster
-------------------------------
-
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
-
-.. procedure::
-   :style: connected
-
-   .. step:: Create a free MongoDB deployment on Atlas.
-
-      Complete the `MongoDB Get Started <https://www.mongodb.com/docs/get-started/?language=csharp>`__
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
-
-   .. step:: Save your credentials.
-
-      After you create your database user, save that user's
-      username and password to a safe location for use in an upcoming step.
-
-After you complete these steps, you have a new free cluster on Atlas,
-database user credentials, and sample data loaded in your database.
-
 .. _csharp-get-started-connection-string:
 
-Create a Connection String
---------------------------
+Download and Install
+--------------------
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-The connection string includes the hostname or IP address and
-port of your deployment, the authentication mechanism, user credentials
-when applicable, and connection options.
+   .. selected-content::
+      :selections: macos
 
-.. tip::
+      .. procedure::
+         :style: connected
 
-   To connect to a self-managed (non-Atlas) deployment, see
-   :ref:`csharp-connect-to-mongodb`.
+         .. step:: Install prerequisites.
 
-.. procedure::
-   :style: connected
+            Ensure that you have the .NET SDK 10.0 or later installed
+            in your development environment.
 
-   .. step:: Find your MongoDB Atlas connection string.
+            To learn how to install the .NET SDK, see
+            `Download .NET <https://dotnet.microsoft.com/download>`__
+            in the Microsoft documentation.
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <csharp-get-started-deploy-cluster>`,
-      log into your Atlas account and navigate to the :guilabel:`Clusters`
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect`
-      button for your new deployment.
+            Also ensure that you have the `Atlas CLI
+            <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+            1.52.0 or later installed.
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+         .. step:: Set your connection string.
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      Click the :guilabel:`Drivers` button under the
-      :guilabel:`Connect to your application` section and select
-      "C# / .NET" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+            .. tabs::
 
-   .. step:: Copy your connection string.
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      Click the button on the right of the connection string to copy it to
-      your clipboard as shown in the following screenshot:
+                  .. code-block:: bash
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_csharp.png
-         :alt: The connection string copy button in the Atlas UI
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-   .. step:: Update the password placeholder.
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
+                  .. code-block:: bash
 
-      Save this file to a safe location for use in the next step.
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-   .. step:: Set an environment variable.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-      In your shell, run the following code to save your MongoDB
-      :ref:`connection string <csharp-connect-to-mongodb>` to an
-      environment variable. Replace ``<your MongoDB URI>`` with the connection
-      string that you saved to a file in the previous step.
+            .. tip::
 
-      .. code-block:: bash
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-         export MONGODB_URI="<your MongoDB URI>"
+         .. step:: Clone the sample application.
 
-      .. note:: PowerShell
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-         If you're using Microsoft PowerShell, run the following command instead:
+            .. code-block:: bash
 
-         .. code-block:: bash
+               git clone https://github.com/mongodb/docs-get-started
 
-            set MONGODB_URI="<your MongoDB URI>"
+         .. step:: Install dependencies.
 
-      Storing your credentials in an environment variable is safer than hardcoding them
-      in your source code.
+            Navigate into the project directory and install
+            dependencies:
 
-After completing these steps, you have a connection string that
-contains your database username and password.
+            .. code-block:: bash
+
+               cd docs-get-started/dotnet/hello-world && dotnet restore
+
+   .. selected-content::
+      :selections: windows
+
+      .. procedure::
+         :style: connected
+
+         .. step:: Install prerequisites.
+
+            Ensure that you have the .NET SDK 10.0 or later installed
+            in your development environment.
+
+            To learn how to install the .NET SDK, see
+            `Download .NET <https://dotnet.microsoft.com/download>`__
+            in the Microsoft documentation.
+
+            Also ensure that you have the `Atlas CLI
+            <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+            1.52.0 or later installed.
+
+         .. step:: Set your connection string.
+
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
+
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
+
+            .. tabs::
+
+               .. tab:: Local Deployment
+                  :tabid: local
+
+                  .. code-block:: powershell
+
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
+
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
+
+                  .. code-block:: powershell
+
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
+
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
+
+            .. tip::
+
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
+
+         .. step:: Clone the sample application.
+
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
+
+            .. code-block:: powershell
+
+               git clone https://github.com/mongodb/docs-get-started
+
+         .. step:: Install dependencies.
+
+            Navigate into the project directory and install
+            dependencies:
+
+            .. code-block:: powershell
+
+               cd docs-get-started/dotnet/hello-world
+               dotnet restore
+
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory
+with the driver dependencies installed.
 
 .. _csharp-get-started-run-sample-query:
 
-Run a Sample Query
+Connect to MongoDB
 ------------------
 
-.. procedure::
-   :style: connected
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-   .. step:: Create your {+lang-framework+} application.
+.. code-block:: none
 
-      Copy and paste the following code into the ``Program.cs`` file in your application.
-      You can choose to query documents by using a ``BsonDocument`` or a Plain Old CLR Object
-      (POCO). Select the corresponding tab to see an example of each approach:
+   dotnet run
 
-      .. tabs::
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then queries
+the collection and prints one matching document:
 
-         .. tab:: BsonDocument
-            :tabid: bsondocument
+.. code-block:: none
+   :copyable: false
 
-            .. literalinclude:: /code-examples/tested/csharp/driver/GetStarted/GetStartedBsonDocument.snippet.example.cs
-               :language: csharp
-               :copyable: true
+   { "_id" : { "$oid" : "..." }, "name" : "Wireless Mouse", "category" : "Electronics", "price" : { "$numberDecimal" : "24.99" }, "tags" : ["wireless", "usb", "ergonomic"] }
 
-         .. tab:: POCO
-            :tabid: poco
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
 
-            .. literalinclude:: /code-examples/tested/csharp/driver/GetStarted/GetStartedPoco.snippet.example.cs
-               :language: csharp
-               :copyable: true
-
-      .. tip::
-
-         To learn more about using POCOs with the {+driver-short+},
-         see the :ref:`csharp-poco` guide.
-
-   .. step:: Run your application.
-
-      In your shell, run the following command to start this application:
-
-      .. code-block:: sh
-
-         dotnet run csharp-quickstart.csproj
-
-      The output includes details of the retrieved movie document. The following
-      shows the output for each approach:
-
-      .. tabs::
-
-         .. tab:: BsonDocument
-            :tabid: bsondocument
-
-            .. literalinclude:: /code-examples/tested/csharp/driver/GetStarted/get-started-bson-output.sh
-               :language: none
-               :copyable: false
-
-         .. tab:: POCO
-            :tabid: poco
-
-            .. literalinclude:: /code-examples/tested/csharp/driver/GetStarted/get-started-poco-output.sh
-               :language: none
-               :copyable: false
-
-      .. tip::
-
-         If you encounter an error or see no output, ensure that you specified the
-         proper connection string, and that you loaded the
-         sample data.
-
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _csharp-get-started-next-steps:
 
@@ -261,8 +256,9 @@ Next Steps
 Congratulations on completing the tutorial!
 
 In this tutorial, you created a {+language+} application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
 Learn more about the {+driver-short+} from the following resources:
 

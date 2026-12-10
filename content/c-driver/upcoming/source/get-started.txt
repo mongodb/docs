@@ -1,8 +1,8 @@
 .. _c-get-started:
 
-=============================
-Get Started with the C Driver
-=============================
+=====================================
+Get Started with the MongoDB C Driver
+=====================================
 
 .. contents:: On this page
    :local:
@@ -15,455 +15,344 @@ Get Started with the C Driver
    :values: tutorial
 
 .. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the C driver.
+   :description: Learn how to create a C application that connects to a MongoDB Atlas deployment by using the MongoDB C Driver, then insert sample data and run a query.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-The {+driver-long+} is a {+language+} library that you can use to connect to MongoDB and
-interact with data stored in your deployment. This guide shows you how to create an
-application that uses the {+driver-short+} to connect to a MongoDB cluster hosted on
-MongoDB Atlas and query data in your cluster.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a synchronous API that you can use to
+connect to and communicate with MongoDB from your {+language+}
+application.
+
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
 .. tip::
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas
-   deployment by following the steps in this guide.
-
-Follow this guide to connect a sample {+language+} application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _c-get-started-download-and-install:
+.. _c-get-started-create-deployment:
+.. _c-get-started-connection-string:
+.. _c-redhat-install:
 
 Download and Install
 --------------------
 
-Download the C Driver
-~~~~~~~~~~~~~~~~~~~~~
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-The {+driver-short+} consists of two libraries: ``libbson`` and
-``libmongoc``. In this guide, you will learn how to install ``libmongoc``,
-which comes bundled with ``libbson``.
+   .. selected-content::
+      :selections: macos
 
-You can install the {+driver-short+} by using
-a package manager, or by installing the libraries from source. Different Linux
-distributions install different versions of the driver when installed with a
-package manager. Because of this, you should check the version your distribution
-includes before installing the driver.
+      .. procedure::
+         :style: connected
 
-On RedHat Enterprise Linux (RHEL) distributions, you can check the version by
-running the following command in your shell:
+         .. step:: Install prerequisites.
 
-.. code-block:: bash
+            Ensure that you have the following components installed
+            in your development environment:
 
-   sudo dnf info mongo-c-driver-devel
+            .. tabs::
 
-On Debian-based distributions, you can check the version by running the
-following command in your shell:
+               .. tab:: macOS
+                  :tabid: macos
 
-.. code-block:: bash
+                  - `CMake 3.15 or later <https://cmake.org/download/>`__
+                  - A C11-compatible compiler
+                  - `Homebrew <https://brew.sh/>`__
+                  - `Atlas CLI
+                    <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+                    1.52.0 or later
 
-   apt-cache policy libmongoc-dev
+               .. tab:: Linux
+                  :tabid: linux
 
-If the version of the driver that is available is not the version you want, you
-can install the driver from source. To learn how to install the driver from source,
-see the :ref:`c-install-from-source` guide.
+                  - `CMake 3.15 or later <https://cmake.org/download/>`__
+                  - A C11-compatible compiler
+                  - `vcpkg <https://github.com/microsoft/vcpkg>`__
+                  - `Atlas CLI
+                    <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+                    1.52.0 or later
 
-To learn how to install the driver by using a package manager, select the tab corresponding to
-your operating system:
+         .. step:: Set your connection string.
 
-.. tabs::
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-   .. tab:: Linux
-      :tabid: install-linux
+            Select the tab for your deployment type, and then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      .. _c-redhat-install:
+            .. tabs::
 
-      RedHat Enterprise Linux Distributions
-      ``````````````````````````````````````
+               .. tab:: Local Deployment
+                  :tabid: local
 
-      You can install the driver on RedHat Enterprise Linux (RHEL)
-      distributions, version 7 or later, or distributions based on RHEL,
-      such as:
+                  .. code-block:: bash
 
-      - `CentOS <https://www.centos.org/>`__
-      - `Rocky Linux <https://rockylinux.org/>`__
-      - `AlmaLinux <https://almalinux.org/>`__
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-      Before you install the driver on a RHEL distribution, not including
-      Fedora, you must first enable the Extra Packages for Enterprise
-      Linux (EPEL) repository. You can enable the EPEL repository by
-      installing the ``epel-release`` package, as shown in the following
-      example:
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-      .. code-block:: bash
+                  .. code-block:: bash
 
-          yum install epel-release
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-      Then, you can install the {+driver-short+}
-      by using ``yum``. To do so, run the following command in
-      your shell:
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-      .. code-block:: bash
+            .. tip::
 
-         yum install mongo-c-driver-devel
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-      .. note:: Developer Packages
+         .. step:: Clone the sample application.
 
-         The preceding code example installs the developer packages, which
-         are required to build applications that use the {+driver-short+}. To
-         install only the libraries, without development files, run the
-         following command:
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
 
-         .. code-block:: bash
+            .. code-block:: bash
 
-            yum install mongo-c-driver
+               git clone https://github.com/mongodb/docs-get-started
 
-      If you are installing on a RHEL distribution that is version 8 or
-      later, we recommend running the preceding code examples by using
-      ``dnf`` instead of ``yum``.
+         .. step:: Install the C driver.
 
-      Fedora
-      ``````
+            This project requires the {+driver-short+} version 2.5
+            or later. Install it by using your platform's package
+            manager:
 
-      If you are using Fedora or an enterprise Linux distribution of
-      version 8 or later, you can install the driver by using the same
-      commands as shown in the :ref:`preceding example <c-redhat-install>`
-      and replacing ``yum`` with ``dnf``.
+            .. tabs::
 
-      The following example shows how to install the {+driver-short+} in a
-      Fedora distribution:
+               .. tab:: macOS
+                  :tabid: macos
 
-      .. code-block:: bash
+                  On macOS, install the {+driver-short+} with
+                  `Homebrew <https://brew.sh/>`__:
 
-         dnf install mongo-c-driver-devel
+                  .. code-block:: bash
 
-      Debian-Based Distributions
-      ``````````````````````````
+                     brew install mongo-c-driver
 
-      In Debian-Based Linux distributions, including Ubuntu and Ubuntu
-      derivatives, the driver libraries are available through the Advanced
-      Packaging Tool (APT). You can install the driver with APT by running
-      the following command in your shell:
+               .. tab:: Linux
+                  :tabid: linux
 
-      .. code-block:: bash
+                  On most Linux distributions, the packaged version
+                  of the {+driver-short+} is too old for this sample
+                  application. Use vcpkg to install the version
+                  pinned in the sample application's manifest,
+                  replacing ``<vcpkg root>`` with your vcpkg
+                  installation path:
 
-         apt install libmongoc-dev
+                  .. code-block:: bash
 
-      The preceding code example installs the developer packages, which
-      are required to build applications that use the {+driver-short+}. To
-      install only the libraries, without development files, run the
-      following command:
+                     cd docs-get-started/c/hello-world
+                     <vcpkg root>/vcpkg install
 
-      .. code-block:: bash
+         .. step:: Configure and build the application.
 
-         apt install libmongoc-1.0-0
+            .. tabs::
 
-   .. tab:: Windows
-      :tabid: install-windows
+               .. tab:: macOS
+                  :tabid: macos
 
-      For Windows environments, we recommend building the {+driver-short+}
-      libraries from source to ensure maximum compatibility with the local
-      toolchain. You can automate building from source by using a
-      from-source library package management tool, such as
-      `vcpkg <https://vcpkg.io>`__.
+                  Navigate into the project directory, and then
+                  configure and build the application:
 
-      .. tip::
+                  .. code-block:: bash
 
-         To learn how to get started with vcpkg, see the `vcpkg Get Started
-         guide <https://learn.microsoft.com/en-us/vcpkg/get_started/overview>`__
-         in the Microsoft documentation.
+                     cd docs-get-started/c/hello-world
+                     cmake -S . -B build
+                     cmake --build build
 
-      In `vcpkg manifest mode <https://learn.microsoft.com/en-us/vcpkg/users/manifests>`__, add the
-      driver library to your project's ``vcpkg.json`` manifest file,
-      as shown in the following example:
+               .. tab:: Linux
+                  :tabid: linux
 
-      .. code-block:: js
+                  Run the following commands to include the vcpkg
+                  toolchain file. This allows CMake to locate the
+                  driver. Replace ``<vcpkg root>`` with your vcpkg
+                  installation path.
 
-          {
-             // ...
-             "dependencies": [
-               // ...
-               "mongo-c-driver"
-             ]
-          }
+                  .. code-block:: bash
 
-      When you build a CMake project with vcpkg integration and have a
-      ``vcpkg.json`` manifest file, vcpkg automatically installs the project's
-      dependencies before proceeding with configuration.
+                     cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg root>/scripts/buildsystems/vcpkg.cmake
+                     cmake --build build
 
-      If you are using `vcpkg classic mode <https://learn.microsoft.com/en-us/vcpkg/users/classic-mode>`__,
-      you can install the driver by running the following command in
-      your shell:
+   .. selected-content::
+      :selections: windows
 
-      .. code-block:: bash
+      .. procedure::
+         :style: connected
 
-         vcpkg install mongo-c-driver
+         .. step:: Install prerequisites.
 
-      After you install the driver, the standard CMake configuration file
-      and the generated ``IMPORTED`` targets are available.
+            Ensure that you have the following components installed
+            in your development environment:
 
-      To configure the CMake project with vcpkg integration, set the CMake
-      toolchain file in the configuration command by running the following
-      commands in your shell:
+            - `CMake 3.15 or later <https://cmake.org/download/>`__
+            - A C11-compatible compiler
+            - `vcpkg <https://github.com/microsoft/vcpkg>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      .. code-block:: bash
+         .. step:: Set your connection string.
 
-         cmake -S . -B _build -D
-         CMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-   .. tab:: MacOS
-      :tabid: install-mac
+            Select the tab for your deployment type, and then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      You can use the `Homebrew package manager <https://brew.sh/>`__ to install
-      the {+driver-short+} on MacOS. To do so, run the following command in
-      your shell:
+            .. tabs::
 
-      .. code-block:: bash
+               .. tab:: Local Deployment
+                  :tabid: local
 
-          brew install mongo-c-driver
+                  .. code-block:: powershell
 
-After you complete these steps, you have the {+driver-short+} installed
-on your machine.
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-.. _c-get-started-create-deployment:
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-Create a MongoDB Deployment
----------------------------
+                  .. code-block:: powershell
 
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-.. procedure::
-   :style: connected
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-   .. step:: Create a free MongoDB deployment on Atlas.
+            .. tip::
 
-      Complete the `MongoDB Get Started <https://www.mongodb.com/docs/get-started/>`__
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-   .. step:: Save your credentials.
+         .. step:: Clone the sample application.
 
-      After you create your database user, save that user's
-      username and password to a safe location for use in an upcoming step.
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this repo:
 
-After you complete these steps, you have a new free cluster on Atlas,
-database user credentials, and sample data loaded into your database.
+            .. code-block:: powershell
 
+               git clone https://github.com/mongodb/docs-get-started
 
-.. _c-get-started-connection-string:
+         .. step:: Install the C driver.
 
-Create a Connection String
---------------------------
+            Use vcpkg to install the {+driver-short+}, replacing
+            ``<vcpkg root>`` with your vcpkg installation path:
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+            .. code-block:: powershell
 
-The connection string includes the hostname or IP address and
-port of your deployment, the authentication mechanism, user credentials
-when applicable, and connection options.
+               cd docs-get-started/c/hello-world
+               <vcpkg root>/vcpkg install
 
-To connect to an instance or deployment not hosted on Atlas, see the
-:ref:`c-connection-targets` guide.
+         .. step:: Configure and build the application.
 
-.. procedure::
-   :style: connected
+            Run the following commands to include the vcpkg
+            toolchain file. This allows CMake to locate the driver.
+            Replace ``<vcpkg root>`` with your vcpkg installation
+            path.
 
-   .. step:: Find your MongoDB Atlas connection string.
+            .. code-block:: powershell
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <c-get-started-create-deployment>`,
-      log in to your Atlas account and navigate to the :guilabel:`Clusters`
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect`
-      button for your new deployment.
+               cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg root>/scripts/buildsystems/vcpkg.cmake
+               cmake --build build --config Release
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
-
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
-
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` section and select
-      "C" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
-
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
-
-   .. step:: Copy your connection string.
-
-      Click the button on the right of the connection string to copy it
-      to your clipboard, as shown in the following screenshot:
-
-      .. figure:: /includes/figures/atlas_copy_connection_string_c.png
-         :alt: The copy button next to the connection string in the Atlas UI
-
-   .. step:: Update the password placeholder.
-
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
-
-      Save this file to a safe location for use in the next step.
-
-After completing these steps, you have a connection string that
-corresponds to your Atlas cluster.
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and the sample application
+built.
 
 .. _c-get-started-connect-to-mongodb:
 
-Run a Sample Query
+Connect to MongoDB
 ------------------
 
-You can create an application that connects to your MongoDB
-deployment and retrieves data from the ``movies`` collection
-in the ``sample_mflix`` database.
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-To learn more about the ``sample_mflix`` database, see :atlas:`Sample Mflix Dataset
-</sample-data/sample-mflix/>` in the Atlas documentation.
+.. tabs::
 
-.. procedure::
-   :style: connected
-
-   .. step:: Create a project directory.
-
-      In your shell, navigate to where you want to create your
-      application, then run the following command to create a
-      directory called ``c-quickstart`` for this project:
-
-      .. code-block:: bash
-
-         mkdir c-quickstart
-
-      Select the tab corresponding to your operating system and run the
-      following commands to create a ``quickstart.c`` application file
-      in the ``c-quickstart`` directory:
-
-      .. tabs::
-
-            .. tab:: macOS / Linux
-               :tabid: create-file-mac-linux
-
-               .. code-block:: bash
-
-                  cd c-quickstart
-                  touch quickstart.c
-
-            .. tab:: Windows
-               :tabid: create-file-windows
-
-               .. code-block:: bash
-
-                  cd c-quickstart
-                  type nul > quickstart.c
-
-   .. step:: Create your C Driver application.
-
-      Copy and paste the following code into the ``quickstart.c`` file, which queries
-      the ``movies`` collection in the ``sample_mflix`` database:
-
-      .. literalinclude:: /includes/get-started/quickstart.c
-         :language: c
-
-   .. step:: Assign the connection string.
-
-      Replace the ``<connection string>`` placeholder with the
-      connection string that you copied from the :ref:`c-get-started-connection-string`
-      step of this guide.
-
-   .. step:: Set up a CMake application.
-
-      To configure your application, create a ``CMakeLists.txt`` file in
-      your project directory. Then, add the following code to the file:
-
-      .. literalinclude:: /includes/get-started/CMakeLists.rst
-         :language: CMake
-         :dedent:
-
-      The preceding code performs the following actions:
-
-      - Configures a C project.
-      - Creates a ``quickstart.out`` executable for your application.
-      - Finds and requires the {+driver-short+}. Replace the ``<version>``
-        placeholder with your {+driver-short+} version number, such as ``{+full-version+}``.
-      - Links the program to the ``libmongoc`` library.
-
-      .. note::
-
-         In the sample ``CMakeLists.txt`` file, the ``mongoc::mongoc`` target
-         points to either the static library or the shared library.
-         The library type depends on which one is available and
-         whichever type the user specifies in the ``MONGOC_DEFAULT_IMPORTED_LIBRARY_TYPE``
-         CMake configuration setting. If you don't set this value and
-         both library types are available, ``mongoc::mongoc`` uses
-         the static library.
-
-         You can use the ``mongoc::static`` target to explicitly use the
-         static library or the ``mongoc::shared`` target to use the shared
-         library.
-
-   .. step:: Run your C application.
-
-      In your shell, run the following commands to build and run this application:
+   .. tab:: macOS / Linux
+      :tabid: macos-linux
 
       .. code-block:: none
 
-         cmake -S. -Bcmake-build
-         cmake --build cmake-build --target quickstart.out
-         ./cmake-build/quickstart.out
+         ./build/hello-world
 
-      The command line output contains details about the retrieved movie
-      document:
+   .. tab:: Windows
+      :tabid: windows
 
       .. code-block:: none
-         :copyable: false
 
-         { "_id" : { "$oid" : "..." },
-         "plot" : "Two imprisoned men bond over a number of years, finding solace
-         and eventual redemption through acts of common decency.",
-         ...
-         "title" : "The Shawshank Redemption",
-         ...
+         ./build/Release/hello-world.exe
 
-      If you encounter an error or see no output, ensure that you specified the
-      proper connection string in the ``quickstart.c`` file and that you loaded the
-      sample data.
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then queries
+the collection and prints one matching document:
 
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
+.. code-block:: none
+   :copyable: false
+
+   { "_id" : { "$oid" : "..." }, "name" : "Wireless Mouse", "category" : "Electronics", "price" : { "$numberDecimal" : "24.99" }, "tags" : [ "wireless", "usb", "ergonomic" ] }
+
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
+
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _c-get-started-next-steps:
 
 Next Steps
 ----------
 
-.. facet::
-   :name: genre
-   :values: reference
+Congratulations on completing the tutorial!
 
-.. meta::
-   :keywords: learn more
-
-Congratulations on completing the quick start tutorial!
-
-.. include:: /includes/get-started/troubleshoot.rst
-
-In this tutorial, you created a C application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+In this tutorial, you created a {+language+} application that
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
 Learn more about the {+driver-short+} from the following resources:
 
 - Learn how to perform read operations in the :ref:`<c-read>` section.
-
 - Learn how to perform write operations in the :ref:`<c-write>` section.
+
+.. include:: /includes/get-started/troubleshoot.rst

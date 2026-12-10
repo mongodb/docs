@@ -4,307 +4,247 @@
 Get Started with the Scala Driver
 =================================
 
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :description: Learn how to create a Scala application that connects to a MongoDB Atlas deployment using the official Scala driver. Set up your connection and run a query.
+   :keywords: quick start, tutorial, basics
+
 .. contents:: On this page
    :local:
    :backlinks: none
    :depth: 2
    :class: singlecol
 
-.. facet::
-   :name: genre
-   :values: tutorial
-
-.. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the Scala driver.
-   :keywords: quick start, tutorial, basics, setup, code example, cloud, host, atlas, uri, test connection, runnable, learn
-
 Overview
 --------
 
-The {+driver-long+} is an asynchronous API built upon the Java Reactive Streams driver,
-which you can use to connect to MongoDB and interact with data stored in your deployment.
-This guide shows you how to create an application that uses the {+driver-short+} to
-connect to a MongoDB cluster hosted on MongoDB Atlas and query data in your cluster.
+This guide shows you how to create an application that uses the
+{+driver-long+} to connect to a MongoDB cluster hosted on MongoDB Atlas.
+The {+driver-short+} is a library that you can use to connect to and
+communicate with MongoDB.
+
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
 .. tip::
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas
-   deployment by following the steps in this guide.
-
-Follow this guide to connect a sample Scala application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _scala-quick-start-download-and-install:
+.. _scala-get-started-download-and-install:
+.. _scala-get-started-create-deployment:
+.. _scala-create-deployment:
+.. _scala-get-started-connection-string:
+.. _scala-connection-string:
 
 Download and Install
 --------------------
 
-.. procedure::
-   :style: connected
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-   .. step:: Install dependencies.
+   .. selected-content::
+      :selections: macos
 
-      Before you being developing, ensure you have the following dependencies
-      installed in your development environment:
+      .. procedure::
+         :style: connected
 
-      - `JDK <https://www.oracle.com/java/technologies/downloads/>`__ version 8 or later
-      - `sbt <https://www.scala-sbt.org/1.x/docs/Setup.html>`__ version 1 or later
+         .. step:: Install prerequisites.
 
-   .. step:: Create a project directory.
+            Ensure that you have the following dependencies
+            installed in your development environment:
 
-      Run the following command in your shell to create a directory
-      called ``scala-quickstart`` for this project:
+            - `JDK <https://www.oracle.com/java/technologies/downloads/>`__
+              17 or later
+            - `sbt <https://www.scala-sbt.org/1.x/docs/Setup.html>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      .. code-block:: bash
+         .. step:: Set your connection string.
 
-         mkdir scala-quickstart
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      Select the tab corresponding to your operating system and run the following commands
-      to create a ``build.sbt`` file in the ``scala-quickstart`` directory:
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      .. tabs::
+            .. tabs::
 
-          .. tab:: macOS / Linux
-             :tabid: create-file-mac-linux
+               .. tab:: Local Deployment
+                  :tabid: local
 
-             .. code-block:: bash
+                  .. code-block:: bash
 
-                cd scala-quickstart
-                touch build.sbt
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-          .. tab:: Windows
-             :tabid: create-file-windows
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-             .. code-block:: bash
+                  .. code-block:: bash
 
-                cd scala-quickstart
-                type nul > build.sbt
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-   .. step:: Configure your project to use the {+driver-short+}.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-      Navigate to your ``build.sbt`` file and add the following code to use
-      the {+driver-short+} in your application. Select the tab corresponding
-      to the {+language+} version you want to use:
+            .. tip::
 
-      .. tabs::
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-          .. tab:: Scala 3
-             :tabid: scala-3
+         .. step:: Clone the sample application.
 
-             .. code-block:: none
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-                ThisBuild / scalaVersion := "{+language-version-3+}"
-                libraryDependencies += "org.mongodb.scala" %% "mongo-scala-driver" % "{+full-version+}"
+            .. code-block:: bash
 
-             This code configures your application to use {+language+} version {+language-version-3+} and
-             {+driver-short+} version {+full-version+}.
+               git clone https://github.com/mongodb/docs-get-started
 
-          .. tab:: Scala 2
-             :tabid: scala-2
+         .. step:: Navigate into the project directory.
 
-             .. code-block:: none
+            .. code-block:: bash
 
-                ThisBuild / scalaVersion := "{+language-version-2+}"
-                libraryDependencies += "org.mongodb.scala" %% "mongo-scala-driver" % "{+full-version+}"
+               cd docs-get-started/scala/hello-world
 
-             This code configures your application to use {+language+} version {+language-version-2+} and
-             {+driver-short+} version {+full-version+}.
+   .. selected-content::
+      :selections: windows
 
-After you complete these steps, you have a new project directory with the driver
-dependencies installed.
+      .. procedure::
+         :style: connected
 
-.. _scala-create-deployment:
+         .. step:: Install prerequisites.
 
-Create a MongoDB Deployment
----------------------------
+            Ensure that you have the following dependencies
+            installed in your development environment:
 
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+            - `JDK <https://www.oracle.com/java/technologies/downloads/>`__
+              17 or later
+            - `sbt <https://www.scala-sbt.org/1.x/docs/Setup.html>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-.. procedure::
-   :style: connected
+         .. step:: Set your connection string.
 
-   .. step:: Create a free MongoDB deployment on Atlas.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      Complete the `MongoDB Get Started <https://www.mongodb.com/docs/get-started/>`__
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-   .. step:: Save your credentials.
+            .. tabs::
 
-      After you create your database user, save that user's
-      username and password to a safe location for use in an upcoming step.
+               .. tab:: Local Deployment
+                  :tabid: local
 
-After you complete these steps, you have a new free cluster
-on Atlas, database user credentials, and sample data loaded
-into your database.
+                  .. code-block:: powershell
 
-.. _scala-connection-string:
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-Create a Connection String
---------------------------
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+                  .. code-block:: powershell
 
-The connection string includes the hostname or IP address and
-port of your deployment, the authentication mechanism, user credentials
-when applicable, and connection options.
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-To learn how to connect to an instance or deployment not hosted on Atlas, see the
-:ref:`scala-connection-targets` guide.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-.. procedure::
-   :style: connected
+            .. tip::
 
-   .. step:: Find your MongoDB Atlas connection string.
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <scala-create-deployment>`,
-      log in to your Atlas account and navigate to the :guilabel:`Clusters`
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect`
-      button for your new deployment.
+         .. step:: Clone the sample application.
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+            .. code-block:: powershell
 
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` section and select
-      "Scala" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
+               git clone https://github.com/mongodb/docs-get-started
 
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+         .. step:: Navigate into the project directory.
 
-   .. step:: Copy your connection string.
+            .. code-block:: powershell
 
-      Click the button on the right of the connection string to copy it
-      to your clipboard, as shown in the following screenshot:
+               cd docs-get-started/scala/hello-world
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_scala.png
-         :alt: The copy button next to the connection string in the Atlas UI
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory.
 
-   .. step:: Update the password placeholder.
-
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
-
-      Save this file to a safe location for use in the next step.
-
-After you complete these steps, you have a connection string that
-corresponds to your Atlas cluster.
-
+.. _scala-quick-start-connect-to-mongodb:
+.. _scala-get-started-connect-to-mongodb:
 .. _scala-connect-to-mongodb:
 
 Connect to MongoDB
 ------------------
 
-After retrieving the connection string for your MongoDB Atlas deployment,
-you can connect to the deployment from your Scala application and query
-the Atlas sample datasets.
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-.. procedure::
-   :style: connected
+.. code-block:: none
 
-   .. step:: Create an application file.
+   sbt run
 
-      Navigate to the ``scala-quickstart`` directory that you made in the
-      :ref:`scala-quick-start-download-and-install` step of this guide and
-      create the ``src/main/scala/quickstart`` nested directories.
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then queries
+the collection and prints one matching document:
 
-      Select the tab corresponding to your operating system and run the following
-      commands to create a ``Main.scala`` file in the ``quickstart`` subdirectory:
+.. code-block:: none
+   :copyable: false
 
-      .. tabs::
+   {"_id": {"$oid": "..."}, "name": "Wireless Mouse", "category": "Electronics", "price": {"$numberDecimal": "24.99"}, "tags": ["wireless", "usb", "ergonomic"]}
 
-          .. tab:: macOS / Linux
-             :tabid: create-file-mac-linux
+If you encounter an error or see no output, verify that you set the
+``MONGODB_URI`` environment variable correctly.
 
-             .. code-block:: bash
-
-                cd src/main/scala/quickstart
-                touch Main.scala
-
-          .. tab:: Windows
-             :tabid: create-file-windows
-
-             .. code-block:: bash
-
-                cd src/main/scala/quickstart
-                type nul > Main.scala
-
-   .. step:: Add helper methods.
-
-      Add the following ``Helpers.scala`` file from the :github:`driver source code
-      <mongodb/mongo-java-driver/blob/main/driver-scala/src/integrationTest/scala/tour/Helpers.scala>`
-      to the ``src/main/scala/quickstart`` directory:
-
-      .. literalinclude:: /includes/get-started/Helpers.scala
-         :language: scala
-
-      This file allows you to access helper methods for printing query results.
-
-   .. step:: Add your application code.
-
-      Copy and paste the following code into the ``Main.scala`` file, which queries
-      the ``movies`` collection in the ``sample_mflix`` database:
-
-      .. literalinclude:: /includes/get-started/Main.scala
-         :language: scala
-
-   .. step:: Assign the connection string.
-
-      Replace the ``<connection string>`` placeholder with the
-      connection string that you copied from the :ref:`scala-connection-string`
-      step of this guide.
-
-   .. step:: Run your Scala application.
-
-      In your project root directory, run the following commands to start the sbt shell
-      and run your application:
-
-      .. code-block:: bash
-
-         sbt
-         run
-
-      The command line output contains details about the retrieved movie
-      document:
-
-      .. code-block:: none
-         :copyable: false
-
-         {"_id": {"$oid": "..."}, ... , "genres": ["Crime", "Drama"], "rated": "R",
-         "metacritic": 80, "title": "The Shawshank Redemption", ... }
-
-      If you encounter an error or see no output, ensure that you specified the
-      proper connection string in the ``Main.scala`` file and that you loaded
-      the sample data.
-
-      .. tip::
-
-         You can exit the sbt shell by running the following command:
-
-         .. code-block:: none
-
-            exit
-
-After you complete these steps, you have a Scala application that
-connects to your MongoDB deployment, runs a query on the sample
-data, and returns a matching document.
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _scala-quick-start-next-steps:
+.. _scala-get-started-next-steps:
 
 Next Steps
 ----------
@@ -312,13 +252,19 @@ Next Steps
 Congratulations on completing the quick start tutorial!
 
 In this tutorial, you created a {+language+} application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
-Learn more about {+driver-short+} from the following resources:
+Learn more about the {+driver-short+} from the following resources:
 
-- Learn how to perform read operations in the :ref:`<scala-read>` section.
+- To learn how to configure your MongoDB connection, see
+  :ref:`Create a MongoClient <scala-mongoclient>`.
 
-- Learn how to perform write operations in the :ref:`<scala-write>` section.
+- Discover how to perform read operations in the
+  :ref:`<scala-read>` section.
+
+- Discover how to perform write operations in the
+  :ref:`<scala-write>` section.
 
 .. include:: /includes/get-started/troubleshoot.rst

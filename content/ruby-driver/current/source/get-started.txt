@@ -7,7 +7,7 @@ Get Started with the Ruby Driver
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 3
+   :depth: 2
    :class: singlecol
 
 .. facet::
@@ -24,252 +24,170 @@ Get Started with the Ruby Driver
 Overview
 --------
 
-The {+driver-long+} is a library that allows Ruby applications to interact with
-MongoDB databases. You can use the {+driver-short+} to connect to MongoDB and perform
-common data operations. This guide shows you how to create an application that uses the
-{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB Atlas
-and query data in your cluster.
+This guide shows you how to create an application that uses the
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. The {+driver-short+} is a gem that you can use to connect to
+and communicate with MongoDB.
+
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
 .. tip::
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas
-   deployment by following the steps in this guide.
-
-If you prefer to use a different driver or programming language to connect to
-MongoDB, see our :driver:`list of official drivers <>`.
-
-.. include:: /includes/get-started/troubleshoot.rst
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _ruby-quick-start-download-and-install:
+.. _ruby-get-started-download-driver:
+.. _ruby-get-started-create-deployment:
+.. _ruby-get-started-connection-string:
 
 Download and Install
 --------------------
 
+.. important::
+
+   The {+driver-short+} is not officially supported on Windows.
+
 .. procedure::
    :style: connected
+
+   .. step:: Install prerequisites.
+
+      Ensure that you have `Ruby
+      <https://www.ruby-lang.org/en/downloads/>`__ 3.3
+      or later installed in your development environment.
+
+      This application manages its dependencies by using the
+      `Bundler <https://bundler.io/>`__ dependency management
+      tool. Run the following command to install Bundler:
+
+      .. code-block:: bash
+
+         gem install bundler
+
+      Also ensure that you have the `Atlas CLI
+      <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+      1.52.0 or later installed.
+
+   .. step:: Set your connection string.
+
+      This application connects to the MongoDB deployment
+      specified in the ``MONGODB_URI`` environment variable.
+
+      Select the tab for your deployment type, then run the
+      commands to retrieve your connection string, set it as an
+      environment variable, and verify it:
+
+      .. tabs::
+
+         .. tab:: Local Deployment
+            :tabid: local
+
+            .. code-block:: bash
+
+               export MONGODB_URI=$(atlas local connect \
+                 <deploymentName> --connectWith connectionString)
+               echo $MONGODB_URI
+
+         .. tab:: Cloud Deployment
+            :tabid: cloud
+
+            .. code-block:: bash
+
+               export MONGODB_URI=$(atlas clusters connect \
+                 <deploymentName> --connectWith connectionString)
+               echo $MONGODB_URI
+
+            The connection string that this command returns doesn't
+            include database user credentials. Before you run the
+            application, add your username and password to the
+            ``MONGODB_URI`` value in the format
+            ``mongodb+srv://<username>:<password>@<cluster-address>``.
+            Use the database user that you created in the Atlas Get
+            Started guide.
+
+      .. tip::
+
+         If you completed the `Atlas Get Started
+         <https://www.mongodb.com/docs/get-started/>`__ guide,
+         your deployment is named ``myDeployment``. Replace
+         ``<deploymentName>`` with ``myDeployment``.
+
+   .. step:: Clone the sample application.
+
+      You can download the sample application from the
+      :github:`docs-get-started <mongodb/docs-get-started>`
+      repository. Run the following command to clone this
+      repo:
+
+      .. code-block:: bash
+
+         git clone https://github.com/mongodb/docs-get-started
 
    .. step:: Install dependencies.
 
-      Before you begin developing, ensure you install `Ruby
-      <https://www.ruby-lang.org/en/downloads/>`__ version 2.7
-      or later in your development environment. {+language+}
-      is pre-installed on macOS and some Linux distributions,
-      but you might need to update your version.
-
-      .. important::
-
-         The {+driver-short+} is not officially supported on Windows.
-
-   .. step:: Create a project directory.
-
-      Run the following command in your shell to create a directory
-      called ``ruby-quickstart`` for this project:
+      Navigate into the project directory and install
+      dependencies:
 
       .. code-block:: bash
 
-         mkdir ruby-quickstart
+         cd docs-get-started/ruby/hello-world && bundle install
 
-      Then, run the following commands to create a ``quickstart.rb`` file in
-      the ``ruby-quickstart`` directory:
-
-      .. code-block:: bash
-
-         cd ruby-quickstart
-         touch quickstart.rb
-
-   .. step:: Add the {+driver-short+} to your project.
-
-      Open the ``quickstart.rb`` file and add the following code:
-
-      .. literalinclude:: /includes/get-started/quickstart.rb
-         :language: ruby
-         :dedent:
-         :start-after: start-bundler
-         :end-before: end-bundler
-
-      This code adds the {+driver-short+} as a dependency by
-      using the `Bundler <https://bundler.io/>`__ dependency management tool.
-
-      .. important:: {+language+} 3.4+ Dependencies
-
-         If you use {+language+} v3.4 or later, you must activate the
-         ``bigdecimal`` gem by including the following line
-         in your code:
-
-         .. code-block:: ruby
-            :emphasize-lines: 4
-
-            gemfile do
-               source 'https://rubygems.org'
-               gem 'mongo'
-               gem 'bigdecimal'
-            end
-
-         Earlier {+language+} versions include this gem by default.
-
-After you complete these steps, you have a new project directory with the driver
-dependencies installed.
-
-.. _ruby-get-started-create-deployment:
-
-Create a MongoDB Deployment
----------------------------
-
-You can create a free cluster on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
-
-.. procedure::
-   :style: connected
-
-   .. step:: Create a free MongoDB deployment on Atlas.
-
-      Complete the `MongoDB Get Started <https://www.mongodb.com/docs/get-started/?language=ruby>`__
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
-
-   .. step:: Save your credentials.
-
-      After you create your database user, save that user's
-      username and password to a safe location for use in an upcoming step.
-
-After you complete these steps, you have a new free cluster
-on Atlas, database user credentials, and sample data loaded
-in your database.
-
-.. _ruby-get-started-connection-string:
-
-Create a Connection String
---------------------------
-
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver how to connect to a MongoDB deployment
-and how to behave while connected.
-
-The connection string includes the hostname or IP address and
-port of your deployment, the authentication mechanism, user credentials
-when applicable, and connection options.
-
-To learn how to connect to an instance or deployment not hosted on
-Atlas, see the :ref:`ruby-connection-targets` guide.
-
-.. procedure::
-   :style: connected
-
-   .. step:: Find your MongoDB Atlas connection string.
-
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <ruby-get-started-create-deployment>`,
-      log in to your Atlas account and navigate to the :guilabel:`Clusters`
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect`
-      button for your new deployment.
-
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
-
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
-
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` section and select
-      "Ruby" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
-
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
-
-   .. step:: Copy your connection string.
-
-      Click the copy button on the right of the connection string to copy it to
-      your clipboard, as shown in the following screenshot:
-
-      .. figure:: /includes/figures/atlas_copy_connection_string_ruby.png
-         :alt: The connection string copy button in the Atlas UI
-
-   .. step:: Update the password placeholder.
-
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
-
-      Save this file to a safe location for use in the next step.
-
-After completing these steps, you have a connection string that
-contains your database username and password.
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory
+with the driver dependencies installed.
 
 .. _ruby-get-started-connect-to-mongodb:
+.. _ruby-get-started-run-sample-query:
 
 Connect to MongoDB
 ------------------
 
-.. procedure::
-   :style: connected
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-   .. step:: Edit your {+language+} application file.
+.. code-block:: none
 
-      Navigate to your ``quickstart.rb`` file in the ``ruby-quickstart``
-      directory. Copy and paste the following code below the Bundler
-      code from the :ref:`ruby-quick-start-download-and-install` step
-      of this tutorial. This code connects to MongoDB and queries the
-      ``movies`` collection in the ``sample_mflix`` database.
+   bundle exec ruby hello_world.rb
 
-      .. literalinclude:: /includes/get-started/quickstart.rb
-         :language: ruby
-         :dedent:
-         :start-after: start-query
-         :end-before: end-query
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then
+queries the collection and prints one matching document:
 
-   .. step:: Assign the connection string.
+.. code-block:: none
+   :copyable: false
 
-      Replace the ``<connection string>`` placeholder with the
-      connection string that you copied from the :ref:`ruby-get-started-connection-string`
-      step of this tutorial.
+   {"_id":{"$oid":"..."},"name":"Wireless Mouse","category":"Electronics","price":{"$numberDecimal":"24.99"},"tags":["wireless","usb","ergonomic"]}
 
-   .. step:: Run your {+language+} application.
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
 
-      From your ``ruby-quickstart`` directory, run the following shell
-      command to run the application:
-
-      .. code-block:: none
-
-         ruby quickstart.rb
-
-      The command line output contains details about the retrieved movie
-      document:
-
-      .. code-block:: none
-         :copyable: false
-
-         {"_id"=>BSON::ObjectId('...'), "plot"=>"A young man is accidentally sent
-         30 years into the past in a time-traveling DeLorean invented by his friend,
-         Dr. Emmett Brown, and must make sure his high-school-age parents unite
-         in order to save his own existence.", ...
-         "title"=>"Back to the Future", ...
-
-      If you encounter an error or see no output, ensure that you specified the
-      correct connection string in the ``quickstart.rb`` file and that you loaded the
-      sample data.
-
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _ruby-get-started-next-steps:
 
 Next Steps
 ----------
 
-Congratulations on completing the quick start tutorial!
+Congratulations on completing the tutorial!
 
 In this tutorial, you created a {+language+} application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
 Learn more about the {+driver-short+} from the following resources:
 
-- Learn how to perform read operations in the :ref:`<ruby-read>` section.
-- Learn how to perform write operations in the :ref:`<ruby-write>` section.
+- Learn how to insert documents in the :ref:`<ruby-write-insert>` section.
+- Learn how to find documents in the :ref:`<ruby-specify-query>` section.
+- Learn how to update documents in the :ref:`<ruby-write-update>` section.
+- Learn how to delete documents in the :ref:`<ruby-write-delete>` section.
+
+.. include:: /includes/get-started/troubleshoot.rst

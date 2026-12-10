@@ -1,8 +1,8 @@
 .. _pymongo-get-started:
 
-========================
+=================================
 Get Started with {+driver-short+}
-========================
+=================================
 
 .. contents:: On this page
    :local:
@@ -13,272 +13,241 @@ Get Started with {+driver-short+}
 .. facet::
    :name: genre
    :values: tutorial
- 
+
 .. meta::
-   :description: Learn how to create an app to connect to MongoDB deployment by using the PyMongo driver.
+   :description: Learn how to create a Python application that connects to a MongoDB Atlas deployment by using the official PyMongo driver, then run a query on your data.
    :keywords: quick start, tutorial, basics
 
 Overview
 --------
 
-{+driver-short+} is a Python package that you can use to connect
-to and communicate with MongoDB. This guide shows you how to create an
-application that uses {+driver-short+} to connect to a MongoDB cluster hosted on
-MongoDB Atlas.
+This guide shows you how to create an application that uses
+{+driver-short+} to connect to a MongoDB cluster hosted on MongoDB
+Atlas. {+driver-short+} is a Python package that you can use to connect
+to and communicate with MongoDB.
 
-.. tip:: 
+Follow the steps in this guide to connect a sample {+language+}
+application to a MongoDB Atlas cluster or local {+mdb-server+}
+deployment. If you prefer to use a different driver or programming
+language to connect to MongoDB, see the
+:driver:`list of official drivers <>`.
 
-   MongoDB Atlas is a fully managed cloud database service that hosts your MongoDB
-   deployments. You can create your own free (no credit card required) MongoDB Atlas 
-   deployment by following the steps in this guide.
+.. tip::
 
-Follow this guide to connect a sample Python application to a MongoDB Atlas
-deployment. If you prefer to connect to MongoDB using a different driver or
-programming language, see our :driver:`list of official drivers <>`.
+   If you don't already have a running deployment, follow the
+   `Atlas Get Started <https://www.mongodb.com/docs/get-started/>`__
+   guide to create a free deployment.
 
 .. _pymongo-get-started-download-and-install:
+.. _pymongo-get-started-create-deployment:
+.. _pymongo-get-started-connection-string:
 
 Download and Install
 --------------------
 
-.. note:: Alternative Installation Methods
+.. composable-tutorial::
+   :options: operating-system
+   :defaults: macos
 
-   The following steps show you how to install {+driver-short+} by using
-   `pip <https://pip.pypa.io/en/stable/installation/>`__. To install 
-   {+driver-short+} from source, see
-   `Install from Source <https://pymongo.readthedocs.io/en/stable/installation.html#installing-from-source>`__
-   in the API documentation.
+   .. selected-content::
+      :selections: macos
 
-.. procedure::
-   :style: connected
+      .. procedure::
+         :style: connected
 
-   .. step:: Install dependencies.
+         .. step:: Install prerequisites.
 
-      Ensure you have the following dependencies installed
-      in your development environment:
-      
-      - `Python3 version 3.8 or later <https://www.python.org/downloads/>`__
-      - `pip <https://pip.pypa.io/en/stable/installation/>`__
-      - `dnspython <https://pypi.org/project/dnspython/>`__
+            Ensure that you have the following dependencies installed
+            in your development environment:
 
-   .. step:: Create a project directory.
+            - `Python 3.11 or later <https://www.python.org/downloads/>`__
+            - `pip <https://pip.pypa.io/en/stable/installation/>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-      In your shell, run the following command to create a 
-      directory called ``pymongo-quickstart`` for this project:
+         .. step:: Set your connection string.
 
-      .. code-block:: bash
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-         mkdir pymongo-quickstart
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-      Select the tab corresponding to your operating system and run the following commands
-      to create a ``quickstart.py`` application file in the ``pymongo-quickstart`` directory:
+            .. tabs::
 
-      .. tabs::
+               .. tab:: Local Deployment
+                  :tabid: local
 
-          .. tab:: macOS / Linux
-             :tabid: create-file-mac-linux
+                  .. code-block:: bash
 
-             .. code-block:: bash
+                     export MONGODB_URI=$(atlas local connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-                cd pymongo-quickstart
-                touch quickstart.py
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-          .. tab:: Windows
-             :tabid: create-file-windows
+                  .. code-block:: bash
 
-             .. code-block:: bash
+                     export MONGODB_URI=$(atlas clusters connect \
+                       <deploymentName> --connectWith connectionString)
+                     echo $MONGODB_URI
 
-                cd pymongo-quickstart
-                type nul > quickstart.py
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-   .. step:: Install {+driver-short+}.
+            .. tip::
 
-      Select the tab corresponding to your operating system and run the following commands
-      to create and activate a virtual environment in which to install the driver:
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-      .. tabs::
+         .. step:: Clone the sample application.
 
-          .. tab:: macOS / Linux
-             :tabid: venv-mac-linux
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-             .. code-block:: bash
+            .. code-block:: bash
 
-                python3 -m venv venv
-                source venv/bin/activate
+               git clone https://github.com/mongodb/docs-get-started
 
-          .. tab:: Windows
-             :tabid: venv-windows
+         .. step:: Install dependencies.
 
-             .. code-block:: bash
+            Navigate into the project directory, create and activate a
+            virtual environment, then install dependencies:
 
-                python3 -m venv venv
-                . venv\Scripts\activate
-      
-      With the virtual environment activated, run the following command to
-      install the current version of {+driver-short+}:
-      
-      .. code-block:: bash
+            .. code-block:: bash
 
-         python3 -m pip install pymongo
+               cd docs-get-started/python/hello-world
+               python3 -m venv venv
+               source venv/bin/activate
+               python3 -m pip install -r requirements.txt
 
-After you complete these steps, you have a new project directory
-and the driver dependencies installed.
+   .. selected-content::
+      :selections: windows
 
-.. _pymongo-get-started-create-deployment:
+      .. procedure::
+         :style: connected
 
-Create a MongoDB Deployment
----------------------------
+         .. step:: Install prerequisites.
 
-You can create a free-tier MongoDB deployment on MongoDB Atlas
-to store and manage your data. MongoDB Atlas hosts and manages
-your MongoDB database in the cloud.
+            Ensure that you have the following dependencies installed
+            in your development environment:
 
-.. procedure::
-   :style: connected
+            - `Python 3.11 or later <https://www.python.org/downloads/>`__
+            - `pip <https://pip.pypa.io/en/stable/installation/>`__
+            - `Atlas CLI
+              <https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/>`__
+              1.52.0 or later
 
-   .. step:: Create a free MongoDB deployment on Atlas.
+         .. step:: Set your connection string.
 
-      Complete the :ref:`Get Started with Atlas <unified-get-started>`
-      guide to set up a new Atlas account and load sample data into a new free
-      tier MongoDB deployment.
-      
-   .. step:: Save your credentials.
+            This application connects to the MongoDB deployment
+            specified in the ``MONGODB_URI`` environment variable.
 
-      After you create your database user, save that user's 
-      username and password to a safe location for use in an upcoming step.
-  
-After you complete these steps, you have a new free cluster on Atlas,
-database user credentials, and sample data loaded in your database.
+            Select the tab for your deployment type, then run the
+            commands to retrieve your connection string, set it as an
+            environment variable, and verify it:
 
-.. _pymongo-get-started-connection-string:
+            .. tabs::
 
-Create a Connection String
---------------------------
+               .. tab:: Local Deployment
+                  :tabid: local
 
-You can connect to your MongoDB deployment by providing a
-**connection URI**, also called a *connection string*, which
-instructs the driver on how to connect to a MongoDB deployment
-and how to behave while connected.
+                  .. code-block:: powershell
 
-The connection string includes the hostname or IP address and 
-port of your deployment, the authentication mechanism, user credentials 
-when applicable, and connection options.
+                     $env:MONGODB_URI = atlas local connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-To connect to an instance or deployment not hosted on Atlas, see
-:ref:`pymongo-connection-targets`.
+               .. tab:: Cloud Deployment
+                  :tabid: cloud
 
-.. procedure::
-   :style: connected
+                  .. code-block:: powershell
 
-   .. step:: Find your MongoDB Atlas connection string.
+                     $env:MONGODB_URI = atlas clusters connect `
+                       <deploymentName> --connectWith connectionString
+                     echo $env:MONGODB_URI
 
-      To retrieve your connection string for the deployment that
-      you created in the :ref:`previous step <pymongo-get-started-create-deployment>`,
-      log into your Atlas account and navigate to the :guilabel:`Clusters` 
-      page under the :guilabel:`Database` section. Click the :guilabel:`Connect` 
-      button for your new deployment.
+                  The connection string that this command returns
+                  doesn't include database user credentials. Before you
+                  run the application, add your username and password to
+                  the ``MONGODB_URI`` value in the format
+                  ``mongodb+srv://<username>:<password>@<cluster-address>``.
+                  Use the database user that you created in the Atlas
+                  Get Started guide.
 
-      .. figure:: /includes/figures/atlas_connect_to_cluster.png
-         :alt: The connect button in the clusters section of the Atlas UI
+            .. tip::
 
-      If you do not already have a database user configured, MongoDB will
-      prompt you to create and configure a new user.
+               If you completed the `Atlas Get Started
+               <https://www.mongodb.com/docs/get-started/>`__ guide,
+               your deployment is named ``myDeployment``. Replace
+               ``<deploymentName>`` with ``myDeployment``.
 
-      Click the :guilabel:`Drivers` button under
-      :guilabel:`Connect to your application` section and select
-      "Python" from the :guilabel:`Driver` selection menu and the version
-      that best matches the version you installed from the :guilabel:`Version`
-      selection menu.
-      
-      Ensure the :guilabel:`View full code sample` option is deselected to
-      view only the connection string.
+         .. step:: Clone the sample application.
 
-   .. step:: Copy your connection string.
+            You can download the sample application from the
+            :github:`docs-get-started <mongodb/docs-get-started>`
+            repository. Run the following command to clone this
+            repo:
 
-      Click the button on the right of the connection string to copy it to
-      your clipboard as shown in the following screenshot:
+            .. code-block:: powershell
 
-      .. figure:: /includes/figures/atlas_copy_connection_string_python.png
-         :alt: The connection string copy button in the Atlas UI
+               git clone https://github.com/mongodb/docs-get-started
 
-   .. step:: Update the password placeholder.
+         .. step:: Install dependencies.
 
-      Paste this connection string into a file in your preferred text editor
-      and replace the ``<db_password>`` placeholder with your database user's
-      password. The connection string is already populated with your database
-      user's username.
+            Navigate into the project directory, create and activate a
+            virtual environment, then install dependencies:
 
-      Save this file to a safe location for use in the next step.
+            .. code-block:: powershell
 
-After completing these steps, you have a connection string that
-contains your database username and password.
+               cd docs-get-started/python/hello-world
+               python3 -m venv venv
+               . venv\Scripts\activate
+               python3 -m pip install -r requirements.txt
+
+After you complete these steps, you have your connection string set in
+the ``MONGODB_URI`` environment variable and a cloned project directory
+with the driver dependencies installed.
 
 .. _pymongo-get-started-connect-to-mongodb:
 
 Connect to MongoDB
 ------------------
 
-.. procedure::
-   :style: connected
+From the ``hello-world`` directory, run the following command to start
+the application:
 
-   .. step:: Create your {+driver-short+} application.
-      
-      Copy and paste the following code into the ``quickstart.py`` file in your application.
-      Select the :guilabel:`Synchronous` or :guilabel:`Asynchronous` tab to see the
-      corresponding code:
+.. code-block:: none
 
-      .. tabs::
-         
-         .. tab:: Synchronous
-            :tabid: sync
-      
-            .. literalinclude:: /includes/code-examples/tested/python/pymongo/get_started/get_started.snippet.example.py
-               :language: python
-               :copyable:
+   python3 main.py
 
-         .. tab:: Asynchronous
-            :tabid: async
-      
-            .. literalinclude:: /includes/get-started/connect-and-query-async.py
-               :language: python
-               :copyable:
+When you run the application, it inserts a few sample product
+documents into the ``get_started.products`` collection, and then
+queries the collection and prints one matching document:
 
-   .. step:: Assign the connection string.
+.. code-block:: none
+   :copyable: false
 
-      Replace the ``<connection string URI>`` placeholder with the 
-      connection string that you copied from the :ref:`pymongo-get-started-connection-string`
-      step of this guide.
+   {"_id": {"$oid": "..."}, "name": "Wireless Mouse", "category": "Electronics", "price": {"$numberDecimal": "24.99"}, "tags": ["wireless", "usb", "ergonomic"]}
 
-   .. step:: Run your application.
+If you encounter an error or see no output, verify that you set
+the ``MONGODB_URI`` environment variable correctly.
 
-      In your shell, run the following command to start this application:
-      
-      .. code-block:: sh
-
-         python3 quickstart.py
-
-      The output includes details of the retrieved movie document:
-
-      .. code-block:: none
-
-         {
-           _id: ...,
-           plot: 'A young man is accidentally sent 30 years into the past...',
-           genres: [ 'Adventure', 'Comedy', 'Sci-Fi' ],
-           ...
-           title: 'Back to the Future',
-           ...
-         }
-
-      .. tip::
-
-         If you encounter an error or see no output, check whether you specified the
-         proper connection string, and that you loaded the
-         sample data.
-
-After you complete these steps, you have a working application that
-uses the driver to connect to your MongoDB deployment, runs a query on
-the sample data, and prints out the result.
+After you complete these steps, you have a working application.
+The application uses the driver to connect to your MongoDB
+deployment, insert sample data, query it, and print the result.
 
 .. _pymongo-get-started-next-steps:
 
@@ -287,9 +256,10 @@ Next Steps
 
 Congratulations on completing the tutorial!
 
-In this tutorial, you created a Python application that
-connects to a MongoDB deployment hosted on MongoDB Atlas
-and retrieves a document that matches a query.
+In this tutorial, you created a {+language+} application that
+connects to a MongoDB deployment hosted on MongoDB Atlas.
+The application inserts sample data, retrieves a document that
+matches a query, and prints the result.
 
 Learn more about {+driver-short+} from the following resources:
 
