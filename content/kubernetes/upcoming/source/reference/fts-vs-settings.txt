@@ -864,7 +864,29 @@ Sizing and Storage
          this storage type as a |k8s-sc| object before using it in this
          |k8s-obj| specification.
 
-         .. include:: /includes/admonitions/fact-reclaimpolicy-to-retain.rst
+  .. warning::
+
+     Starting in |k8s-op-short| 1.9.0, the ``mongot`` |k8s-statefulsets|
+     use a |k8s-pvc| retention policy of ``Delete``. |k8s| deletes the
+     ``mongot`` |k8s-pvcs|, and the indexes stored on them, in the
+     following cases:
+
+     - You delete the StatefulSet without the ``--cascade=orphan``
+       option.
+     - You reduce ``spec.clusters[].replicas`` or
+       ``spec.clusters[].shardOverrides[].replicas``, or scale the
+       StatefulSet down. |k8s| deletes the claims of the removed pods.
+     - You delete the MongoDBSearch resource.
+     - You remove a shard from the source sharded cluster.
+     - You remove an entry from ``spec.clusters``.
+
+     If you delete or scale down the StatefulSet directly, the deletion
+     happens even while the |k8s-op-short| is stopped. You can't turn
+     off this behavior. The ``Retain`` reclaim policy keeps
+     the underlying |k8s-pv|, but it doesn't prevent the claim
+     deletion, and ``mongot`` rebuilds every index after the claim is
+     recreated. To increase storage without deleting the claims, see
+     :ref:`k8s-fts-vs-expand-search-storage`.
 
   MongoDBSearch supports only the ``single`` persistence mode, which
   uses one volume for all data. Although the |crd| schema also

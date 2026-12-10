@@ -353,6 +353,71 @@ resource exist:
   at startup and does not reload them while running.
 - To learn more, see :ref:`k8s-fts-vs-tls-encryption`.
 
+.. _k8s-fts-vs-storage-update-forbidden:
+
+Storage Update Is Rejected
+--------------------------
+
+**Symptoms:** After you change
+``spec.clusters[].persistence.single.storage`` or
+``spec.clusters[].shardOverrides[].persistence.single.storage`` on an
+existing ``MongoDBSearch`` resource, the resource enters the ``Failed``
+phase. The resource status message and the |k8s-op| logs include the
+following text:
+
+.. code-block:: text
+   :copyable: false
+
+   Forbidden: updates to statefulset spec
+
+The rest of the message varies between |k8s| versions.
+
+**Diagnose:** List the ``mongot`` |k8s-statefulsets| for the
+``MongoDBSearch`` resource and the storage size that each one
+requests:
+
+.. code-block:: shell
+
+   kubectl get statefulset \
+     -l mongodb.com/search-name=${MDB_RESOURCE_NAME} \
+     -n ${MDB_NS} --context ${K8S_CTX} \
+     -o custom-columns='NAME:.metadata.name,STORAGE:.spec.volumeClaimTemplates[*].spec.resources.requests.storage'
+
+For a sharded cluster source, the |k8s-op-short| creates one
+|k8s-statefulset| for each shard, named
+``<name>-search-<index>-<shardName>``. In a multi-cluster deployment,
+``<index>`` is the ``spec.clusters[].index`` value, and you run the
+command against each member cluster.
+
+Compare each size with the size that the ``MongoDBSearch`` resource
+sets for that |k8s-statefulset|. The |k8s-op-short| uses the first of
+the following values that applies:
+
+- The matching
+  ``spec.clusters[].shardOverrides[].persistence.single.storage``
+  value.
+- The ``spec.clusters[].persistence.single.storage`` value.
+- ``16G``, if no ``single.storage`` value applies. A shard override
+  that sets ``persistence`` without ``single.storage`` also gets
+  ``16G``.
+
+**Resolve:**
+
+- |k8s| doesn't allow changes to the ``volumeClaimTemplates`` of an
+  existing |k8s-statefulset|, so the |k8s-op| can't apply the new
+  size. To expand the ``mongot`` |k8s-pvcs| and update the
+  ``MongoDBSearch`` resource without deleting the claims, follow the
+  procedure in :ref:`k8s-fts-vs-expand-search-storage`.
+- To keep the current storage size, revert the value that you
+  changed, either ``spec.clusters[].persistence.single.storage`` or
+  the matching
+  ``spec.clusters[].shardOverrides[].persistence.single.storage``,
+  to the size that the |k8s-statefulset| uses.
+
+This error has a different cause from the similar error that you
+might see when you upgrade the |k8s-op|. To learn more, see
+:ref:`k8s-troubleshooting-upgrade-fails-kubectl`.
+
 Automated Embedding Fails
 -------------------------
 
