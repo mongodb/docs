@@ -29,14 +29,13 @@
      - Required
 
    * - ``requirePrivateNetworking``
-     - Set to ``true`` to export snapshots to this bucket over
-       |aws| PrivateLink. If set to ``true``, {+service+} uses the
-       private endpoint you created in the :ref:`Prerequisites
-       <cloud-backup-export-prereqs-aws>` section to export snapshots
-       to the bucket over a private connection. Otherwise, set to
-       ``false`` to export snapshots to the bucket over the public
-       network.
-     - Required
+     - Defaults to ``false``, which exports snapshots to the bucket
+       over the public network. Set to ``true`` to export snapshots
+       to this bucket over |aws| PrivateLink. If set to ``true``,
+       {+service+} uses the private endpoint you created in the
+       :ref:`Prerequisites <cloud-backup-export-prereqs-aws>` section to
+       export snapshots to the bucket over a private connection.
+     - Optional
 
 .. example::
 

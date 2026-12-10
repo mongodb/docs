@@ -57,6 +57,13 @@
              see the :azure:`Azure documentation
              </storage/common/storage-account-get-info?tabs=azure-cli#get-service-endpoints-for-the-storage-account>`.
            - Required
+         * - Use private endpoint for exports to this bucket
+           - Select this option to export snapshots to this container
+             over |azure| PrivateLink. Before you select this option,
+             you must create a {+Cloud-Backup+} private endpoint as
+             described in the :ref:`prerequisites
+             <cloud-backup-export-prereqs-azure>` section.
+           - Optional
 
    #. On the :guilabel:`Attach Policy` step, confirm that the storage
       roles are assigned to your |azure| Service Principal.
@@ -71,7 +78,9 @@
    #. Select :guilabel:`I confirm I completed the required steps` and
       click :guilabel:`Add bucket`.
 
-      Your configuration resembles the following: 
+      Your configuration resembles the following. If you selected
+      :guilabel:`Use private endpoint for exports to this bucket`, the
+      configuration also includes ``"requirePrivateNetworking": true``.
 
       .. code-block:: json
          :linenos:
@@ -80,7 +89,8 @@
             "bucketName": "<container>",
             "cloudProvider": "AZURE",
             "roleId": "<selected-service-principal-role-id>",
-            "serviceUrl": "https://<storage-account>.blob.core.windows.net/<container>"
+            "serviceUrl": "https://<storage-account>.blob.core.windows.net/<container>",
+            "requirePrivateNetworking": true
          }
 
       This adds the export bucket configuration to your {+service+} project.

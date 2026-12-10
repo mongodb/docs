@@ -14,10 +14,18 @@ You can't perform the following actions:
   instructions <security-aws-kms-pvt-endpoint>` or the :ref:`Azure
   instructions <security-azure-kms-pvt-endpoint>`.
 - Export snapshots over :ref:`Private Endpoints
-  <atlas-configure-private-endpoint>` (private exports) for |azure| or
-  |gcp| clusters.
+  <atlas-configure-private-endpoint>` (private exports) for |gcp|
+  clusters.
+- Export snapshots over :ref:`Private Endpoints
+  <atlas-configure-private-endpoint>` (private exports) when the
+  snapshot's source members span multiple regions, such as snapshots
+  from geosharded clusters.
 - Export snapshots taken from MongoDB versions that have reached end of
   life (EOL). See the :legal:`MongoDB Software Lifecycle Schedules
   </support-policy/lifecycles>` for version EOL dates.
 - Export snapshots to an |azure| storage account if its firewall rules
-  block public access.
+  block public access. This restriction doesn't apply if you export
+  over |azure| PrivateLink.
+- Export snapshots over |azure| PrivateLink for export jobs that
+  started before you created the {+Cloud-Backup+} private endpoint.
+  These jobs complete over the public network.
