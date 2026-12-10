@@ -42,6 +42,10 @@ Hooks in `.claude/settings.json` run for every session, wherever you work. Conte
 
 Do not wrap lines in `.claude/skills/*/SKILL.md` files or any other agent tooling under `.claude/`; keep each prose paragraph on a single line. Do not wrap lines in PR descriptions either.
 
+## `.opencode/` and `.openpackage/` directories
+
+A GitHub Action syncs these directories with updates made to `.claude` twice per week. Don't update files in these directories. Rely on the automation.
+
 ## Context Management
 
 - Recommend starting a new session when the user switches Jira tickets.
