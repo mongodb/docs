@@ -1,20 +1,21 @@
 .. _csharp-upgrade-v3:
 
-======================
-Upgrade to Version 3.x
-======================
+=========================================
+Upgrade the .NET/C# Driver to Version 3.x
+=========================================
 
 .. facet::
    :name: genre
    :values: reference
 
 .. meta::
-   :keywords: update, breaking change, releases, CSUUID
+   :keywords: update, breaking change, releases, CSUUID, code example
+   :description: Upgrade the MongoDB .NET/C# Driver to version 3.x. Review the breaking changes and required actions for each 3.x version, including 3.14, 3.13, and 3.10.
 
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 1
+   :depth: 2
    :class: singlecol
 
 Overview
@@ -45,6 +46,528 @@ To upgrade the {+driver-short+} to version 3.x, follow these steps:
       If you are upgrading the driver from v2.14 to v3.0, first use the v2.x upgrade guide
       to upgrade your driver to v{+last-version-2-number+}. Then, address all breaking
       changes for v3.0.
+
+.. _csharp-breaking-changes-v3.14:
+
+Version 3.14 Breaking Changes
+-----------------------------
+
+- The driver removes the ``prefixPreview``, ``suffixPreview``, and
+  ``substringPreview`` {+qe+} query types. Use the stable
+  ``prefix``, ``suffix``, and ``substring`` query types instead.
+
+  If your deployment runs {+mdb-server+} 9.0, you must recreate all
+  affected encrypted collections by using the stable query types. If you
+  don't, the deployment returns the following error:
+
+  .. code-block:: none
+
+     Cannot create a collection with an encrypted field with query type prefixPreview, as it is deprecated
+
+  To learn how to create new encrypted collections or migrate existing
+  encrypted data, see :manual:`{+qe+} Prefix, Suffix, and Substring
+  Public Preview to GA Migration
+  </release-notes/9.0-compatibility/#std-label-qe-prefix-suffix-substring-preview-to-ga-migration>`
+  in the {+mdb-server+} manual.
+
+- When you define the allowed types by assembly, the driver now checks
+  each generic argument, array element type, and type definition. To
+  learn more about this fix and whether your app needs changes, see
+  :ref:`csharp-v3.14-generic-type-checks`.
+
+- The driver enforces stricter requirements for anonymous
+  types, so it accepts fewer compiler-generated types. To learn more
+  about this fix and whether your app needs changes, see
+  :ref:`csharp-v3.14-anonymous-type-detection`.
+
+- The ``ObjectSerializerAllowedTypesConvention(params Assembly[])``
+  constructor now throws ``ArgumentNullException`` when you pass a null
+  array, instead of failing on the first type check. To learn more, see
+  :ref:`csharp-v3.14-null-assembly-array`.
+
+.. _csharp-v3.14-generic-type-checks:
+
+Generic and Array Type Checks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``ObjectSerializerAllowedTypesConvention`` convention sets the types
+that the ``ObjectSerializer`` can create during serialization and
+deserialization. In earlier versions of the driver, the
+``ObjectSerializerAllowedTypesConvention(params Assembly[])``
+constructor allowed any type whose generic type definition was in an
+allowed assembly.
+
+For example, suppose the following classes are in the assembly
+``MyApp.dll``, the ``SharedItem`` class is in a separate assembly,
+``Shared.dll``, and the convention allows types only from
+``MyApp.dll``:
+
+.. code-block:: csharp
+
+   // MyApp.dll
+   public class Canvas
+   {
+       public object Payload { get; set; }
+   }
+
+   public class Envelope<T>
+   {
+       public T Value { get; set; }
+   }
+
+   public class MyItem
+   {
+       public string Name { get; set; }
+   }
+
+   // Shared.dll, which the convention doesn't allow
+   public class SharedItem
+   {
+       public string Name { get; set; }
+   }
+
+   // configuration
+   var convention = new ObjectSerializerAllowedTypesConvention(
+       typeof(Envelope<>).Assembly);
+
+Anyone with write access to the database could store a document similar
+to the following:
+
+.. code-block:: json
+
+   { "Payload": { "_t": "MyApp.Envelope`1[[Shared.SharedItem, Shared]], MyApp" } }
+
+Because ``Payload`` is declared as ``object``, the driver reads the
+``_t`` discriminator from the stored document. It then creates an
+``Envelope<SharedItem>`` object, even though the ``SharedItem`` class
+is declared in ``Shared.dll``, which the convention doesn't allow.
+
+Starting in v3.14, the driver applies the following rules to each type
+that it serializes or deserializes:
+
+- A constructed generic type needs its definition and every generic
+  argument to be allowed.
+
+- An array type needs its element type to be allowed.
+
+- Any other type must be in an allowed assembly, or be a default
+  framework type while the ``AllowDefaultFrameworkTypes`` property is
+  set to its default value of ``true``. This includes ``List<T>``,
+  ``Dictionary<TKey, TValue>``, and the other framework generics when
+  their arguments are allowed.
+
+For example, the driver rejects ``Envelope<SharedItem[]>``,
+``Envelope<List<SharedItem>>``, ``Envelope<Envelope<SharedItem>>``,
+``Envelope<SharedItem>[]``, and ``new { A = 1, B = sharedItem }`` when
+``SharedItem`` isn't allowed. An anonymous type is a generic type that
+is declared in your assembly, so it is subject to the same rule. In
+each case, you must allow each nested type to use it.
+The driver already rejected ``SharedItem[]`` on its own.
+
+By contrast, the rules allow some types that earlier driver versions
+rejected. When ``AllowDefaultFrameworkTypes`` is ``true`` and
+``MyItem`` is a type in an allowed assembly, the driver allows
+``List<MyItem>``, ``Dictionary<string, MyItem>``,
+``List<Envelope<MyItem>>``, and ``List<MyItem>[]``.
+
+If a type fails these checks during serialization, the driver throws
+the following ``BsonSerializationException``:
+
+.. code-block:: none
+
+   An error occurred while serializing the Payload property of class MyApp.Canvas: Type MyApp.Envelope`1[[Shared.SharedItem, Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]] is not configured as a type that is allowed to be serialized for this instance of ObjectSerializer.
+
+If a type fails these checks during deserialization, the driver throws
+the following ``FormatException``:
+
+.. code-block:: none
+
+   An error occurred while deserializing the Payload property of class MyApp.Canvas: Type MyApp.Envelope`1[[Shared.SharedItem, Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]] is not configured as a type that is allowed to be deserialized for this instance of ObjectSerializer.
+
+.. note:: Object Types Only
+
+   The preceding rules apply only to members that you declare as
+   ``object``, or to arrays, collections, and dictionaries that contain
+   ``object`` values. If you declare a property with any other type, the
+   driver deserializes the document by using that type's class map. The
+   allow-list checks in this section don't apply.
+
+.. _csharp-v3.14-affects-application:
+
+Affected Configurations
+^^^^^^^^^^^^^^^^^^^^^^^
+
+This breaking change affects your application if all of the
+following are true:
+
+- Your application creates its convention with the
+  ``ObjectSerializerAllowedTypesConvention(params Assembly[])``
+  constructor, or with the
+  ``GetAllowAllCallingAssemblyAndDefaultFrameworkTypesConvention()``
+  method, which calls it.
+
+- Your application has a property, collection, or dictionary declared
+  as ``object`` that holds a generic type or an array. The definition
+  or element type is allowed, but at least one generic argument isn't.
+
+- Your application doesn't use ``AllowAllTypes`` or ``AllowNoTypes``.
+  These presets don't consult the allowed types.
+
+.. _csharp-v3.14-what-to-do:
+
+Required Actions
+^^^^^^^^^^^^^^^^
+
+If your app meets the conditions described in the
+:ref:`Affected Configurations <csharp-v3.14-affects-application>`
+section, complete the following steps before you upgrade your driver
+version.
+
+.. procedure::
+   :style: connected
+
+   .. step:: List the discriminators on each ``object`` path.
+
+      Run the following ``mongosh`` command on each :manual:`path
+      </core/document/#std-label-document-dot-notation>` that your app
+      reads as ``object``. The command returns the distinct
+      discriminators stored on that path.
+
+      .. code-block:: javascript
+
+         db.<collection>.distinct("<path>._t")
+
+      Confirm that you recognize every type that the command returns.
+
+      For example, the following command finds the discriminators
+      stored under the ``Payload`` property:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            db.canvases.distinct("Payload._t")
+
+         .. output::
+            :language: javascript
+            :visible: false
+
+            [ 'MyApp.Envelope`1[[Shared.SharedItem, Shared]], MyApp' ]
+
+      The ``distinct`` command can't reach values in a dictionary,
+      because each key becomes a field name. To check those paths,
+      convert the dictionary to an array in an aggregation:
+
+      .. code-block:: javascript
+
+         db.<collection>.aggregate([
+           { $project: { entries: { $objectToArray: "$<path>" } } },
+           { $unwind: "$entries" },
+           { $match: { "entries.v._t": { $exists: true } } },
+           { $group: { _id: "$entries.v._t" } }
+         ])
+
+   .. step:: List the generic types.
+
+      Run the same command with a filter that lists the discriminators
+      in the default format for generic types, which contain a backtick.
+      These are the types that you might need to fix.
+
+      .. code-block:: javascript
+
+         db.<collection>.distinct("<path>._t").filter(t => t.includes("`"))
+
+      This filter is a heuristic. If your class maps set custom
+      discriminator values, also review the full list from the previous
+      step. Look for generic types whose discriminators don't contain a
+      backtick.
+
+   .. step:: Choose a fix for each type.
+
+      For each type that you expect in your app, take one of the
+      following actions:
+
+      - Allow the assembly of the generic argument, if you trust all
+        types in the assembly:
+
+        .. code-block:: csharp
+
+           new ObjectSerializerAllowedTypesConvention(
+               typeof(<openGenericType>).Assembly,
+               typeof(<argumentType>).Assembly);
+
+      - Allow every constructed type that your properties should accept:
+
+        .. code-block:: csharp
+
+           new ObjectSerializerAllowedTypesConvention(
+               new[]
+               {
+                   typeof(<constructedType>),
+                   typeof(<constructedType2>),
+                   typeof(<constructedType3>)
+               });
+
+      - Use a delegate that implements its own validation for generic
+        arguments:
+
+        .. code-block:: csharp
+
+           new ObjectSerializerAllowedTypesConvention(<yourDelegate>);
+
+Choose the narrowest option that fits your application. Allowing the
+assembly trusts every type that it contains, including ``SharedItem``.
+Listing ``Envelope<SharedItem>`` allows only the type that the ``_t``
+discriminator names.
+
+.. note::
+
+   If you include only ``SharedItem`` in the type list, the driver
+   still rejects ``Envelope<SharedItem>`` because it checks the whole
+   constructed type against the list.
+
+If you don't change the configuration, serialization fails with the
+``BsonSerializationException`` and deserialization with the
+``FormatException`` shown earlier.
+
+The following sections show this workflow for different app
+configurations.
+
+.. _csharp-v3.14-scenario-1:
+
+Example: Generic Type with an Argument from Another Assembly
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following example shows how to fix the case described in the
+:ref:`Generic and Array Type Checks
+<csharp-v3.14-generic-type-checks>` section above. Suppose the stored
+document includes a value:
+
+.. code-block:: json
+
+   { "Payload": { "_t": "MyApp.Envelope`1[[Shared.SharedItem, Shared]], MyApp", "Value": { "Name": "a" } } }
+
+The serialization convention allows ``Envelope<>`` because
+it is declared in ``MyApp``, but it doesn't allow ``SharedItem``.
+To fix the issue, take one of the following actions:
+
+- Allow every type in ``MyApp`` and ``Shared``:
+
+  .. code-block:: csharp
+
+     new ObjectSerializerAllowedTypesConvention(typeof(Envelope<>).Assembly, typeof(SharedItem).Assembly);
+
+- Allow only the type named by the discriminator:
+
+  .. code-block:: csharp
+
+     new ObjectSerializerAllowedTypesConvention(new[] { typeof(Envelope<SharedItem>) });
+
+- Use a delegate that checks the definition, every argument, and
+  array element types:
+
+  .. code-block:: csharp
+
+     var allowedAssemblies = new[] { typeof(Envelope<>).Assembly, typeof(SharedItem).Assembly };
+     bool IsAllowed(Type type) =>
+        type.HasElementType ? IsAllowed(type.GetElementType()) :
+        type.IsConstructedGenericType ? IsAllowed(type.GetGenericTypeDefinition()) && type.GetGenericArguments().All(IsAllowed) :
+        allowedAssemblies.Contains(type.Assembly) || ObjectSerializer.DefaultAllowedTypes(type);
+     new ObjectSerializerAllowedTypesConvention(IsAllowed);
+
+.. note::
+
+   In the preceding example, the ``IsAllowed`` delegate allows the
+   driver to serialize built-in .NET types, such as ``int`` and
+   ``string``. This convention doesn't include framework generic types,
+   such as ``List<>``. To serialize generic types, you must explicitly
+   allow them:
+
+   .. code-block:: csharp
+
+      allowedAssemblies.Contains(type.Assembly) || ObjectSerializer.DefaultAllowedTypes(type) || type == typeof(List<>);
+
+.. _csharp-v3.14-scenario-2:
+
+Example: AllowDefaultFrameworkTypes Disabled
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following example continues the previous example, with default
+framework types disabled.
+
+Suppose your application declares the following convention:
+
+.. code-block:: csharp
+
+   var convention = new ObjectSerializerAllowedTypesConvention(typeof(Envelope<>).Assembly) { AllowDefaultFrameworkTypes = false };
+
+The application stores the following document:
+
+.. code-block:: json
+
+   { "Payload": { "_t": "MyApp.Envelope`1[[System.Int32, System.Private.CoreLib]], MyApp", "Value": 5 } }
+
+The {+driver-short+} 3.14 rejects ``Envelope<int>``,
+``Envelope<string>``, and ``Envelope<List<MyItem>>``, because ``int``,
+``string``, and ``List<>`` aren't in your assembly. It also rejects an
+anonymous type with an ``int`` member, such as
+``new { A = 1, B = myItem }``, where ``myItem`` is an instance of
+``MyItem``. The driver still allows ``Envelope<MyItem>``, because
+``MyItem`` is a type in ``MyApp``.
+
+To fix the issue, take one of the following actions:
+
+- Remove ``AllowDefaultFrameworkTypes = false`` from the convention.
+
+- If you must set ``AllowDefaultFrameworkTypes`` to ``false``, use a
+  type list or delegate to allow the type combinations that you need.
+  The :ref:`previous section <csharp-v3.14-scenario-1>` shows this
+  pattern.
+
+.. important::
+
+   Don't allow ``System.Private.CoreLib`` on .NET or ``mscorlib``
+   on .NET Framework. These assemblies contain ``int`` and other
+   built-in types, and allowing them permits most of the base class
+   library.
+
+.. _csharp-v3.14-anonymous-type-detection:
+
+Anonymous Type Detection
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Starting in v3.14, the driver applies a stricter test for
+compiler-generated anonymous types. This change affects
+``ObjectSerializer.DefaultAllowedTypes``.
+
+Earlier driver versions treated any compiler-generated generic type
+with "Anon" in its name as anonymous. These types included state
+machines of generic async and iterator methods and C# anonymous
+delegates. A state machine's fields can refer to other objects, such as
+the instance that declares the method. A stored document could name one
+of these types in its ``_t`` discriminator, which could make the driver
+create a type that the application never allowed.
+
+A type now counts as anonymous only when all of the following
+conditions are met:
+
+- The type's name matches a compiler's anonymous-type naming pattern:
+
+  - C# and F#: ``<...>f__AnonymousType``
+
+  - Visual Basic: ``VB$AnonymousType_``
+
+  - Mono's mcs compiler: ``<>__AnonType``
+
+- The type is compiler-generated, and its base type is ``object`` or
+  ``ValueType``.
+
+- Every instance field and property that the type declares are typed by
+  one of its generic parameters.
+
+The {+driver-short+} 3.14 rejects a document whose ``_t`` discriminator
+names one of these types. To deserialize such a document, you must
+allow the type in another way, such as by allowing its assembly.
+The driver still accepts anonymous types from C#, Visual Basic, and F#
+when their generic arguments are allowed.
+
+.. note::
+
+   The ``BsonClassMap.IsAnonymous`` property returns ``false``
+   for types that fail the preceding conditions. This
+   matters only to code that maps such a type directly.
+
+.. _csharp-v3.14-anonymous-affects:
+
+Affected Configurations
+^^^^^^^^^^^^^^^^^^^^^^^
+
+This breaking change affects your application if it meets all of the
+following conditions:
+
+- Your application relies on a compiler-generated type whose name
+  contains "Anon" being treated as an anonymous type.
+
+- Your application allows default framework types, including
+  ``AllowOnlyDefaultFrameworkTypes``.
+
+- Your application doesn't use ``AllowAllTypes`` or ``AllowNoTypes``.
+
+.. _csharp-v3.14-anonymous-example:
+
+Example: Compiler-Generated Type with an Anon Name
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following example shows how the anonymous-type check affects a
+compiler-generated type. The compiler generates a state machine class
+for the following method:
+
+.. code-block:: csharp
+
+   public class UserService
+   {
+      public async Task<T> GetAnonUsersAsync<T>() { ... }
+   }
+
+The application stores the following document:
+
+.. code-block:: json
+
+   { "Payload": { "_t": "MyApp.UserService+<GetAnonUsersAsync>d__4`1[[System.String, System.Private.CoreLib]], MyApp" } }
+
+The {+driver-short+} 3.14 throws the ``FormatException`` shown
+in the :ref:`Generic and Array Type Checks
+<csharp-v3.14-generic-type-checks>` section. Because the type is
+compiler-generated, you can't name it with ``typeof``.
+
+To fix the issue, take one of the following actions:
+
+- Allow the assembly that declares the type:
+
+  .. code-block:: csharp
+
+     new ObjectSerializerAllowedTypesConvention(typeof(UserService).Assembly);
+
+- Use a delegate that checks the declaring assembly and every generic
+  argument:
+
+  .. code-block:: csharp
+
+     var allowedAssembly = typeof(UserService).Assembly;
+     bool IsAllowed(Type type) =>
+        type.HasElementType ? IsAllowed(type.GetElementType()) :
+        type.IsConstructedGenericType
+            ? IsAllowed(type.GetGenericTypeDefinition()) &&
+              type.GetGenericArguments().All(IsAllowed)
+            : (type.Assembly == allowedAssembly &&
+               type.Name.Contains("<GetAnonUsersAsync>")) ||
+              ObjectSerializer.DefaultAllowedTypes(type);
+
+     new ObjectSerializerAllowedTypesConvention(IsAllowed);
+
+.. _csharp-v3.14-null-assembly-array:
+
+Null Assembly Arrays
+~~~~~~~~~~~~~~~~~~~~
+
+Starting in v3.14, the ``ObjectSerializerAllowedTypesConvention``
+constructor throws an ``ArgumentNullException`` when you pass a null
+assembly array:
+
+.. code-block:: csharp
+
+   Assembly[] assemblies = null;
+   var convention = new ObjectSerializerAllowedTypesConvention(assemblies);
+
+Earlier driver versions constructed the convention, then failed on the
+first type check.
+
+To fix the issue, pass an array instead. An empty array allows no
+application assemblies, so the driver accepts only default framework
+types when the ``AllowDefaultFrameworkTypes`` property is set to
+``true``.
 
 .. _csharp-breaking-changes-v3.13:
 
@@ -221,7 +744,7 @@ Version 3.0 Breaking Changes
   learn how to use the {+driver-short+} to serialize objects, see the
   :ref:`csharp-serialization` guide.
 
-- TLS 1.0 and 1.1 are no longer supported. You must use TLS 1.2 or higher. To learn
+- TLS 1.0 and 1.1 are no longer supported. You must use TLS 1.2 or later. To learn
   more about configuring TLS/SSL in the {+driver-short+}, see :ref:`<csharp-tls>`.
 
 - By default, the driver serializes ``Decimal128`` and ``decimal`` values as BSON
