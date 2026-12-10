@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, parseArgs, validateScope } from './cli.js';
+import { main, parseArgs, syncOptions, validateScope } from './cli.js';
 import { TOC_PATH } from './toc.js';
 
 describe('parseArgs', () => {
@@ -32,6 +32,38 @@ describe('validateScope', () => {
     expect(() => validateScope('foo/../bar')).toThrow(/relative path/);
     expect(() => validateScope('/etc')).toThrow(/relative path/);
     expect(() => validateScope('C:\\Windows')).toThrow(/relative path/);
+  });
+});
+
+describe('syncOptions', () => {
+  const base = { source: '/src', target: '/dst' };
+
+  it('leaves the backend undefined so the model selects it', () => {
+    expect(syncOptions({ ...base, model: 'claude-sonnet-5-5' }).backend).toBeUndefined();
+    expect(syncOptions(base).backend).toBeUndefined();
+  });
+
+  it('leaves the model undefined so the backend supplies its default', () => {
+    expect(syncOptions({ ...base, backend: 'anthropic' }).model).toBeUndefined();
+    expect(syncOptions({ ...base, model: 'gpt-6' }).model).toBe('gpt-6');
+  });
+
+  it('rejects a bare flag instead of inferring it', () => {
+    expect(() => syncOptions({ ...base, backend: true })).toThrow(/--backend requires a value/);
+    expect(() => syncOptions({ ...base, model: true })).toThrow(/--model requires a value/);
+  });
+
+  it('rejects an empty value, such as an unset variable', () => {
+    expect(() => syncOptions({ ...base, backend: '' })).toThrow(/--backend requires a value/);
+    expect(() => syncOptions({ ...base, model: '' })).toThrow(/--model requires a value/);
+  });
+
+  it('keeps an explicit backend', () => {
+    expect(syncOptions({ ...base, backend: 'stub' }).backend).toBe('stub');
+  });
+
+  it('rejects an unknown backend', () => {
+    expect(() => syncOptions({ ...base, backend: 'nope' })).toThrow(/--backend must be one of/);
   });
 });
 

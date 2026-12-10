@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { translateMdx, type TranslateFn } from 'translation-mdx-adapter';
 import type { BackendName, TranslationBackend, Usage } from '@mongodb-docs/translation-service';
-import { selectBackend } from './backend.js';
+import { resolveBackendName, resolveModel, selectBackend } from './backend.js';
 import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
 import { planSync } from './detect.js';
 import { MANIFEST_FILENAME, emptyManifest, readManifest, sha256File, writeManifest } from './manifest.js';
@@ -53,7 +53,8 @@ export interface SyncOptions {
   locale: string;
   scope: string | null;
   mode: 'incremental' | 'full';
-  backend: BackendName;
+  /** Explicit backend. When absent, the model name selects it. */
+  backend?: BackendName;
   model?: string;
   sourceRepository: string;
   sourceCommit: string | null;
@@ -111,6 +112,11 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     backend = meterBackend(selected, (usage) => fileBucket.add(usage));
     translateFn = makeTranslateFn(backend, options.locale);
   }
+  // Record what actually ran: the backend may come from the model name and the
+  // model from the backend's default. With an injected translateFn no backend
+  // was built, and the resolver is skipped because it also parses env vars.
+  const provider = resolveBackendName(options.model, options.backend);
+  const model = backend ? resolveModel(provider, options.model) : (options.model ?? null);
 
   const translateSource = (rel: string, sourceText: string): Promise<string> => {
     if (isReferencesJson(rel)) return translateReferencesJson(sourceText, translateFn);
@@ -142,8 +148,8 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
       files[rel] = {
         sourceSha256: sha256File(source),
         translatedAt: now().toISOString(),
-        provider: options.backend,
-        model: options.model ?? null,
+        provider,
+        model,
         ...(usage.calls > 0 ? { usage } : {}),
       };
       mergeFileUsage(runUsage, usage);

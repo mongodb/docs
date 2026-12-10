@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TranslateFn } from 'translation-mdx-adapter';
 import { BackendName } from '@mongodb-docs/translation-service';
 import * as batch from './batch.js';
@@ -47,6 +47,10 @@ const esFn: TranslateFn = async (payload) =>
   Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, `es:${v}`]));
 
 describe('runSync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('translates text, copies assets, removes orphans, and writes a manifest', async () => {
     const f = fixture();
     const summary = await runSync(opts(f), { translateFn: esFn });
@@ -124,6 +128,31 @@ describe('runSync', () => {
       'content-mdx/voyageai/index.mdx'
     ];
     expect(after).toEqual(before);
+  });
+
+  it('records the backend the model resolved to when none is given', async () => {
+    const f = fixture();
+    const { backend: _unused, ...withoutBackend } = opts(f);
+    await runSync({ ...withoutBackend, model: 'claude-sonnet-5-5' }, { translateFn: esFn });
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    const entry = manifest.files['content-mdx/voyageai/index.mdx'];
+    expect(entry?.provider).toBe('anthropic');
+    expect(entry?.model).toBe('claude-sonnet-5-5');
+  });
+
+  it('records the backend that ran and no model for a backend without one', async () => {
+    const f = fixture();
+    await runSync({ ...opts(f), model: 'gpt-5.5' });
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    const entry = manifest.files['content-mdx/voyageai/index.mdx'];
+    expect(entry?.provider).toBe('stub');
+    expect(entry?.model).toBeNull();
   });
 
   it('preserves manifest entries outside the synced scope', async () => {

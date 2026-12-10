@@ -48,8 +48,8 @@ non-dry-run sync:
     "content-mdx/voyageai/page.mdx": {
       "sourceSha256": "...",
       "translatedAt": "2026-11-03T12:00:00.000Z",
-      "provider": "openai",
-      "model": "gpt-5.5",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
       "usage": {
         "input": 183920,
         "output": 45125,
@@ -148,8 +148,8 @@ Flags:
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
 | `--scope` | No | `voyageai` | Directory under `content-mdx/` to sync, or `""` for the whole tree. The TOC is synced regardless. |
 | `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
-| `--backend` | No | `openai` | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. |
-| `--model` | No | `gpt-5.5` | Model forwarded to the LLM backends. A `claude-*` model requires `--backend anthropic`; the CLI defaults `--backend` to `openai`, so a `claude-*` model alone still goes through the OpenAI path. |
+| `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. Pass it explicitly to use `aws-translate` or `stub`, or to force a model onto a different wire path. |
+| `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `aws-translate` and `stub`, which record no model in the manifest. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |
 | `--source-commit` | No | — | Source commit recorded in the manifest. The workflow sets this to the source clone's `HEAD`. |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
@@ -213,8 +213,9 @@ uses a token, and locally your own Git credentials work.
 ## Related packages
 
 - `platform/tools/translation-service/`: the translation service and its
-  OpenAI, Anthropic, AWS Translate, and stub backends. `--backend` and
-  `--model` select among them.
+  OpenAI, Anthropic, AWS Translate, and stub backends. `--model` selects
+  between the LLM backends; `--backend` overrides that or picks a non-LLM
+  backend.
 - `platform/tools/translation-mdx-adapter/`: flattens MDX into the strings
   the service translates and reapplies them afterward.
 - `platform/tools/translation-evals/`: scores translation quality.

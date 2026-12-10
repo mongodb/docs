@@ -33,6 +33,17 @@ function str(flags: Record<string, string | boolean>, key: string, fallback: str
 }
 
 /**
+ * A bare `--key` or an empty value is usually an unset shell variable, not an
+ * omission, so it is rejected rather than silently inferred.
+ */
+function optional(flags: Record<string, string | boolean>, key: string): string | undefined {
+  if (!(key in flags)) return undefined;
+  const value = flags[key];
+  if (typeof value !== 'string' || value === '') throw new Error(`--${key} requires a value`);
+  return value;
+}
+
+/**
  * A scope must be a relative path under content-mdx/. An absolute path or a
  * `..` segment would escape content-mdx/ and let the remove step delete
  * unrelated files, so reject both.
@@ -46,11 +57,17 @@ export function validateScope(scope: string): string {
   return scope;
 }
 
-function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
-  const backendRaw = str(flags, 'backend', 'openai');
-  if (!isBackendName(backendRaw)) {
+/**
+ * No defaults for `--backend` or `--model`: the model name selects the backend
+ * and the backend supplies its default model. A default here overrides that
+ * routing, which is how a `claude-*` model ended up on the OpenAI path.
+ */
+export function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
+  const backendRaw = optional(flags, 'backend');
+  if (backendRaw !== undefined && !isBackendName(backendRaw)) {
     throw new Error(`--backend must be one of: ${BACKEND_NAMES.join(', ')}; got "${backendRaw}"`);
   }
+  const model = optional(flags, 'model');
   const modeRaw = str(flags, 'mode', 'incremental');
   if (modeRaw !== 'incremental' && modeRaw !== 'full') {
     throw new Error(`--mode must be incremental or full; got "${modeRaw}"`);
@@ -62,8 +79,8 @@ function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
     locale: str(flags, 'locale', 'es'),
     scope: scope === '' ? null : scope,
     mode: modeRaw,
-    backend: backendRaw as BackendName,
-    model: str(flags, 'model', 'gpt-5.5'),
+    ...(backendRaw === undefined ? {} : { backend: backendRaw as BackendName }),
+    ...(model === undefined ? {} : { model }),
     sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
     sourceCommit: str(flags, 'source-commit', '') || null,
     dryRun: flags['dry-run'] === true,
