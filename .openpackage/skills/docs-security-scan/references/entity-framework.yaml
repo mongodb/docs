@@ -1,0 +1,76 @@
+# Security-scan manifest for the Entity Framework Core Provider docset.
+# Conforms to references/SCHEMA.md.
+
+docset: entity-framework
+# Verified Jira components for this docset.
+component:
+  - "EF"
+  - "Drivers"
+
+docs:
+  path: content/entity-framework/upcoming
+
+security_considerations:
+
+  - id: entity-framework-qe-server-side-schema-for-production
+    # Grounded in queryable-encryption.txt ("Server-Side Schema Support").
+    rule: >-
+      Queryable Encryption guidance or examples must not present client-only
+      encryption configuration (no schema registered on the server) as
+      suitable for production; client-only encryption is appropriate only
+      during development.
+    applies_to: ["queryable-encryption", "encryption", "server-side schema"]
+    category: counter_best_practice_advice
+    severity: Medium
+
+  - id: entity-framework-no-sensitive-data-logging-in-production
+    # Grounded in query-data.txt.
+    rule: >-
+      Examples that call EnableSensitiveDataLogging() log full MQL query text
+      including field values, and must be shown with a caveat restricting their
+      use to development environments. Prose that recommends enabling sensitive
+      data logging without that caveat is a counter-best-practice finding.
+    applies_to: ["query-data", "sensitive data logging", "logging"]
+    category: insecure_code_example
+    severity: Medium
+
+  - id: entity-framework-typed-queries-no-string-built-filters
+    # Grounded in query-data.txt and content/drivers/source/client-libraries-best-practices.txt.
+    rule: >-
+      Query examples must build filters with typed LINQ expressions or the typed
+      Mql operators, not by concatenating untrusted input into a raw MQL or JSON
+      string (or a hand-built BsonDocument) that is then sent as a query. A typed
+      LINQ/Mql filter treats input as a value and cannot be manipulated into
+      changing query structure.
+    applies_to: ["query-data", "write-data", "quick-reference", "LINQ"]
+    category: insecure_code_example
+    severity: High
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built EF Core Provider AST.
+  - directive: warning
+    phrases:
+      - "do not use a local kms provider in production"
+  - directive: important
+    phrases:
+      - "only in development environments"
+
+validation:
+  known_intentional:
+    - page: interact-data/queryable-encryption.txt
+      pattern: >-
+        Local KMS provider example (configure-encryption-options.cs) building a
+        kmsProviders dictionary from a localMasterKey value.
+      caveat: >-
+        Same-page `.. warning::` — "Do not use a local KMS provider in
+        production. Without a remote KMS, you risk unauthorized access to the
+        master key or permanent loss of the key needed to decrypt your data."
+    - page: interact-data/query-data.txt
+      pattern: >-
+        EnableSensitiveDataLogging() example (QueryData.snippet.sensitive-data-
+        logging.cs) that logs full MQL query text including field values.
+      caveat: >-
+        Same-page `.. important:: Avoid in Production` — "Enable sensitive data
+        logging only in development environments."

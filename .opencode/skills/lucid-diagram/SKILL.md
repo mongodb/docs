@@ -52,7 +52,7 @@ Build MongoDB architecture diagrams in Lucidchart through the Lucid MCP server, 
      - Add the new MongoDB fonts to Lucid (if you haven't already). This must be done through the Lucid UI, which I cannot access, but I've already downloaded the required fonts for you. Click a text box in your diagram. Click the font dropdown, then click "Manage fonts." Move the font files I saved to your Downloads into Lucid. Your diagram should then pick them up automatically.
      - Move diagrams into Lucid's Technical Documentation Team space so future writers can find and update your diagram. To do so, click the hamburger icon at the top of your Lucid diagram, then click File > Move to... > Teams > Technical Documentation Team > Cloud, Drivers, Server, etc.
      - Want changes to any color, shape, font, layout, or icon? Just ask! I can edit the diagram for you or provide branding guidance.
-     - Lastly, export your diagram as an SVG from the Lucid editor. Click Export > SVG  (not "SVG with transparent background"). I can then create a PR for you. Just say the word.
+     - Lastly, export your diagram as an SVG from the Lucid editor. Click Export > SVG (not "SVG with transparent background"). I can then create a PR for you. Just say the word.
      ```
 
      On a later handover in the same session, drop only the bullets the writer has already acted on and keep the rest word for word. Never reword a retained bullet, never expand one with the folder list or the repair steps, and never append a separate offer to adjust — the third bullet is that offer.

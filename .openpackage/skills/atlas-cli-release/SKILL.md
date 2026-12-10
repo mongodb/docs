@@ -1,13 +1,13 @@
 ---
 name: atlas-cli-release
 internal: true
-description: "Draft release documentation for a new MongoDB Atlas CLI version: update the atlas-cli-version source constant and changelog, regenerate the CLI command docs, and update the backport and Netlify redirect configuration. Use when a new Atlas CLI version is released."
+description: "Draft release documentation for a new MongoDB Atlas CLI version: update the atlas-cli-version source constant and changelog, regenerate the CLI command docs, and update the backport and redirect configuration. Use when a new Atlas CLI version is released."
 argument-hint: "[version, e.g. 1.50] [release-type: major|minor|patch] [DOCSP ticket, e.g. DOCSP-12345]"
 ---
 
 # Document a New Atlas CLI Version
 
-Draft the release documentation for a new MongoDB Atlas CLI version: update the version constant and changelog, regenerate the CLI command docs, and update the backport and Netlify redirect configuration.
+Draft the release documentation for a new MongoDB Atlas CLI version: update the version constant and changelog, regenerate the CLI command docs, and update the backport and redirect configuration.
 
 ## Inputs
 
@@ -53,8 +53,9 @@ Run `content/tools/atlas-cli-commands-toc/generate-cli-commands.ts`, passing the
 
 Skip this step for patch releases.
 
-1. Add the former current version to the `targetDirectoryChoices` array in `content/atlas-cli/.backportrc.json`.
-2. Update `content/atlas-cli/netlify.toml` following the patterns in `references/netlify-redirects.md`.
+1. Update `platform/docs-site/src/redirects/atlas-cli-redirects.json` following the **Atlas CLI** section of `.claude/skills/version-update/references/nextjs-redirects-updates.md`: add the 302 alias for the newly released version and change the outgoing current version's 302 entry to a 301.
+2. Add the newly archived version to the `atlas-cli` list under `exclude_versions` in `.github/backport-config.yml`. The file's header comment explains the format, and `.github/scripts/backport.py` reads it. Atlas CLI publishes only `current` and `upcoming`, so the archived version is download-only from the moment it is created: no backport GitHub label is needed for it, and the `exclude_versions` entry is what stops the Backport GitHub Action ever offering it as a target (its directory stays in `content/`).
+3. No `.backportrc.json` change: `targetDirectoryChoices` stays `["content/atlas-cli/current"]` — archived versions are unpublished, so they are not backport targets for the locally-run tool either.
 
 ## Step 7: Verify
 

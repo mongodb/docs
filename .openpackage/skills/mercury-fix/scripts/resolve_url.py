@@ -20,11 +20,12 @@ Scope and known limits:
   lives in an `.. include::` file or a YAML extract under source/includes/, and
   that file may be shared by several pages. After resolving the page, grep the
   target string across the project's source/includes/ before editing.
-* Redirects are read from the docs-site and docs-nextjs JSON files, not from
-  netlify.toml. Measured on Atlas, the JSON covers 721 of 724 concrete
-  netlify.toml redirect sources (99.6%), because add-redirects keeps both in
-  sync; parsing TOML as well was not judged worth the dependency. If a legacy
-  URL ever fails to resolve, an unsynced netlify.toml entry is a candidate cause.
+* Redirects are read from the docs-site JSON files, which are the only
+  redirects docs-site serves. The netlify.toml files still present under
+  content/ are inert and are not parsed. Measured on Atlas, the JSON covered
+  721 of 724 concrete netlify.toml redirect sources (99.6%) back when
+  add-redirects wrote both; a legacy URL that fails to resolve may be one of
+  the few that only ever existed in TOML.
 * Generated reference pages (e.g. Atlas API spec pages under
   reference/api-resources-spec/) have no authored source and are reported
   unresolved with the directory named.
@@ -63,7 +64,6 @@ VERSION_ALIAS_RE = re.compile(r"^(current|upcoming|stable|master|v[\d.]+)$")
 
 REDIRECT_GLOB_DIRS = (
     os.path.join(REPO_ROOT, "platform", "docs-site", "src", "redirects"),
-    os.path.join(REPO_ROOT, "platform", "docs-nextjs", "src", "redirects"),
 )
 
 

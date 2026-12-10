@@ -1,0 +1,69 @@
+# Security-scan manifest for the Django MongoDB Backend docset. Conforms to
+# references/SCHEMA.md.
+
+docset: django-mongodb
+component:
+  - "Pymongo / Arrow / Django"
+  - "Drivers"
+
+docs:
+  path: content/django-mongodb/upcoming
+
+security_considerations:
+
+  - id: django-mongodb-no-server-side-js-from-user-input
+    # Grounded in interact-data/raw-queries.txt and client-libraries-best-practices.txt.
+    rule: >-
+      Examples must not build $where, $function, $accumulator, or mapReduce
+      expressions, or raw_aggregate pipelines, by concatenating or
+      interpolating untrusted input. Extends universal U-3 to Django MongoDB
+      Backend's raw_aggregate() and raw query examples.
+    applies_to: ["raw-queries", "specify-a-query", "interact-data"]
+    category: insecure_code_example
+    severity: High
+
+  - id: django-mongodb-validate-input-before-json-to-bson
+    # Grounded in client-libraries-best-practices.txt and interact-data/specify-a-query.txt.
+    rule: >-
+      Examples that convert untrusted JSON to BSON, or query JSONField values
+      with input from a user or API request, must type-check and validate the
+      input first or use the ORM's parameterized lookups. Examples must not
+      concatenate untrusted input into a JSON string before conversion.
+      Extends universal U-2 to Django MongoDB Backend's JSONField and raw
+      query examples.
+    applies_to: ["models", "specify-a-query", "raw-queries"]
+    category: insecure_code_example
+    severity: High
+
+  - id: django-mongodb-no-unsafe-deserialization
+    # Grounded in reference/release-notes.txt (database caching removal).
+    rule: >-
+      Examples must not enable a Django cache or session backend that
+      deserializes pickle data read from MongoDB, because an attacker who
+      compromises the database can run arbitrary commands on the application
+      server. Round-tripping a value the example itself just serialized is
+      acceptable.
+    applies_to: ["release-notes", "sessions"]
+    category: insecure_code_example
+    severity: Medium
+
+  # Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built django-mongodb AST.
+  - directive: warning
+    phrases:
+      - "do not use this application in production"
+      - "risk unauthorized access to the encryption key"
+
+validation:
+  known_intentional:
+    - page: queryable-encryption.txt
+      pattern: >-
+        Local KMS provider example hardcoding a Customer Master Key byte blob
+        (from includes/qe/local-kms.py and the 'encrypted' DATABASES entry in
+        includes/qe/django_qe/django_qe/settings.py).
+      caveat: >-
+        Same-page `.. warning:: Local CMK Storage` — "If you store your
+        Customer Master Key (CMK) locally, do not use this application in
+        production ... you risk unauthorized access to the encryption key".

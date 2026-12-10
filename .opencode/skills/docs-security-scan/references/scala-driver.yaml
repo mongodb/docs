@@ -1,0 +1,57 @@
+# Security-scan manifest for the MongoDB Scala driver docset. Conforms to
+# references/SCHEMA.md.
+
+docset: scala-driver
+# Verified against DOCSP Jira components ("Scala", "Drivers").
+component:
+  - "Scala"
+  - "Drivers"
+
+docs:
+  path: content/scala-driver/upcoming
+
+# No environment-variable idiom for connection strings in this docset.
+disable_universal: [U-7]
+
+security_considerations: []
+
+# Category #3 (absent_consideration) is not assessed yet.
+
+exception_markers:
+  # Taken from callouts in the built Scala driver AST.
+  - directive: warning
+    phrases:
+      - "makes your application insecure"
+      - "attacker can inject"
+  - directive: important
+    phrases:
+      - "clear-text authentication mechanism"
+
+validation:
+  known_intentional:
+    - page: security/tls.txt
+      pattern: >-
+        Disable Hostname Verification examples setting invalidHostNameAllowed(true)
+        on the SslSettings.Builder and tlsAllowInvalidHostnames=true in a
+        connection URI (from includes/connect/tls.scala).
+      caveat: >-
+        Same-page `.. warning::` — "Disabling hostname verification makes your
+        application insecure and potentially vulnerable to expired certificates
+        and foreign processes posing as valid client instances."
+    - page: data-formats/extended-json.txt
+      pattern: >-
+        BsonDocument.parse() / JsonReader JSON-to-BSON conversion examples
+        (from includes/extended-json.scala).
+      caveat: >-
+        Page carries the shared dbx/json-bson-injection-warning.rst callout —
+        "an attacker can inject operators or unexpected field values that
+        change the meaning of the operation"; the examples use static literals,
+        not untrusted input.
+    - page: security/authentication/ldap.txt
+      pattern: >-
+        PLAIN SASL connection-string and MongoCredential examples with no
+        tls=true (from includes/security/auth.scala).
+      caveat: >-
+        Preceding `.. important::` — "PLAIN SASL is a clear-text authentication
+        mechanism. Use TLS/SSL with certificate validation when using PLAIN
+        SASL to authenticate to MongoDB."
