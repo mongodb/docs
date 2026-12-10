@@ -512,6 +512,62 @@ resources.
 
    .. include:: /includes/admonitions/warning-concatenate-download-certs.rst
 
+.. opsmgrkube:: spec.security.managedCertificate
+
+   *Type*: object
+
+   Makes the |k8s-op-short| create, through cert-manager, the
+   certificate for the |onprem| application server and renew it
+   automatically before it expires, so you don't create certificate
+   secrets yourself. To learn how the feature works, see
+   :ref:`operator-managed-certificates`.
+
+   Setting this field enables |tls| on its own, so you don't need to
+   also set ``spec.security.tls.enabled``. It is mutually exclusive
+   with :opsmgrkube:`spec.security.certsSecretPrefix` and
+   :opsmgrkube:`spec.security.tls.ca`.
+
+   To have the |k8s-op-short| sign the certificate with a self-signed
+   |certauth| that it creates and rotates for you, set this field to
+   an empty object. To sign it with your own Issuer or ClusterIssuer,
+   set ``issuerRef``.
+
+   The |k8s-op-short| stores the issued certificate in the
+   |k8s-secret| named ``<resource-name>-managed-om-cert``.
+
+   This block has no ``client`` category and no ``subjects`` field:
+   the |k8s-op-short| issues only the application server's
+   certificate here. The ``duration``, ``renewBefore``, ``ca``, and
+   ``additionalTrustedCAs`` fields behave as they do for
+   :setting:`spec.security.managedCertificate.server` on MongoDB
+   resources.
+
+.. opsmgrkube:: spec.security.managedCertificate.issuerRef
+
+   *Type*: object
+
+   Reference to the cert-manager Issuer or ClusterIssuer that signs
+   the |onprem| application server's certificate.
+
+   Set ``name`` to the name of an Issuer or ClusterIssuer that
+   cert-manager can reach. ``kind`` defaults to ``Issuer``; set it to
+   ``ClusterIssuer`` for a cluster-scoped issuer.
+
+   If you omit this field, the |k8s-op-short| creates a self-signed
+   |certauth| and signs the certificate with it. The |k8s-op-short|
+   reads the issuer's |certauth| certificate from the ``ca.crt`` key
+   of the certificate secret that the issuer writes. If your issuer
+   doesn't write ``ca.crt``, supply the |certauth| certificate in the
+   ``ca`` field.
+
+.. opsmgrkube:: spec.security.managedCertificate.subject
+
+   *Type*: object
+
+   Optional. Overrides the operator-computed X.509 subject of the
+   application server's certificate, for issuers that enforce a
+   distinguished-name policy.
+
 .. opsmgrkube:: spec.security.tls.enabled
 
   .. important::
@@ -1156,6 +1212,23 @@ specific to your |multi-cluster-om|, see
    to access and run queries on backup snapshots in |onprem|.
    To query backups, specify the value for this parameter. If not set,
    backups are not affected, but you can't query them.
+
+.. opsmgrkube:: spec.backup.managedCertificate
+
+   *Type*: object
+
+   Makes the |k8s-op-short| create, through cert-manager, the
+   certificate for the queryable backup daemon and the derived
+   ``queryable.pem`` |k8s-secret| named
+   ``<resource-name>-managed-backup-pem``. The |k8s-op-short| issues
+   this certificate only when :opsmgrkube:`spec.backup.enabled` is
+   ``true``.
+
+   This block takes the same ``issuerRef``, ``duration``,
+   ``renewBefore``, ``ca``, and ``additionalTrustedCAs`` fields as
+   :opsmgrkube:`spec.security.managedCertificate`, plus the same
+   optional ``subject`` override. It has no ``client`` category and
+   no ``subjects`` field.
 
 .. opsmgrkube:: spec.backup.statefulSet.spec
 
@@ -2471,6 +2544,30 @@ database settings specific to your |multi-cluster-om|, see
      set.
 
    .. include:: /includes/admonitions/warning-concatenate-download-certs.rst
+
+.. opsmgrkube:: spec.applicationDatabase.security.managedCertificate
+
+   *Type*: object
+
+   Makes the |k8s-op-short| create, through cert-manager, the |tls|
+   certificates for the {+appdb+} deployment and renew them
+   automatically before they expire.
+
+   The {+appdb+} uses the same field structure as the MongoDB
+   resources: the block supports the ``server`` and ``client``
+   categories with per-category ``issuerRef``, ``duration``,
+   ``renewBefore``, ``ca``, and ``additionalTrustedCAs`` fields and
+   ``subjects`` overrides. For the full field reference, see
+   :setting:`spec.security.managedCertificate`.
+
+   The ``subjects`` you set here are immutable once the
+   ``managedCertificate`` block is in place.
+
+   Setting this field enables |tls| on its own, so you don't need to
+   also set ``spec.applicationDatabase.security.tls.enabled``. It is
+   mutually exclusive with
+   :opsmgrkube:`spec.applicationDatabase.security.certsSecretPrefix`
+   and :opsmgrkube:`spec.applicationDatabase.security.tls.ca`.
 
 .. opsmgrkube:: spec.applicationDatabase.security.tls.enabled
 

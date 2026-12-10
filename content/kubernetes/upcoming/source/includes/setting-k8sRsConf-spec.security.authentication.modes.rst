@@ -16,7 +16,8 @@
    
       - :setting:`spec.security.authentication.internalCluster` ``: "X509"``
       - provide a value for the
-        :setting:`spec.security.certsSecretPrefix` setting.`
+        :setting:`spec.security.certsSecretPrefix` setting, or set
+        :setting:`spec.security.managedCertificate`.
    
    If you provide more than one value for
    :setting:`spec.security.authentication.modes`, you must also specify a

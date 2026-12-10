@@ -75,12 +75,72 @@ This section describes settings that you must use for all ``MongoDBUser`` resour
 ``spec.username``
   *Type*: string
 
-  Human-readable label that identifies the user needed to authenticate to the MongoDB database or collection.
+  Human-readable label that identifies the user needed to authenticate to the
+  MongoDB database or collection.
+
+  Required unless you set :ref:`spec.clientCertificate
+  <mdbuser-spec-client-certificate>`. You can't use the two settings
+  together. The username of a user with a client certificate is the
+  certificate's subject, which the |k8s-op-short| derives and reports in
+  ``status.username``.
 
 Optional ``MongoDBUser`` Resource Settings
 ------------------------------------------
 
 The ``MongoDBUser`` custom resource can use the following settings:
+
+.. _mdbuser-spec-client-certificate:
+
+``spec.clientCertificate``
+  *Type*: object
+
+  Makes the |k8s-op-short| issue an X.509 client certificate for this user,
+  so that an application can connect with it. To use the defaults, set it
+  to an empty object, ``clientCertificate: {}``. To learn more, see
+  :ref:`operator-managed-certificates-client-certs`.
+
+  The MongoDB resource in ``spec.mongodbResourceRef`` must be in the same
+  namespace as this user. It must use :ref:`operator-managed certificates
+  <operator-managed-certificates>` with ``X509`` in
+  ``spec.security.authentication.modes``.
+
+  When you set this setting:
+
+  - :ref:`spec.db <mdbuser-spec-db>` must be ``$external``.
+  - Don't set :ref:`spec.username <mdbuser-spec-username>`.
+  - Don't set ``spec.passwordSecretKeyRef``.
+
+  The |k8s-op-short| reports what the application needs in the user's
+  status:
+
+  - ``status.username``: The certificate's subject, which is the name the
+    user is registered with in MongoDB.
+  - ``status.clientCertificate.secretName``: The secret that holds the
+    certificate and its key, in ``tls.crt`` and ``tls.key``.
+  - ``status.clientCertificate.serverCAConfigMapName``: The ConfigMap that
+    holds the |certauth| that verifies the deployment's server certificates,
+    in the ``ca-pem`` key.
+
+.. _mdbuser-spec-client-certificate-subject:
+
+``spec.clientCertificate.subject``
+  *Type*: object
+
+  The subject of the client certificate. The |k8s-op-short| derives the
+  user's name from it. Any attribute you omit keeps its default:
+
+  - ``commonName``: string. The default is the name of the ``MongoDBUser``
+    resource.
+  - ``organizations``: array of strings. The default is
+    ``<resource>-app-client``, where ``<resource>`` is the name in
+    ``spec.mongodbResourceRef``.
+  - ``organizationalUnits``: array of strings. The default is the namespace
+    of the ``MongoDBUser`` resource.
+
+  The subject must differ from the MongoDB deployment's membership subject in the
+  organization or the organizational unit. Otherwise MongoDB treats the
+  application as a cluster member, and the |k8s-op-short| reports the user as
+  ``Failed``.
 
 .. _mdbuser-spec-connection-string-database:
 

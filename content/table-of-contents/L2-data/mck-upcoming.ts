@@ -532,6 +532,45 @@ const mckUpcoming: TocItem[] = [
     ],
   },
   {
+    label: 'Operator-Managed Certificates',
+    contentSite: 'mck',
+    url: '/docs/kubernetes/:version/operator-managed-certificates',
+    collapsible: true,
+    versions: { excludes: ['v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13'] },
+    items: [
+      {
+        label: 'MongoDB Resources',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-mdb-resources',
+      },
+      {
+        label: 'Ops Manager Resources',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-om-resources',
+      },
+      {
+        label: 'Application Client Certificates',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-client-certs',
+      },
+      {
+        label: 'Migrate to Operator-Managed Certificates',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-migration',
+      },
+      {
+        label: 'Rotate Certificate Authorities',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-rotation',
+      },
+      {
+        label: 'FAQ',
+        contentSite: 'mck',
+        url: '/docs/kubernetes/:version/operator-managed-certificates-faq',
+      },
+    ],
+  },
+  {
     label: 'Deploy Search & Vector Search',
     contentSite: 'mck',
     url: '/docs/kubernetes/:version/fts-vs-deployment',

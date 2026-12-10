@@ -1,0 +1,166 @@
+.. _operator-managed-certificates-rotation:
+
+=======================================================
+Certificate Authority Rotation for Managed Certificates
+=======================================================
+
+.. meta::
+   :description: Learn how the Kubernetes Operator rotates the root
+      certificate authority behind your operator-managed certificates,
+      and what changes when you rotate a certificate authority you
+      configured yourself.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Rotation replaces the |certauth| that signs your deployment's
+certificates. It is different from the routine renewal the
+|k8s-op-short| already performs on each leaf certificate as it
+approaches expiry, described in :ref:`operator-managed-certificates`.
+Rotation changes which root the deployment trusts; renewal just
+reissues a certificate from the same root.
+
+This page assumes you already enabled
+:ref:`operator-managed-certificates` on your deployment. What happens
+during a rotation depends on whether the |k8s-op-short| created the
+root |certauth| itself, or you configured your own issuer.
+
+Rotating the Operator's Self-Signed Root
+----------------------------------------
+
+When you omit ``issuerRef`` for a category, the |k8s-op-short| creates
+a self-signed root |certauth| for that category, valid for five years.
+You can't change this lifetime; the
+:setting:`spec.security.managedCertificate.<category>.duration`
+setting configures leaf certificates only, not this root. cert-manager
+renews the root on its own schedule, the same way it renews any other
+certificate.
+
+When the root renews, the |k8s-op-short| rotates the category onto it
+automatically, in two phases:
+
+1. It widens the category's |certauth| trust bundle to include both
+   the previous root and the new one, and rolls the deployment's
+   members so every member trusts the new root before anything is
+   signed by it.
+2. Once every member trusts the new root, it asks cert-manager to
+   reissue every certificate the previous root signed: the member
+   certificate, the internal cluster certificate when internal cluster
+   authentication uses x.509, the automation agent certificate, and any
+   :ref:`MongoDBUser client certificate
+   <operator-managed-certificates-client-certs>`. This rolls the
+   members a second time.
+
+You don't take any action for this category. The |k8s-op-short| only
+moves a certificate off the previous root once the trust bundle update
+from phase 1 has taken effect, so a member never receives a
+certificate the deployment doesn't fully trust yet.
+
+The previous root stays in the category's trust bundle, trusted
+alongside the new one, until you prune it. See
+:ref:`operator-managed-certificates-rotation-pruning`.
+
+Rotating a Certificate Authority You Configured Yourself
+--------------------------------------------------------
+
+When a category's ``issuerRef`` points at an issuer you configured,
+rotating its |certauth| is your responsibility. The |k8s-op-short|
+doesn't watch for your issuer's root to change: it reads the
+|certauth| certificate from the leaf certificate secret's ``ca.crt``
+key (or from
+:setting:`spec.security.managedCertificate.<category>.ca` if you set
+it), and asks cert-manager to issue each leaf from whatever your
+issuer currently signs with.
+
+Rotate it in this order:
+
+1. Add the |certauth| the deployment trusts today to
+   :setting:`spec.security.managedCertificate.<category>.additionalTrustedCAs`
+   for that category, the same way you would when migrating to a new
+   |certauth|. See step 1b of
+   :ref:`operator-managed-certificates-migration`. Without it, a
+   member that has already picked up a certificate from the new root
+   can reject a member that hasn't yet, and the roll stalls.
+2. Wait until every member, and every application that connects with
+   a client certificate, trusts both the old and the new |certauth|.
+3. Switch the category's issuer to the new |certauth|. Switching
+   before every member and client trusts both roots can interrupt
+   connectivity.
+4. Verify that the category's leaf certificates are now signed by the
+   new |certauth| before you remove the previous one from
+   ``additionalTrustedCAs``.
+
+Once every member and client has moved to the new root, you can
+remove the previous |certauth| from ``additionalTrustedCAs``. Removing
+it from ``additionalTrustedCAs`` doesn't by itself drop the previous
+root from the trust bundle. See
+:ref:`operator-managed-certificates-rotation-pruning`.
+
+.. _operator-managed-certificates-rotation-pruning:
+
+Pruning the Previous CA
+-----------------------
+
+Rotation keeps the previous root in the trust bundle. This way,
+members and applications that haven't yet picked up a certificate
+from the new root still connect. Until you prune it, the trust
+bundle keeps trusting both roots.
+
+To prune the previous CA of a category, annotate the resource with
+``mongodb.com/prune-previous-ca``:
+
+- On a ``MongoDB`` or ``MongoDBMultiCluster`` resource, set it to
+  ``server``, ``client``, or ``true`` to prune both categories.
+- On a ``MongoDBOpsManager`` resource, set it to a comma-separated
+  list of ``om``, ``appdb``, ``backup``, or to ``true`` to prune all
+  three.
+
+.. code-block:: sh
+
+   kubectl annotate mdb <resourceName> \
+     mongodb.com/prune-previous-ca=server
+
+The annotation is a request, not an immediate removal. The
+|k8s-op-short| tracks the certificates it issues for that category,
+including any :ref:`MongoDBUser client certificate
+<operator-managed-certificates-client-certs>`. It drops the previous
+CA only once none of them are still signed by it.
+
+If one still is, the |k8s-op-short| leaves the previous CA in the
+trust bundle. It reports why in the ``CertificatesReady`` condition's
+message. See the Certificate Status Conditions section of
+:ref:`operator-managed-certificates`.
+
+The |k8s-op-short| only checks the certificates it issues and
+tracks. It can't verify what a running application outside its
+control has already loaded into memory. Before you annotate the
+resource, confirm that every consumer of the category has moved to
+the new root, including ones the |k8s-op-short| doesn't track.
+
+Availability During Rotation
+----------------------------
+
+Rotating a self-signed root rolls the deployment's members twice:
+once to widen the trust bundle, and once to pick up the reissued
+certificates. A user-configured rotation rolls the members once, the
+same as any other certificate replacement. In both cases, the
+deployment can take writes through brief windows while the members
+restart, so schedule a rotation for a low-traffic period. To watch a
+rotation's progress, see the Certificate Status Conditions section of
+:ref:`operator-managed-certificates`.
+
+Learn More
+----------
+
+- For the fields that control certificate lifetime and issuers, see
+  :ref:`operator-managed-certificates`.
+- To change a deployment's issuer or |certauth| without breaking the
+  members' trust in each other, see
+  :ref:`operator-managed-certificates-migration`.
+- To connect an application with a client certificate the operator
+  manages, see :ref:`operator-managed-certificates-client-certs`.

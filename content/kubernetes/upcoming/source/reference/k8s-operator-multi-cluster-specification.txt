@@ -901,7 +901,9 @@ Optional ``MongoDBMultiCluster`` Resource Settings
   Requires that the following settings be specified:
   
   - :ref:`spec.security.authentication.modes <multi-spec-security-authentication-modes>` ``: ["X509"]``
-  - :ref:`spec.security.certsSecretPrefix <multi-spec-security-certssecretprefix>`
+  - :ref:`spec.security.certsSecretPrefix <multi-spec-security-certssecretprefix>`, or
+    :ref:`spec.security.managedCertificate <multi-spec-security-managedcertificate>`
+    to have the |k8s-op-short| create the certificates
 
   The |k8s-op-short| accepts the following values:
 
@@ -1132,9 +1134,36 @@ Optional ``MongoDBMultiCluster`` Resource Settings
 
   .. include:: /includes/fact-example-secret-prefix-cluster-file.rst
 
-  To learn more about naming the secrets that contain your |tls| 
-  certificates, see the topic in :ref:`multi-cluster-secure-tls` that applies to your 
+  To learn more about naming the secrets that contain your |tls|
+  certificates, see the topic in :ref:`multi-cluster-secure-tls` that applies to your
   deployment.
+
+  You can't use this setting together with
+  :ref:`spec.security.managedCertificate <multi-spec-security-managedcertificate>`.
+
+.. _multi-spec-security-managedcertificate:
+
+``spec.security.managedCertificate``
+  *Type*: object
+
+  Makes the |k8s-op-short| create, through cert-manager, every |tls|
+  certificate your |mongodb-multi| needs, and renew them before they
+  expire. Setting this field enables |tls| on its own. To use the defaults,
+  set it to an empty object, ``managedCertificate: {}``.
+
+  This setting accepts the same fields as on a single-cluster |k8s-mdbrsc|.
+  To learn about each of them, see :setting:`spec.security.managedCertificate`
+  in the :ref:`k8s-specification`.
+
+  In a |mongodb-multi|, one member certificate covers the members in every
+  cluster in :ref:`spec.clusterSpecList <multi-spec-clusterspeclist>`. The
+  |k8s-op-short| creates the |certauth| trust bundles in the
+  :ref:`central cluster <central-and-member-clusters>` and copies them into
+  every member cluster. To learn more, see :ref:`operator-managed-certificates`.
+
+  You can't use this setting together with
+  :ref:`spec.security.certsSecretPrefix <multi-spec-security-certssecretprefix>`
+  or :ref:`spec.security.tls.ca <multi-spec-security-tls-ca>`.
 
 .. _multi-spec-security-roles:
 
@@ -1330,6 +1359,9 @@ Optional ``MongoDBMultiCluster`` Resource Settings
 
      The |k8s-op-short| requires that you name the certificate for the
      |mongodb-multi| ``ca-pem`` in the ConfigMap.
+
+  You can't use this setting together with
+  :ref:`spec.security.managedCertificate <multi-spec-security-managedcertificate>`.
 
 .. _multi-spec-security-tls-enabled:
 

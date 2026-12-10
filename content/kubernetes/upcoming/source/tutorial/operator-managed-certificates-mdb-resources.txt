@@ -1,0 +1,274 @@
+.. _operator-managed-certificates-mdb-resources:
+
+======================================================
+Configure Managed Certificates for MongoDB Deployments
+======================================================
+
+.. meta::
+   :description: Add the managedCertificate field to a MongoDB or MongoDBMultiCluster resource so the Kubernetes Operator issues and renews the deployment's TLS certificates through cert-manager.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+This page shows you how to configure managed certificates on a
+``MongoDB`` or ``MongoDBMultiCluster`` custom resource. When you add
+``spec.security.managedCertificate``, the |k8s-op-short| creates the
+cert-manager ``Certificate`` resources your deployment needs and
+cert-manager issues and renews the certificates. You don't create any
+certificate Secrets yourself.
+
+To learn how the feature works, what it does and doesn't cover, and how
+it compares to the other ways of supplying |tls| certificates, see
+:ref:`operator-managed-certificates`.
+
+About this Task
+---------------
+
+The |k8s-op-short| issues certificates per deployment, not per pod. The
+member certificates are always created. The internal cluster certificate
+is created only when internal cluster authentication uses x509. The
+automation agent certificate is created only when the agent
+authenticates with x509.
+
+The certificates the |k8s-op-short| creates depend on the deployment you
+run:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Deployment
+     - Certificates
+   * - Replica set
+     - A member certificate, an internal cluster certificate, and an
+       automation agent certificate.
+   * - Sharded cluster
+     - A member certificate and an internal cluster certificate for each
+       component (the ``mongos`` processes, the config servers, and each
+       shard), plus one automation agent certificate for the deployment.
+   * - Multi-cluster replica set
+     - A member certificate that covers the members in every Kubernetes
+       cluster, an internal cluster certificate, and an automation agent
+       certificate.
+   * - Multi-cluster sharded cluster
+     - A member certificate and an internal cluster certificate for each
+       component, covering that component's members in every Kubernetes
+       cluster, plus one automation agent certificate for the deployment.
+
+The automation agent connects to the deployment as a whole rather than
+to one component, so it gets one certificate no matter how many
+components the deployment has.
+
+Scale Up and Down
+-----------------
+
+Every member's hostname is in the member certificate, so scaling a
+replica set, a shard, or the number of ``mongos`` processes changes it.
+The |k8s-op-short| handles that for you:
+
+- **Scaling up** reissues the affected certificate once with the full
+  target membership, so the new members come up with certificates that
+  already cover them.
+- **Scaling down** doesn't shrink or reissue the certificate. The
+  remaining members keep running without a restart.
+
+The |k8s-op-short| rebuilds the certificate names from your
+configuration on every reconcile, so other changes still take effect.
+This includes an additional certificate domain in
+``additionalCertificateDomains``.
+
+Multi-Cluster Deployments
+-------------------------
+
+Nothing beyond the ``security`` block is needed for a multi-cluster
+deployment. The |k8s-op-short| takes the members and the clusters from
+your ``clusterSpecList`` and covers them in the certificates. It also
+copies the |certauth| trust bundles into every member cluster so the
+pods there can mount them. cert-manager runs only in the central
+cluster, and the |k8s-op-short| replicates the certificate Secret it
+produces to the member clusters.
+
+Because the certificates cover the union of the members across
+clusters, adding members to one cluster or to the deployment as a whole
+doesn't require a new certificate for the members that were already
+covered.
+
+.. _operator-managed-certificates-subjects:
+
+Certificate Subjects
+--------------------
+
+MongoDB identifies a peer by the organization and organizational unit
+attributes of its certificate. The |k8s-op-short| computes those
+attributes from your resource's name and namespace.
+
+For a replica set named ``my-replica-set`` in the ``mongodb`` namespace,
+the subjects are:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Certificate
+     - Subject
+   * - Member
+     - ``O=my-replica-set-server``, ``OU=mongodb``, used in every
+       internal cluster authentication mode
+   * - Internal cluster certificate, when internal cluster
+       authentication uses x509
+     - ``O=my-replica-set-server``, ``OU=mongodb``, the same as the member
+       certificate so MongoDB recognizes the two as peers
+   * - Automation agent
+     - ``CN=my-replica-set-agent``, ``O=my-replica-set-agent``, ``OU=mongodb``,
+       ``C=US``, which differs from the member certificate in the organization
+
+The values come from the resource name and the namespace, not from the
+topology, so the other deployments follow the same pattern. A sharded
+cluster named ``my-sharded-cluster`` in the ``mongodb`` namespace gets
+``O=my-sharded-cluster-server`` and ``OU=mongodb`` on every one of its
+components, and a multi-cluster replica set uses its own name the same
+way.
+
+To override them, set
+:setting:`spec.security.managedCertificate.subjects.membership` for the
+member and internal cluster certificates, or
+:setting:`spec.security.managedCertificate.subjects.agent` for the
+automation agent certificate. Attributes you omit keep their computed
+values.
+
+The ``managedCertificate.subjects`` field is immutable. If you override
+the subjects, the agent's subject must still differ from the membership
+subject in the organization or organizational unit. Otherwise MongoDB
+treats the agent as a cluster member and the |k8s-op-short| reports an
+error.
+
+Before you Begin
+----------------
+
+- The |k8s-op-short| is deployed with the Helm value
+  ``security.managedCertificate.enabled`` set to ``true``. To learn what
+  this value does and the RBAC resources it creates, see
+  :ref:`operator-managed-certificates`.
+- cert-manager is installed in the same cluster as the |k8s-op-short|.
+  To install it, see the `cert-manager installation guide
+  <https://cert-manager.io/docs/installation/>`_.
+- You have decided who signs the certificates. If you don't configure an
+  issuer, the |k8s-op-short| creates a self-signed root |certauth| for
+  each certificate category and signs that category's certificates with
+  it. To sign a category with your own issuer, you need a cert-manager
+  ``Issuer`` in the same namespace as the resource or a
+  ``ClusterIssuer``, configured and reachable from the |k8s-op-short|.
+- Your resource doesn't set ``spec.security.certsSecretPrefix`` or
+  ``spec.security.tls.ca``. You can't use managed certificates together
+  with these fields. To move an existing deployment from manual |tls| to
+  managed certificates, see
+  :ref:`operator-managed-certificates-migration`.
+
+Steps
+-----
+
+The following steps enable ``managedCertificate`` on a ``MongoDB`` or
+``MongoDBMultiCluster`` resource.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Add the ``managedCertificate`` field to your resource
+
+      Edit the resource's ``security`` block to add
+      ``managedCertificate``. Setting ``managedCertificate`` enables
+      |tls| on its own, so you don't need to also set
+      ``spec.security.tls.enabled``. An empty object selects the
+      defaults:
+
+      .. code-block:: yaml
+
+         spec:
+           security:
+             managedCertificate: {}
+
+      If you skip setting an issuer, the |k8s-op-short| creates a
+      self-signed root |certauth| for each certificate category. To
+      sign a category with your own cert-manager issuer instead, set
+      ``issuerRef`` under the category, which is ``server`` or
+      ``client``, in the same edit:
+
+      .. code-block:: yaml
+
+         spec:
+           security:
+             managedCertificate:
+               server:
+                 issuerRef:
+                   name: my-issuer
+                   kind: Issuer
+
+      An ``Issuer`` must be in the same namespace as the resource; a
+      ``ClusterIssuer`` is cluster-scoped. You can set ``issuerRef`` for
+      one category and omit it for the other. To learn about the
+      remaining fields, including ``duration``, ``renewBefore``, and
+      ``ca``, see
+      :setting:`spec.security.managedCertificate.<category>.issuerRef`.
+
+   .. step:: Apply the change and wait for the resource to become Ready
+
+      Save the resource and apply it. The |k8s-op-short| creates the
+      ``Certificate`` resources, cert-manager issues the certificates,
+      and the |k8s-op-short| writes the resulting Secrets. Wait until
+      the resource reports ``Running``:
+
+      .. code-block:: shell
+
+         kubectl get mongodb my-replica-set
+
+      For a ``MongoDBMultiCluster`` resource, use that resource's kind
+      instead.
+
+Example
+-------
+
+The following resource enables |tls| with x509 internal cluster
+authentication. Because internal cluster authentication uses x509, the
+|k8s-op-short| creates certificates in both the server and the internal
+cluster categories, each signed by a self-signed root |certauth| it
+creates:
+
+.. code-block:: yaml
+
+   spec:
+     security:
+       tls:
+         enabled: true
+       managedCertificate: {}
+       authentication:
+         enabled: true
+         modes:
+           - X509
+         internalCluster: X509
+
+Next Steps
+----------
+
+Once your deployment runs with managed certificates, you can issue
+client certificates for your applications without creating them
+yourself. To learn how, see
+:ref:`operator-managed-certificates-client-certs`.
+
+Learn More
+----------
+
+- To learn how the feature works and when to choose it over the other
+  ways of supplying |tls| certificates, see
+  :ref:`operator-managed-certificates`.
+- For the full ``managedCertificate`` field reference, see
+  :ref:`k8s-specification` and :ref:`multi-cluster-specification`.
+- To configure cert-manager yourself instead of having the
+  |k8s-op-short| manage the certificates, see
+  :ref:`cert-manager-integration`.
+- For answers to common questions about managed certificates, see
+  :ref:`operator-managed-certificates-faq`.
