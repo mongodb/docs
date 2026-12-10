@@ -9,31 +9,10 @@
       .. io-code-block::
          :copyable: true
 
-         .. input::
+         .. input:: /code-examples/tested/command-line/mongosh/search/quick_start/basic-query.snippet.basic-query.js
             :language: javascript
             :linenos:
-
-            db.movies.aggregate([
-              {
-                $search: 
-                {
-                  "text": { 
-                    "query": "baseball", 
-                    "path": "plot"
-                  }
-                }
-              },
-              {
-                $limit: 3
-              },
-              {
-                $project: {
-                  "_id": 0,
-                  "title": 1,
-                  "plot": 1
-                }
-              }
-            ])
+            :category: usage example
 
          .. output::
             :language: shell
@@ -65,46 +44,11 @@
       .. io-code-block::
          :copyable: true
 
-         .. input::
+         .. input:: /code-examples/tested/command-line/mongosh/search/quick_start/compound-query.snippet.compound-query.js
             :language: javascript
             :emphasize-lines: 2-5, 12-23, 32
             :linenos:
-
-            db.movies.aggregate([
-              {
-                $search: {
-                  "compound": {
-                    "must": [
-                      {
-                        "text": { 
-                          "query": "baseball", 
-                          "path": "plot"
-                        }
-                      }
-                    ],
-                    "mustNot": [
-                      {
-                        "text": {
-                          "query": ["Comedy", "Romance"],
-                          "path": "genres"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }, 
-              {
-                $limit: 3
-              },
-              { 
-                $project: { 
-                  "_id": 0,
-                  "title": 1,
-                  "plot": 1,
-                  "genres": 1
-                } 
-              }
-            ])
+            :category: usage example
 
          .. output::
             :language: shell
@@ -136,46 +80,11 @@
       .. io-code-block::
          :copyable: true
 
-         .. input::
-            :language: shell
+         .. input:: /code-examples/tested/command-line/mongosh/search/quick_start/sort-query.snippet.sort-query.js
+            :language: javascript
             :linenos:
             :emphasize-lines: 17-20, 32
-
-            db.movies.aggregate([
-              {
-                $search: {
-                  "compound": {
-                    "must": [ {
-                      "text": { 
-                        "query": "baseball", 
-                        "path": "plot"
-                      }
-                    }],
-                    "mustNot": [ {
-                      "text": {
-                        "query": ["Comedy", "Romance"],
-                        "path": "genres"
-                      }
-                    } ]
-                  },
-                  "sort": {
-                    "released": -1
-                  }
-                }
-              }, 
-              {
-                $limit: 3
-              },
-              { 
-                $project: { 
-                  "_id": 0,
-                  "title": 1,
-                  "plot": 1,
-                  "genres": 1,
-                  "released": 1
-                } 
-              }
-            ])
+            :category: usage example
 
          .. output::
             :language: shell

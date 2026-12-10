@@ -29,13 +29,9 @@
       .. io-code-block::
          :copyable: true
 
-         .. input::
-            :language: shell
-
-            db.movies.createSearchIndex(
-               "default",
-               { mappings: { dynamic: true } }
-            )
+         .. input:: /code-examples/tested/command-line/mongosh/search/quick_start/create-index.snippet.create-index.js
+            :language: javascript
+            :category: usage example
 
          .. output::
 
