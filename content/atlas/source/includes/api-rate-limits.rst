@@ -1,4 +1,4 @@
-.. Last updated: December 4, 2026 at 4:21 PM EST
+.. Last updated: December 9, 2026 at 1:36 PM EST
 
 .. _api-rate-limits-ai-model-apis:
 
@@ -216,7 +216,6 @@ Cloud Backups
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/exports/{exportId}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/restoreJobs``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/restoreJobs/{restoreJobId}``
-* **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/schedule``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/shardedCluster/{snapshotId}``
 * **GET** ``/api/atlas/v2/groups/{groupId}/clusters/{clusterName}/backup/snapshots/shardedClusters``
