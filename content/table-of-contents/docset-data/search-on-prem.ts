@@ -138,6 +138,11 @@ const tocData: TocItem[] = [
             url: '/docs/search/self-managed/:version/configuration/reference',
           },
           {
+            label: 'Command-Line Options Mapping',
+            contentSite: 'self-managed-search',
+            url: '/docs/search/self-managed/:version/configuration/command-line-options-mapping',
+          },
+          {
             label: 'Configure Automated Embeddings',
             contentSite: 'self-managed-search',
             url: '/docs/search/self-managed/:version/configuration/automated-embedding',

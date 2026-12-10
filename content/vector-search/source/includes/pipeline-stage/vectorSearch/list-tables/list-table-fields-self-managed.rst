@@ -49,6 +49,11 @@
        To learn which MQL operators {+avs+} supports
        in your filter, see :ref:`vectorSearch-agg-pipeline-filter`.
 
+       If you specify a ``nestedRoot`` in the index definition, the
+       ``filter`` option applies to fields at the nested level. Use
+       ``parentFilter`` to filter on root-level fields. If you specify
+       both, {+avs+} combines them using ``AND``.
+
    * - ``index`` 
      - String 
      - Required 

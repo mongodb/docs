@@ -39,11 +39,13 @@ configuration:
   see :ref:`server-search-version-compatibility`.
 - To verify MongoDB Search and {+k8s-op+} version pairings, see
   :ref:`search-mck-version-compatibility`.
-- To verify which Community Edition packages are supported on
+- To verify which MongoDB Search packages are supported on
   which Linux platforms, see :ref:`search-package-os-support`.
 - To rule out architectures and operating systems that are not
   valid deployment targets, see
   :ref:`unsupported-platforms-envs`.
+- To run MongoDB Search on a Windows or macOS
+  host, see :ref:`mongot-windows-macos-hosts`.
 - To determine whether a MongoDB Search deployment can be combined
   with MongoDB Server, {+k8s-op+}, {+om+}, and related components
   for your intended topology, see :ref:`compatibility-tables`.
@@ -94,7 +96,8 @@ MongoDB Server 8.3.4 or later.
 
 The following compatibility behaviors apply:
 
-- ``mongot`` 1.70.1 works with ``mongod`` 8.3.x.
+- ``mongot`` 1.70.1 and later work with ``mongod`` 9.0.x.
+- ``mongot`` 1.70.1 and later work with ``mongod`` 8.3.x.
 - Features added in newer ``mongot`` might require a newer
   ``mongod`` to function.
 - Existing features remain consistent when you upgrade``mongot``
@@ -159,7 +162,7 @@ support so you can verify:
   version
 - which {+k8s-op+} versions pair with a given MongoDB Search
   version
-- which Community Edition packages are supported on which Linux
+- which MongoDB Search packages are supported on which Linux
   platforms
 
 .. _server-search-version-compatibility:
@@ -175,12 +178,16 @@ compatible with MongoDB Search versions.
    :widths: 28 24 24 24
 
    * - MongoDB Search version
+     - MongoDB Server 9.0
      - MongoDB Server 8.3
-     - MongoDB Server 8.2
      - MongoDB Server 8.0
-   * - 1.70.1 and later
+   * - 1.70.1 to 1.79.1
      - |checkmark|
      - |xmark|
+     - |xmark|
+   * - 1.80.0 and later
+     - |checkmark|
+     - |checkmark|
      - |xmark|
 
 MongoDB Server 8.2 has reached end of life and is no longer a
@@ -200,22 +207,32 @@ deployments.
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 30 30
+   :widths: 28 24 24 24
 
    * - MongoDB Search version
-     - {+k8s-op-short+} 1.9.1 and later
+     - {+k8s-op-short+} 1.17 and later
+     - {+k8s-op-short+} 1.9.1 to 1.16.x
      - {+k8s-op-short+} earlier than 1.9.1
-   * - 1.70.1 and later
+   * - 1.70.1 to 1.79.1
+     - |checkmark|
      - |checkmark|
      - |xmark|
+   * - 1.80.0 and later
+     - |checkmark|
+     - |xmark|
+     - |xmark|
+
+Starting in {+k8s-op-short+} 1.16.0, the default ``mongot`` image
+for {+k8s-op+}-managed deployments is in the
+``quay.io/mongodb/mongodb-enterprise-search`` repository.
 
 .. _search-package-os-support:
 
 MongoDB Search Package and Operating System Support
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-For Community Edition, the following table shows which package
-types that Linux platforms support.
+The following table shows which package types that Linux
+platforms support for Community Edition and Enterprise Edition.
 
 For {+k8s-op+}-managed Enterprise deployments, platform support
 inherits the {+k8s-op-short+} support matrix rather than the
@@ -260,6 +277,23 @@ standalone Community Linux-host matrix.
      - |checkmark|
      - |checkmark|
      - |checkmark|
+   * - MongoDB Search Enterprise Edition
+     - Container image
+     - 1.70.1 and later
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
+     - |checkmark|
 
 .. _unsupported-platforms-envs:
 
@@ -279,18 +313,47 @@ The following platforms and environments are not supported:
    * - IBM Z (s390x)
      - ``mongot`` is built for x86_64 and aarch64 Linux only.
    * - Native Windows deployment target
-     - Native Windows ``mongot`` binaries are not available.
+     - Native Windows ``mongot`` binaries are not available. To
+       run MongoDB Search on a Windows host, see
+       :ref:`mongot-windows-macos-hosts`.
    * - Native macOS deployment target
-     - Native macOS ``mongot`` binaries are not available.
+     - Native macOS ``mongot`` binaries are not available. To
+       run MongoDB Search on a macOS host, see
+       :ref:`mongot-windows-macos-hosts`.
    * - Windows Subsystem for Linux
      - Support assumes a native Linux deployment target.
    * - ``atlas-local`` Docker image in production
      - ``atlas-local`` is a single-container development image,
        not a production deployment target.
 
-For local development on macOS or Windows, use a Docker-based
-Linux runtime such as ``atlas-local`` on Docker Desktop rather
-than native ``mongot`` binaries.
+.. _mongot-windows-macos-hosts:
+
+Windows and macOS Hosts
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``mongot`` doesn't run natively on Windows or macOS. MongoDB builds
+``mongot`` only for Linux on x86_64 and aarch64 and doesn't
+distribute native Windows or macOS binaries.
+
+.. important::
+
+   On a Windows or macOS host, deploy both the database (``mongod``)
+   and MongoDB Search (``mongot``) in containers. Don't pair a native
+   ``mongod`` on the host with a containerized ``mongot``.
+
+``mongot`` runs on Linux and expects Linux file modes on the files
+and directories that you mount into it. A Windows host doesn't
+preserve those modes across the container file-sharing layer. As a result,
+mounted files such as the SCRAM password file can reach ``mongot``
+with permissions that ``mongot`` rejects. When you run ``mongod`` in a
+container as well, both processes share a Linux filesystem and a
+container network, which avoids the mismatch.
+
+To deploy ``mongod`` and ``mongot`` together in containers, see
+:ref:`mongot-deployment-using-docker`. For local development and
+continuous integration, use the ``atlas-local`` Docker
+image instead. To learn more, see
+:ref:`mongot-deployment-using-atlas-local`.
 
 .. _compatibility-tables:
 
@@ -460,7 +523,9 @@ Ops Manager
 {+om+} can manage the MongoDB deployment that {+fts+} uses and can
 surface curated {+fts+} visibility, but it is not the management
 plane for {+fts+} itself. To receive ``mongot`` metrics through
-{+om+} monitoring, run {+om+} 8.0.25 or later.
+{+om+} monitoring, run {+om+} 8.0.25 or later. For version compatibility
+details, see the `backup compatibility matrix
+<https://www.mongodb.com/docs/ops-manager/current/reference/mongodb-compatibility/#std-label-backup-compatibility>`__.
 
 Docker
 ~~~~~~

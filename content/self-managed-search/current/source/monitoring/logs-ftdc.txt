@@ -107,11 +107,12 @@ This format aligns ``mongot`` logs with the ``mongod``
 structured-logging format.
 
 Each ``mongot`` log entry includes fields such as ``t``, ``s``, ``svc``,
-``ctx``, ``n``, ``msg``, and optional ``attr``. For example:
+``serverId``, ``ctx``, ``n``, ``msg``, and optional ``attr``. For
+example:
 
 .. code-block:: json
 
-   {"t":"2026-06-22T14:03:41.582+0000","s":"INFO","svc":"MONGOT","ctx":"indexing-lifecycle-0","n":"com.xgen.mongot.replication.mongodb.initialsync.BufferlessInitialSyncManager","msg":"Beginning initial sync.","attr":{"startTime":"2026-06-22T14:03:41.582+0000","indexGenerationId":"6857f3b6e4b04c2a9d1f0a12-f6-u0-a0"}}
+   {"t":"2026-06-22T14:03:41.582+0000","s":"INFO","svc":"MONGOT","serverId":"6857f3b6e4b04c2a9d1f0a12","ctx":"indexing-lifecycle-0","n":"com.xgen.mongot.replication.mongodb.initialsync.BufferlessInitialSyncManager","msg":"Beginning initial sync.","attr":{"startTime":"2026-06-22T14:03:41.582+0000","indexGenerationId":"6857f3b6e4b04c2a9d1f0a12-f6-u0-a0"}}
 
 Each log object contains the following fields:
 
@@ -132,6 +133,14 @@ Each log object contains the following fields:
    * - ``svc``
      - Service that emitted the entry, such as ``MONGOT``.
 
+   * - ``serverId``
+     - Identifier of the ``mongot`` instance that emitted the entry.
+       The identifier is stable for the lifetime of the instance.
+
+   * - ``serverName``
+     - Value of the ``server.name`` setting. Present only when you
+       set ``server.name``.
+
    * - ``ctx``
      - Execution context, such as the thread or task name.
 
@@ -145,6 +154,9 @@ Each log object contains the following fields:
      - Optional event-specific structured attributes, such as
        ``startTime``, ``numQueued``, and ``indexGenerationId``.
        ``mongot`` omits null and empty values.
+
+If you change ``server.name``, the new name takes effect after you
+restart ``mongot``.
 
 What to Look for at Startup
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -289,7 +301,7 @@ For log platforms such as Elasticsearch, Splunk, and Datadog, filter on
 fields are stable, but full-text patterns might move between releases.
 
 For deployments that run multiple ``mongot`` instances, include the
-instance identifier in the log-forwarding tags so that you can filter by
+``serverId`` field in the log-forwarding tags so that you can filter by
 instance.
 
 Log Analysis Tips
@@ -329,6 +341,9 @@ metrics, plus internal state that ``mongot`` does not expose externally:
 - Lucene merge and cache state
 - Configuration and lifecycle events
 - Connection-pool state
+
+If you set ``server.name``, each FTDC file also includes metadata that
+identifies the ``mongot`` instance's ``serverId`` and ``serverName``.
 
 FTDC File Location
 ~~~~~~~~~~~~~~~~~~

@@ -1,11 +1,11 @@
 .. _mongot-upgrade-rollback:
 
-==============================
-Upgrade or Rollback ``mongot``
-==============================
+====================================
+Upgrade or Roll Back mongot Versions
+====================================
 
 .. meta::
-   :description: Learn about upgrading or rolling back mongot.
+   :description: Upgrade or roll back the mongot process for self-managed MongoDB Search and Vector Search on a Linux tarball, Docker, or Kubernetes deployment, with checks that keep a rollback safe.
 
 .. facet::
    :name: genre
@@ -14,8 +14,521 @@ Upgrade or Rollback ``mongot``
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 3
+   :depth: 2
    :class: singlecol
 
-https://jira.mongodb.org/browse/DOCSP-60351 
-https://docs.google.com/document/d/1xbJ_i3lxQPBF8pV1JNKOYyrGx-CR91jtmQu4bo5Btjo/edit?tab=t.0#heading=h.ovm1q658ac
+This page shows how to change the ``mongot`` version of a self-managed
+{+fts+} deployment, confirm that the new version serves queries, and
+return to the previous version if something goes wrong. A rollback
+uses the same procedure as an upgrade, with the previous version as the
+target, after you complete the :ref:`rollback checks
+<mongot-rollback-checks>`.
+
+Choose the procedure for how you run ``mongot``:
+
+- :ref:`mongot-upgrade-tarball-deployment` (Community)
+- :ref:`mongot-upgrade-docker-deployment` (Community)
+- :ref:`mongot-upgrade-kubernetes-deployment` (Community and
+  Enterprise Advanced)
+
+.. _mongot-upgrade-before-you-begin:
+
+Before You Begin
+----------------
+
+Complete these steps before every upgrade.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Confirm the target version is compatible.
+
+      Check that your MongoDB Server version and, on Kubernetes, your
+      {+k8s-op-short+} version support your target ``mongot`` version. For more
+      information on this step, see :ref:`server-search-version-compatibility`
+      and :ref:`search-mck-version-compatibility`.
+
+   .. step:: Read the release notes.
+
+      Read the :ref:`mongot-changelog` entry for every version after
+      your current version, up to and including your target version.
+      Note any index features, configuration settings, or command-line
+      options that are only available in the target version.
+
+   .. step:: Record the current version.
+
+      If you need to later roll back ``mongot``, this is the version you
+      will roll back to. 
+   
+      - Tarball: run ``./mongot --version`` from the directory that
+        contains your current ``mongot``.
+      - Docker: run ``docker logs mongot-community 2>&1 | grep -m1
+        mongotVersion``. ``mongot`` logs its version at startup. Don't
+        rely on the image tag if you pulled ``latest``.
+      - Kubernetes: run ``kubectl -n <namespace> get mongodbsearch
+        <mdbs-name> -o jsonpath='{.status.version}'``.
+
+   .. step:: Save a list of your indexes.
+
+      Save the following script as ``list-search-indexes.js``. The script sorts
+      and prints every {+fts+} and {+avs+} index with its status and
+      definition.
+
+      .. code-block:: javascript
+
+         const out = [];
+         for (const { name: dbName } of db.adminCommand({ listDatabases: 1, nameOnly: true }).databases) {
+           if (["admin", "config", "local"].includes(dbName)) continue;
+           const d = db.getSiblingDB(dbName);
+           for (const { name: coll } of d.getCollectionInfos({ type: "collection" }, true)) {
+             let indexes = [];
+             try { indexes = d.getCollection(coll).getSearchIndexes(); } catch (e) { continue; }
+             for (const i of indexes) {
+               out.push({ ns: `${dbName}.${coll}`, name: i.name, type: i.type || "search",
+                          status: i.status, queryable: i.queryable, definition: i.latestDefinition });
+             }
+           }
+         }
+         out.sort((a, b) => `${a.ns} ${a.name}`.localeCompare(`${b.ns} ${b.name}`));
+         print(EJSON.stringify(out, null, 2));
+
+      Connect to your deployment as a user who can list databases, collections,
+      and search indexes and run ``list-search-indexes.js`` against your
+      ``mongod``. The following command saves the output as
+      ``search-indexes-before.json``. 
+
+      .. code-block:: shell
+
+         mongosh "<connection-string>" --quiet --file list-search-indexes.js > search-indexes-before.json
+
+      Every index that serves queries should show ``"status": "READY"``
+      and ``"queryable": true``.
+
+      .. warning:: Minor upgrades from 1.70.x
+
+         ``mongot`` 1.70.x names the {+fts+} auto-embed field type
+         ``autoEmbedVector``. Starting in 1.80, ``mongot`` uses
+         ``autoEmbed`` and can't parse ``autoEmbedVector``.
+
+         If ``search-indexes-before.json`` shows a ``search`` index
+         with a field of ``"type": "autoEmbedVector"``, ``mongot`` 1.80
+         quarantines that index. In this case, plan to update that
+         index to the ``autoEmbed`` field type after the upgrade.
+
+   .. step:: Back up the configuration.
+
+      Copy your ``mongot`` configuration file to a backup location. If
+      you start ``mongot`` with command-line options, save the full
+      command too.
+
+      You can also take a snapshot of the data directory
+      (:setting:`storage.dataPath`) to restore your indexes
+      without a rebuild if a rollback fails. For more information on taking a
+      snapshot, see :ref:`mongot-backup-restore`.
+
+   .. step:: Plan for query downtime.
+
+      A ``mongod`` sends {+fts+} and {+avs+} queries to the
+      ``mongot`` at its ``mongotHost`` address. While that ``mongot``
+      restarts, those queries return errors. If you run a single-host
+      ``mongot`` deployment, schedule a maintenance window.
+
+.. _mongot-upgrade-tarball-deployment:
+
+Upgrade or Roll Back a Tarball Deployment
+-----------------------------------------
+
+This procedure use the following placeholders. Replace them with your
+values:
+
+- ``<target-version>``: the version to run.
+- ``<arch>``: ``x86_64`` or ``aarch64``.
+- ``<config-file>``: the path to your ``mongot`` configuration file.
+- ``<healthCheck.address>``: the value of
+  :setting:`healthCheck.address`. The default address is ``localhost:8080``.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Download and extract your target version into its own directory.
+
+      Every tarball extracts to a directory named ``mongot-community``.
+      Extract each version under a directory named for its version, so
+      that the new version doesn't overwrite the version you might
+      roll back to:
+
+      .. code-block:: shell
+
+         mkdir -p /opt/mongot/<target-version>
+         cd /opt/mongot/<target-version>
+         wget https://downloads.mongodb.org/mongodb-search-community/<target-version>/mongot_community_<target-version>_linux_<arch>.tgz
+         tar -zxf mongot_community_<target-version>_linux_<arch>.tgz
+
+      To verify the package before you extract it, see
+      :ref:`verify-integrity-mongot-packages`.
+
+   .. step:: Stop the running mongot.
+
+      Send ``SIGTERM`` to the ``mongot`` process and wait for ``mongot`` to
+      exit. ``mongot`` logs ``Received shutdown signal. Shutting
+      down.`` and exits when shutdown completes. To find the process
+      ID, run ``pgrep -af mongot``.
+
+      .. code-block:: shell
+
+         kill -TERM <mongot-pid>
+
+      If you run ``mongot`` under a process manager, such as a
+      ``systemd`` unit or ``supervisord`` program that you created,
+      stop ``mongot`` through that process manager instead. The tarball doesn't
+      include a ``systemd`` unit.
+
+   .. step:: Take a snapshot of the data directory.
+
+      While ``mongot`` is stopped, snapshot the directory that
+      :setting:`storage.dataPath` points to. For more information on taking a
+      snapshot, see :ref:`mongot-backup-restore`. 
+      
+      .. note::
+      
+         If you do not take a snapshot, your fallback option is a full index
+         rebuild.
+
+   .. step:: Start the target version with your existing configuration.
+
+      Use the same configuration file and the same
+      :setting:`storage.dataPath`. Don't point ``storage.dataPath`` at
+      a new directory, or ``mongot`` rebuilds every index.
+
+      .. code-block:: shell
+
+         cd /opt/mongot/<target-version>/mongot-community
+         ./mongot --config <config-file>
+
+   .. step:: Verify the upgrade.
+
+      a. Confirm the version:
+
+         .. code-block:: shell
+
+            ./mongot --version
+
+      b. Wait until ``mongot`` is ready. Repeat the following command
+         until it returns ``SERVING``:
+
+         .. code-block:: shell
+
+            curl http://<healthCheck.address>/ready
+
+         ``/ready`` returns ``NOT_SERVING`` until replication starts. Starting
+         in 1.80, ``/ready`` also returns ``NOT_SERVING`` while an index is
+         quarantined. For more information on quarantined indexes, see
+         :ref:`mongot-troubleshooting-quarantined-index`.
+
+      c. Run ``list-search-indexes.js`` again and compare the output
+         with ``search-indexes-before.json``. Each index should have
+         the same ``status`` and ``queryable`` values as before.
+
+      If ``mongot`` exits or doesn't become ready, stop and see
+      :ref:`mongot-upgrade-troubleshoot`.
+
+   .. step:: To roll back, repeat this procedure with the recorded version.
+
+      Complete the :ref:`rollback checks <mongot-rollback-checks>`
+      first. Then, stop ``mongot``, restore the configuration file that
+      you backed up, and start ``mongot`` from the directory of the
+      version that you recorded.
+
+.. _mongot-upgrade-docker-deployment:
+
+Upgrade or Roll Back a Docker Deployment
+----------------------------------------
+
+These steps use the ``mongot-community`` container name and the
+``search-community`` network from :ref:`mongot-deployment-using-docker`.
+Replace the paths with the ones that your current container mounts. To
+see them, run ``docker inspect --format '{{json .Mounts}}'
+mongot-community``.
+
+.. important::
+
+   Always pull and run a specific version tag,
+   ``mongodb/mongodb-community-search:<version>``. Don't use
+   ``latest``. A ``latest`` tag doesn't let you return to a specific
+   version.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Pull the target version.
+
+      .. code-block:: shell
+
+         docker pull mongodb/mongodb-community-search:<target-version>
+
+   .. step:: Stop and remove the running container.
+
+      .. code-block:: shell
+
+         docker stop mongot-community
+         docker rm mongot-community
+
+      If you started the container with ``--rm``, Docker already
+      removed the container and ``docker rm`` reports that the container doesn't
+      exist. Don't remove the data directory or volume.
+
+   .. step:: Take a snapshot of the data directory.
+
+      While the container is stopped, snapshot the host directory that
+      you mount at ``/data/mongot``. For more information on taking a snapshot,
+      see :ref:`mongot-backup-restore`.
+
+      .. note::
+      
+         If you do not take a snapshot, your fallback option is a full index
+         rebuild.
+
+   .. step:: Start the target version with the same mounts.
+
+      .. code-block:: shell
+
+         docker run -d \
+            --name mongot-community \
+            -v </path/to/data/mongot>:/data/mongot \
+            -v </path/to/mongot.conf>:/mongot-community/config.default.yml \
+            -v </path/to/passwordFile>:/passwordFile:ro \
+            --network search-community \
+            -p 8080:8080 \
+            -p 9946:9946 \
+            mongodb/mongodb-community-search:<target-version>
+
+   .. step:: Verify the upgrade.
+
+      a. Confirm the version:
+
+         .. code-block:: shell
+
+            docker logs mongot-community 2>&1 | grep -m1 mongotVersion
+
+      b. Repeat the following command until it returns ``SERVING``:
+
+         .. code-block:: shell
+
+            curl http://localhost:8080/ready
+
+      c. Run ``list-search-indexes.js`` again and compare the output
+         with ``search-indexes-before.json``.
+
+      If the container exits or restarts, run ``docker logs --tail 200
+      mongot-community`` and see :ref:`mongot-upgrade-troubleshoot`.
+
+   .. step:: To roll back, repeat this procedure with the recorded version.
+
+      Complete the :ref:`rollback checks <mongot-rollback-checks>`
+      first. Then restore the configuration file that you backed up
+      and repeat this procedure with the version that you recorded.
+
+.. _mongot-upgrade-kubernetes-deployment:
+
+Upgrade or Roll Back a Kubernetes Deployment
+--------------------------------------------
+
+The {+k8s-op-short+} replaces the ``mongot`` pods one at a time when
+you change :ref:`mdbsearch-spec-version`. Each pod must pass its
+``/ready`` check before the next pod restarts. Replace ``<namespace>``,
+``<mdbs-name>``, and ``<target-version>`` with your values.
+
+.. procedure::
+   :style: normal
+
+   .. step:: If your target version requires an upgrade, upgrade the {+k8s-op-short+}.
+
+      If :ref:`search-mck-version-compatibility` shows that the target
+      ``mongot`` version needs a later {+k8s-op-short+}, upgrade the
+      operator first. Choose an operator version that supports both your
+      current and your target ``mongot`` versions, and keep your current
+      ``mongot`` version until the operator upgrade is done.
+
+      Upgrading the operator can restart the ``mongot`` pods. If
+      :ref:`mdbsearch-spec-version` isn't set, the operator also chooses
+      the ``mongot`` version, so set ``spec.version`` to your current
+      version before you upgrade the operator.
+
+      .. note:: Upgrading to 1.80 or later
+
+         ``mongot`` 1.80.0 and later require {+k8s-op-short+} 1.17 or
+         later. {+k8s-op-short+} 1.17 also runs ``mongot`` 1.70.1
+         through 1.79.1.
+
+   .. step:: Snapshot the mongot persistent volumes.
+
+      The {+k8s-op-short+} doesn't back up ``mongot`` data. Snapshot
+      each ``mongot`` persistent volume with your storage platform's
+      volume snapshot tool. For more information, see :ref:`mongot-backup-restore`.
+
+   .. step:: Set the target version.
+
+      .. code-block:: shell
+
+         kubectl -n <namespace> patch mongodbsearch <mdbs-name> --type=merge \
+           -p '{"spec":{"version":"<target-version>"}}'
+
+   .. step:: Wait for the operator to finish.
+
+      .. code-block:: shell
+
+         kubectl -n <namespace> wait mongodbsearch/<mdbs-name> \
+           --for=jsonpath='{.status.version}'=<target-version> --timeout=60m
+         kubectl -n <namespace> wait mongodbsearch/<mdbs-name> \
+           --for=jsonpath='{.status.phase}'=Running --timeout=60m
+
+      To watch the pods restart, run ``kubectl -n <namespace> get pods
+      -w``. Every ``mongot`` pod should reach ``READY 1/1``.
+
+   .. step:: Verify the upgrade.
+
+      Run ``list-search-indexes.js`` again and compare the output with
+      ``search-indexes-before.json``.
+
+   .. step:: If a pod doesn't become ready, roll back.
+
+      If the first ``mongot`` pod crashes at startup or never
+      becomes ready, the operator doesn't restart the other pods. Run
+      ``kubectl -n <namespace> logs <pod-name> -c mongot`` to find the
+      cause, then see :ref:`mongot-upgrade-troubleshoot`.
+
+      To roll back, complete the :ref:`rollback checks
+      <mongot-rollback-checks>`, then repeat this procedure with the version
+      that you recorded. If your operator supports the ``mongot`` version that
+      you recorded, you don't need to downgrade the operator.
+
+.. _mongot-rollback-checks:
+
+Rollback Checks
+---------------
+
+Complete these checks on the new version, before you roll back:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Find indexes that you created or changed after the upgrade.
+
+      Run ``list-search-indexes.js`` and save the output as
+      ``search-indexes-now.json``. Compare it with
+      ``search-indexes-before.json``:
+
+      - An index whose ``definition`` hasn't changed is safe. The
+        previous version already ran it.
+      - An index that's new or whose ``definition`` changed is safe
+        only if the previous version supports every feature that it
+        uses. Check the release notes that you read before the upgrade.
+
+      To verify that an index is safe, drop the new index with
+      :method:`db.collection.dropSearchIndex()`, or set the changed
+      index back to its definition in ``search-indexes-before.json``
+      with :method:`db.collection.updateSearchIndex()`.
+
+      .. warning:: Rolling back to 1.70.x
+
+         ``mongot`` 1.70.x doesn't start if any index uses one of the
+         following features:
+
+         - A ``search`` index field of ``"type": "autoEmbed"``. 1.70.x
+           uses ``autoEmbedVector`` instead.
+         - A custom analyzer with a ``"type": "doubleMetaphone"`` token
+           filter.
+
+         ``mongot`` versions earlier than 1.80 don't quarantine an
+         index that they can't parse, so the process crashes.
+
+   .. step:: Restore the previous configuration.
+
+      Use the configuration file and startup command that you backed
+      up. A setting or option that you added on the new version doesn't
+      carry over safely to the previous version.
+
+      .. warning:: Rolling back to 1.70.x
+
+         - ``mongot`` 1.70.x accepts no command-line options other
+           than ``--config``.
+         - ``mongot`` 1.70.x requires
+           ``syncSource.replicaSet.hostAndPort`` and ignores
+           ``srvHost``.
+
+   .. step:: Decide whether to restore the data snapshot.
+
+      You don't need the snapshot for a normal rollback. Restore the snapshot
+      only if the previous version can't start with the current data directory.
+      Snapshots older than your change stream retention period cause a full
+      rebuild. See :ref:`mongot-backup-restore`.
+
+.. _mongot-upgrade-troubleshoot:
+
+Troubleshoot an Upgrade or Rollback
+-----------------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 30 35
+
+   * - Symptom
+     - Cause
+     - Fix
+   * - ``mongot`` crashes after a rollback, and the log shows an
+       index definition parse error.
+     - An index uses a feature that the previous version can't parse.
+     - Roll forward to the newer version, complete the
+       :ref:`rollback checks <mongot-rollback-checks>`, then roll back
+       again.
+   * - The log shows ``Ignoring unrecognized field(s) in mongot config
+       file``.
+     - The configuration file has settings that this version doesn't
+       support.
+     - Restore the configuration file from before the upgrade.
+   * - ``mongot`` exits at startup with an unknown option error.
+     - The command line has options that this version doesn't support.
+     - Remove the options, or move the settings into the configuration
+       file.
+   * - ``/ready`` returns ``NOT_SERVING``, and an index has ``status:
+       "FAILED"`` with an ``INIT_PARSE_FAILURE:`` message.
+     - Starting in 1.80, ``mongot`` quarantines an index that it can't
+       parse. See :ref:`mongot-troubleshooting-quarantined-index`.
+     - Update or drop the index, or switch to a version that can parse
+       it.
+   * - ``mongot`` rebuilds every index after an upgrade.
+     - ``storage.dataPath`` points at a different directory, or the data
+       directory was removed.
+     - Stop ``mongot``, set ``storage.dataPath`` back to the original
+       directory, and start ``mongot`` again.
+
+For other startup failures, see :ref:`mongot-troubleshooting-startup`.
+
+Considerations
+--------------
+
+Switching the ``mongot`` binary or image doesn't block a rollback on
+its own. The previous version reads the index data that the new
+version writes, so a rollback doesn't rebuild your indexes.
+
+A rollback becomes unsafe when you use something on the new version
+that the previous version doesn't support:
+
+- **Index definitions.** If you create or update an index with a
+  feature that the previous version can't parse, the previous version
+  can't load that index.
+
+- **Configuration file settings.** ``mongot`` ignores any setting that
+  it doesn't recognize and logs ``Ignoring unrecognized field(s) in
+  mongot config file``. After a rollback, a setting that you added on
+  the new version silently stops applying. For example, if you add
+  ``metrics.tls`` and then roll back to a version without it,
+  ``mongot`` serves ``/metrics`` over plain HTTP. If ignoring a setting
+  leaves a required setting missing, ``mongot`` doesn't start.
+
+- **Command-line options.** ``mongot`` rejects a command-line option
+  that it doesn't support and doesn't start.
+
+To keep a safe rollback available, don't create or update indexes, and
+don't add settings or options, until you decide that you won't roll
+back.

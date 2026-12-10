@@ -1,10 +1,9 @@
 If your collection already has embeddings, you must use the ``vector``
 type fields to index the embeddings. In a ``vectorSearch`` type index
-definition, you can index arrays with only a single element. You can't
-index embedding fields inside arrays of documents or embedding fields
-inside arrays of objects. You can index embedding fields inside
-documents using dot notation. The same embedding field can't be
-indexed multiple times in the same index definition.
+definition, you can index arrays with only a single element. You can
+index embedding fields inside documents using dot notation. The same
+embedding field can't be indexed multiple times in the same index
+definition.
 
 Before indexing your embeddings, we recommend converting your embeddings
 to |bson| :ref:`BinData <server-binData-method>` vectors with

@@ -257,6 +257,56 @@ To forward logs, configure ``mongot`` to write JSON to stdout. The
 collector can then parse the structured fields and route the logs to
 your backend.
 
+Query Traces
+~~~~~~~~~~~~
+
+*Added in version*: 1.78.0 (Community), 1.80.0 (Enterprise Advanced)
+
+``mongot`` can export OpenTelemetry traces for sampled
+:pipeline:`$search` and :pipeline:`$vectorSearch` queries. Each
+trace provides a latency breakdown with a trace ID, stage
+timings, and result counts. ``mongot`` always embeds traces in
+its structured logs as OTLP JSON. To ingest traces from logs,
+forward ``mongot`` logs to your OpenTelemetry backend and parse
+the OTLP JSON records.
+
+``mongot`` disables tracing by default. To enable it, set
+``tracing.enabled`` in the ``mongot`` configuration file and
+restart ``mongot``. For the full list of tracing settings,
+including sampling strategies and rates, see
+:ref:`mongot-query-tracing-settings`.
+
+To also send traces directly to an OpenTelemetry collector,
+configure the ``tracing.otlp`` block:
+
+.. code-block:: yaml
+
+   tracing:
+     enabled: true
+     otlp:
+       endpoint: https://collector.example.com:4317
+       caCertificateFile: /etc/mongot/certs/collector-ca.pem
+
+``mongot`` exports traces over OTLP/gRPC to the collector in
+addition to writing them to structured logs; the ``otlp`` sink
+never replaces the log sink. Point the collector at a backend
+such as Jaeger to visualize traces. ``mongot`` applies a
+10-second export timeout and does not retry failed exports, so
+a slow or unreachable collector cannot block queries or delay
+local logging.
+
+``mongot`` does not send query payloads, document payloads,
+embeddings, credentials, or secrets to either sink. Only
+allowlisted span attributes, such as structural identifiers,
+operation names, stage timings, cursor IDs, and result counts,
+leave ``mongot``.
+
+``mongot`` validates the ``otlp`` block, including
+``caCertificateFile``, when it reads the configuration file, so
+a misconfigured block fails startup instead of silently
+disabling export. For setting details, see
+:ref:`mongot-query-tracing-settings`.
+
 Log Forwarding
 --------------
 
@@ -278,6 +328,8 @@ For AWS-hosted deployments, the CloudWatch agent can tail the log
 file directly. Create a CloudWatch metric filter on key log
 patterns, such as ``Exception requiring resync``, to convert log
 events into metrics.
+
+.. _mongot-health-checks:
 
 Health Checks
 -------------
@@ -349,6 +401,24 @@ To keep a pod ready even when some indexes fail to initialize, set
 the readiness probe path to ``/ready?allowFailedIndexes=true``. This
 setting is a deliberate tradeoff, because failed indexes return empty
 results for queries that reach them.
+
+*Added in version*: 1.80.0
+
+By default, ``/ready`` also returns ``NOT_SERVING`` while a live
+index is quarantined. If ``mongot`` can't parse an index definition
+that it previously stored to disk, it quarantines the index.
+Quarantine usually occurs after a rollback to an earlier ``mongot``
+version.
+This behavior blocks a rolling update
+while quarantined indexes exist, so the instances that you haven't
+updated keep serving queries until you intervene. Staged indexes
+don't affect readiness.
+
+The ``allowFailedIndexes`` parameter doesn't bypass this check. To
+keep a pod ready even when an index is quarantined, set the
+readiness probe path to ``/ready?allowQuarantinedIndexes=true``.
+To learn how to recover a quarantined index, see
+:ref:`mongot-troubleshooting-quarantined-index`.
 
 Multi-Instance Considerations
 -----------------------------

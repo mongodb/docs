@@ -1,0 +1,59 @@
+Bug Fixes
+~~~~~~~~~
+
+- **Indexes with unreadable definitions were dropped.** When
+  ``mongot`` couldn't read an index definition from the index
+  catalog, reconciliation treated the index as deleted, removed 
+  its local data, and omitted it from ``$listSearchIndexes`` output.
+  ``mongot`` now keeps the index on disk, continues to serve
+  queries from the definition it already has, and lists the index.
+  *Fixed in v1.80.0.*
+
+- **Unclear errors when you manage an index with an unreadable
+  definition.** Creating an index whose name duplicates an index with an
+  unreadable definition returned a raw duplicate key error. Updating
+  such an index always failed because ``mongot`` read the whole stored
+  definition first. Index creation now reports the name conflict, and
+  updates no longer depend on the whole definition.
+  *Fixed in v1.80.0.*
+
+- **Unparseable index definitions on disk caused a crash loop at startup.**
+  Previously, one unreadable definition stopped the ``mongot``
+  process from starting up entirely due to an initialize-time crash.
+  ``mongot`` now quarantines the index instead of failing to start. It
+  reports the index as ``FAILED`` with an
+  ``INIT_PARSE_FAILURE`` message, preserving the index data. For details,
+  see :ref:`Quarantine for index definitions that mongot can't read 
+  <quarantine-for-unparseable-index-defs>`. *Fixed in v1.80.0.*
+
+- **Stalled embedding requests blocked automated embedding.** A
+  Voyage AI request that stalled after its response headers
+  arrived could hold an automated embedding index's place in the
+  queue indefinitely. This stopped other automated embedding indexes on
+  the same host from replicating. Each request to the embedding
+  provider now has a time limit and a bounded number of attempts,
+  and the wait before indexing is capped. *Fixed in v1.80.0.*
+
+Compatibility Notes
+~~~~~~~~~~~~~~~~~~~
+
+.. _quarantine-for-unparseable-index-defs:
+
+- **Quarantine for index definitions that mongot can't read.**
+  If ``mongot`` can't read an index's stored definition, ``mongot`` 
+  now quarantines the index instead of failing to start.
+  A quarantined index can't serve queries. To recover a quarantined
+  index, update or drop the affected index, or revert to the
+  ``mongot`` version that supported its definition.
+  *Introduced in v1.80.0.*
+
+- **Readiness reports not ready while a live index is quarantined.**
+  The ``/ready`` endpoint now returns ``NOT_SERVING`` while any live
+  index is quarantined, so {+k8s+} readiness probes and load
+  balancers route traffic away from the instance. To report an
+  index as ready anyway, set the readiness probe path to
+  ``/ready?allowQuarantinedIndexes=true``. Setting this parameter
+  is a deliberate intervention to accept the quarantined state, in
+  which the index is not ready and can't serve queries. To learn
+  more, see
+  :ref:`mongot-tool-integrations`. *Introduced in v1.80.0.*

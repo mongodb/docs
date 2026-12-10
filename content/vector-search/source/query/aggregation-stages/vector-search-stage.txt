@@ -451,10 +451,20 @@ Run Vector Search ANN and ENN Queries
    Overload Protection
    ~~~~~~~~~~~~~~~~~~~
 
-   When queries arrive faster than the search process can run them,
-   |service| queues the excess queries and can reject queries with a
-   ``489`` error. To learn more, see
-   :ref:`avs-load-shedding`.
+   .. selected-content::
+      :selections: atlas, None, None, None
+
+      When queries arrive faster than the search process can run them,
+      |service| queues the excess queries and can reject queries with a
+      ``489`` error. To learn more, see
+      :ref:`avs-load-shedding`.
+
+   .. selected-content::
+      :selections: self, None, None, None
+
+      When queries arrive faster than ``mongot`` can run them, it holds
+      the excess queries in a query queue and can reject them when the
+      queue is full.
 
    .. _vectorSearch-agg-pipeline-index:
 
@@ -499,7 +509,7 @@ Run Vector Search ANN and ENN Queries
    similarity), to every document that it returns. 
 
    .. selected-content::
-      :selections: atlas, byo, none, none
+      :selections: none, byo, none, none
 
       The score is calculated according to the ``similarity`` function that
       you specify in the {+avs+} :ref:`index definition
@@ -570,7 +580,7 @@ Run Vector Search ANN and ENN Queries
          the relevance of all of its nested items.
 
    .. selected-content::
-      :selections: atlas, auto, none, none
+      :selections: none, auto, none, none
 
       The score is calculated according to the ``similarity`` function that
       you specify in the {+avs+} :ref:`index definition
@@ -604,49 +614,6 @@ Run Vector Search ANN and ENN Queries
                }
             }
          ]) 
-
-   .. selected-content::
-      :selections: self, None, None, None
-
-      The score is calculated according to the ``similarity`` function that
-      you specify in the {+avs+} :ref:`index definition
-      <avs-types-vector-search-options>`. To learn more about the
-      ``similarity`` options you can choose from, see
-      :ref:`avs-similarity-functions`.
-      
-      Each returned document includes the score as metadata. To return each
-      document's score along with the result set, use a
-      :pipeline:`$project` stage in your aggregation pipeline and configure
-      the ``score`` as a field to project. In the ``score`` field, specify a
-      :expression:`$meta` expression
-      with the value ``vectorSearchScore``. The syntax is as follows:
-
-      .. code-block:: javascript
-         :copyable: false
-         :linenos:
-         :emphasize-lines: 11
-
-         db.<collection>.aggregate([
-            {
-               "$vectorSearch": {
-                  <query-syntax>
-               }
-            },
-            {
-               "$project": {
-                  "<field-to-include>": 1,
-                  "<field-to-exclude>": 0,
-                  "score": { "$meta": "vectorSearchScore" }
-               }
-            }
-         ]) 
-
-      .. note:: 
-
-         You can use ``vectorSearchScore`` as a ``score`` :expression:`$meta` expression only after the
-         :pipeline:`$vectorSearch` pipeline stage. If you use
-         ``vectorSearchScore`` after any other query, MongoDB logs a warning
-         starting in MongoDB v8.2.
 
    .. include:: /includes/pipeline-stage/vectorSearch/facts/fact-avs-pre-filtering-score-impact.rst
 
@@ -698,15 +665,15 @@ Run Vector Search ANN and ENN Queries
 
    .. include:: /includes/shared/facts/fact-avs-filter-performance.rst
 
-   .. selected-content::
-      :selections: atlas, none, none, none
+   .. collapsible:: 
+      :heading: Pre-Filter for Top-Level Embeddings
+      :expanded: false
 
-      Pre-Filter for Top-Level Embeddings
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
       .. include:: /includes/pipeline-stage/vectorSearch/facts/about-filters.rst
 
-      Pre-Filter for Nested Embeddings
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   .. collapsible:: 
+      :heading: Pre-Filter for Nested Embeddings
+      :expanded: false
 
       For nested embeddings, the :pipeline:`$vectorSearch` supports the ``filter`` 
       and ``parentFilter`` options to pre-filter the data. Use the: 
@@ -718,11 +685,6 @@ Run Vector Search ANN and ENN Queries
       You can't combine the ``filter`` and ``parentFilter`` options using
       ``OR``. When you specify both, {+avs+} implicitly combines both 
       using ``AND`` and both *must* match.
-
-   .. selected-content::
-      :selections: self, none, none, none
-
-      .. include:: /includes/pipeline-stage/vectorSearch/facts/about-filters.rst
 
    .. _vector-search-post-filter:
 
@@ -882,67 +844,6 @@ Run Vector Search ANN and ENN Queries
 
          .. include:: /includes/pipeline-stage/vectorSearch/facts/avs-enn-query-description.rst
          .. include:: /includes/pipeline-stage/vectorSearch/procedures/steps-enn-query-mongosh.rst
-
-   .. Atlas, Automated Embedding, C++
-
-   .. selected-content::
-      :selections: atlas, auto, driver, cpp
-
-      .. collapsible::
-         :heading: Simple Query
-         :expanded: false
-
-         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-basic-query-desc.rst
-
-         .. io-code-block::
-            :copyable: true
-
-            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/ann-basic-auto-embed-query.cpp
-               :language: cpp
-               :linenos:
-
-            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/basic-auto-embed-query-cpp-output.js
-               :language: js
-               :linenos:
-               :visible: false
-
-      .. collapsible::
-         :heading: Compatible Model Query
-         :expanded: false
-
-         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-compatible-model-query-desc.rst
-
-         .. io-code-block::
-            :copyable: true
-
-            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/auto-embed-compatible-model-query.cpp
-               :language: cpp
-               :linenos:
-
-            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/auto-embed-compatible-model-query-cpp-output.js
-               :language: js
-               :linenos:
-               :visible: false
-
-      .. collapsible::
-         :heading: Filter Query
-         :expanded: false
-
-         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-filter-query-desc.rst
-
-         .. io-code-block::
-            :copyable: true
-
-            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/auto-embed-filter-query.cpp
-               :language: cpp
-               :linenos:
-
-            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/auto-embed-filter-query-cpp-output.js
-               :language: js
-               :linenos:
-               :visible: false
-
-         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-filter-query-results.rst
 
    .. selected-content::
       :selections: atlas, byo, driver, csharp
@@ -1342,8 +1243,6 @@ Run Vector Search ANN and ENN Queries
                :linenos:
                :visible: false
 
-   .. Atlas, BYO Embeddings, C++
-
    .. selected-content::
       :selections: atlas, byo, driver, cpp
 
@@ -1402,8 +1301,6 @@ Run Vector Search ANN and ENN Queries
                :language: js
                :linenos:
                :visible: false
-
-   .. Atlas, BYO Embeddings, Rust
 
    .. selected-content::
       :selections: atlas, byo, driver, rust
@@ -1572,7 +1469,6 @@ Run Vector Search ANN and ENN Queries
          .. include:: /includes/pipeline-stage/vectorSearch/facts/avs-stored-source-query-desc.rst
 
          .. include:: /includes/pipeline-stage/vectorSearch/procedures/steps-stored-source-query-mongosh.rst
-
 
       .. collapsible:: 
          :heading: ENN Query 
@@ -1987,8 +1883,6 @@ Run Vector Search ANN and ENN Queries
                :linenos:
                :visible: false
 
-   .. Self-Managed, BYO Embeddings, C++
-
    .. selected-content::
       :selections: self, byo, driver, cpp
 
@@ -2047,8 +1941,6 @@ Run Vector Search ANN and ENN Queries
                :language: js
                :linenos:
                :visible: false
-
-   .. Self-Managed, BYO Embeddings, Rust
 
    .. selected-content::
       :selections: self, byo, driver, rust
@@ -2303,6 +2195,65 @@ Run Vector Search ANN and ENN Queries
             .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/auto-embed-filter-query-csharp-output.js
                :language: js
                :linenos: 
+
+         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-filter-query-results.rst
+
+   .. selected-content::
+      :selections: atlas, auto, driver, cpp
+
+      .. collapsible::
+         :heading: Simple Query
+         :expanded: false
+
+         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-basic-query-desc.rst
+
+         .. io-code-block::
+            :copyable: true
+
+            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/ann-basic-auto-embed-query.cpp
+               :language: cpp
+               :linenos:
+
+            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/basic-auto-embed-query-cpp-output.js
+               :language: js
+               :linenos:
+               :visible: false
+
+      .. collapsible::
+         :heading: Compatible Model Query
+         :expanded: false
+
+         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-compatible-model-query-desc.rst
+
+         .. io-code-block::
+            :copyable: true
+
+            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/auto-embed-compatible-model-query.cpp
+               :language: cpp
+               :linenos:
+
+            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/auto-embed-compatible-model-query-cpp-output.js
+               :language: js
+               :linenos:
+               :visible: false
+
+      .. collapsible::
+         :heading: Filter Query
+         :expanded: false
+
+         .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-filter-query-desc.rst
+
+         .. io-code-block::
+            :copyable: true
+
+            .. input:: /includes/pipeline-stage/vectorSearch/code-snippets/cpp/auto-embed-filter-query.cpp
+               :language: cpp
+               :linenos:
+
+            .. output:: /includes/pipeline-stage/vectorSearch/code-snippets/output/auto-embed-filter-query-cpp-output.js
+               :language: js
+               :linenos:
+               :visible: false
 
          .. include:: /includes/pipeline-stage/vectorSearch/facts/auto-embed-filter-query-results.rst
 
@@ -2759,8 +2710,6 @@ Run Vector Search ANN and ENN Queries
                :language: js
                :linenos: 
                :visible: false
-
-   .. Self-Managed, Automated Embedding, C++
 
    .. selected-content::
       :selections: self, auto, driver, cpp

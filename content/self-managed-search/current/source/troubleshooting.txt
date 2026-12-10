@@ -479,6 +479,93 @@ Resolve
      identifies the failure reason. Fix or filter those
      documents.
 
+.. _mongot-troubleshooting-quarantined-index:
+
+Index Quarantined After a ``mongot`` Version Change
+---------------------------------------------------
+
+*Added in version*: 1.80.0
+
+If ``mongot`` can't parse an index definition that it previously
+stored to disk, it quarantines the index instead of failing to
+start.
+
+Symptoms
+   - :method:`db.collection.getSearchIndexes()` or
+     :pipeline:`$listSearchIndexes` reports the index with a
+     ``status`` of ``FAILED``, and the index status details
+     contain a message that starts with ``INIT_PARSE_FAILURE:``.
+   - Queries against the quarantined index return an error. All
+     other indexes continue to serve queries.
+   - The ``/ready`` endpoint returns ``NOT_SERVING``.
+
+Common causes
+   A ``mongot`` version can't parse an index definition that
+   another version built. Quarantine can happen on any ``mongot``
+   version change, in either direction, when the index definition
+   isn't compatible with the version that's now running. The most
+   common cause is a rollback to an earlier version that can't
+   parse a definition that a later version created or updated.
+   Quarantine can also occur if you upgrade from a much earlier
+   ``mongot`` version.
+
+Diagnose
+   In ``mongosh``, check the index status and status details:
+
+   .. code-block:: javascript
+
+      db.<collection>.getSearchIndexes()
+
+   Look for an index with a ``FAILED`` status and an
+   ``INIT_PARSE_FAILURE:`` message. The
+   ``statusDetail[].mainIndex.definition`` field, or
+   ``statusDetail[].stagedIndex.definition`` for a staged index,
+   shows the last definition that ``mongot`` could parse. If
+   the definition isn't available, check the ``mongot`` log for
+   the parse error.
+
+   Check whether the quarantined index blocks readiness. Replace
+   ``<healthCheck.address>`` with the value of your
+   :setting:`healthCheck.address` setting, which defaults to
+   ``localhost:8080``:
+
+   .. code-block:: sh
+
+      curl http://<healthCheck.address>/ready
+
+   Only live indexes affect readiness. A quarantined staged index
+   doesn't cause ``/ready`` to return ``NOT_SERVING``.
+
+Resolve
+   Take one of the following actions:
+
+   - Revert or roll forward ``mongot`` to a version that can
+     parse the index definition. ``mongot`` retains the
+     quarantined index on disk, so the index resumes from its
+     previous state without a rebuild. If the index wasn't
+     queryable before the version change or has fallen
+     significantly behind, it might not become queryable
+     immediately.
+   - Update the index definition with
+     :method:`db.collection.updateSearchIndex()`. ``mongot``
+     rebuilds the index from the new definition. The index
+     doesn't serve queries until the rebuild completes.
+   - Drop the index with
+     :method:`db.collection.dropSearchIndex()`.
+
+   To keep the instance ready while an index remains
+   quarantined, set the readiness probe path to
+   ``/ready?allowQuarantinedIndexes=true``. For example, after a
+   rollback, you might accept quarantined experimental indexes
+   that you created on the later version so that your production
+   indexes stay available. To learn more, see
+   :ref:`mongot-health-checks`.
+
+   If you deploy {+fts+} on {+k8s+}, set the readiness probe path
+   through the ``spec.clusters[].statefulSet`` override. For
+   details, see
+   :ref:`spec.clusters[].statefulSet <mdbsearch-spec-statefulset>`.
+
 CPU Saturation or Throttling
 ----------------------------
 

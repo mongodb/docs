@@ -46,6 +46,8 @@ By default, the ``/metrics`` endpoint returns metrics in Prometheus
 text format over plain HTTP. To monitor ``mongot`` metrics over time,
 configure your Prometheus instance to scrape this endpoint.
 
+*Added in version*: 1.78.0 (Community), 1.80.0 (Enterprise Advanced)
+
 To serve the endpoint over HTTPS and require client certificates,
 configure the ``metrics.tls`` settings in the ``mongot``
 configuration file. To learn more, see
@@ -205,6 +207,15 @@ Process
      - The "recent cpu usage" for the Java Virtual Machine process. The
        value is normalized to a range of 0 to 1, where 1 represents full
        CPU utilization.
+   * - ``mongot_system_process_residentMemory_bytes``
+     - gauge
+     - bytes
+     - The resident set size (RSS) of the ``mongot`` process. Most of
+       ``mongot``'s memory is Lucene's memory-mapped segments, which
+       reside outside the JVM heap. JVM memory metrics do not reflect
+       total ``mongot`` memory usage. Use this metric with
+       ``mongot_system_memory_phys_total_bytes`` to measure total
+       ``mongot`` memory consumption.
 
 JVM Memory
 ``````````
@@ -911,10 +922,89 @@ For each command, ``mongot`` exposes the following metrics, where
   
    ``mongot_command_searchCommandTotalLatency_seconds`` and 
    ``mongot_command_vectorSearchCommandTotalLatency_seconds``
-   are the primary metrics to monitor for :pipeline:`$search` and 
-   :pipeline:`$vectorSearch` latency aggregates. These expose latency 
-   aggregates for all ``search`` and ``vectorSearch`` commands across 
+   are the primary metrics to monitor for :pipeline:`$search` and
+   :pipeline:`$vectorSearch` latency aggregates. These expose latency
+   aggregates for all ``search`` and ``vectorSearch`` commands across
    all indexes.
+
+Index Management and Catalog Metrics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The following search index management commands
+all reach ``mongot`` as the single ``manageSearchIndex`` command from
+``mongod``:
+
+- ``createSearchIndexes``
+- ``updateSearchIndex``
+- ``dropSearchIndex``
+- ``listSearchIndexes``
+
+``mongot`` exposes separate metrics for these commands and measures how
+long every catalog database operation takes.
+
+.. note::
+
+   These metrics are not applicable on Atlas deployments.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 10 25 30
+
+   * - Metric
+     - Type
+     - Labels
+     - Description
+   * - ``mongot_indexManagement_commandLatency_seconds``
+     - summary
+     - ``command``, ``outcome``, ``timeUnit``
+     - How long each index management command takes, from when the
+       command starts until it returns its response. Exposes ``_count``,
+       ``_sum``, and ``_max`` series, where ``_count`` is the number
+       of commands.
+   * - ``mongot_indexManagement_commandFailures_total``
+     - counter
+     - ``command``, ``codeName``
+     - Counts failed index management commands, by error code name.
+       These commands report most errors, such as ``IndexNotFound``, as
+       ``{ok: 0}`` responses. The
+       ``mongot_command_manageSearchIndexCommandFailure_total`` metric
+       does not count these responses.
+   * - ``mongot_metadataService_operationLatency_seconds``
+     - summary
+     - ``collection``, ``operation``, ``outcome``, ``timeUnit``
+     - How long each catalog database operation takes, including
+       retries. For ``list`` operations this includes time spent
+       reading the cursor. Exposes ``_count``, ``_sum``, and ``_max``
+       series.
+
+The label values are:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 85
+
+   * - Label
+     - Values
+   * - ``command``
+     - ``createSearchIndexes``, ``updateSearchIndex``,
+       ``dropSearchIndex``, ``listSearchIndexes``.
+   * - ``codeName``
+     - The MongoDB error code name from the ``{ok: 0}`` response, such
+       as ``IndexNotFound``. The value is ``Unknown`` when the
+       response has no code name and ``Exception`` when the command
+       raises an exception.
+   * - ``collection``
+     - ``indexCatalog``, ``indexStats``, ``serverState``.
+   * - ``operation``
+     - ``insert``, ``replace``, ``updateOne``, ``delete``,
+       ``deleteMany``, ``bulkReplace``, ``bulkDelete``, ``list``,
+       ``createIndex``.
+   * - ``outcome``
+     - For command metrics, ``success`` or ``failed``. For catalog
+       operation metrics, ``success``, ``transient`` (a retryable
+       error, such as ``mongod`` being unreachable), or ``failed``.
+   * - ``timeUnit``
+     - ``seconds``.
 
 Indexing Scheduler and Dispatcher Metrics
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1299,13 +1389,14 @@ merge policy.
      - count
      - Merges discarded by the disk-utilization-aware policy.
 
-MongoDB Client Connection Pool Metrics
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+MongoDB Client Connection Metrics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``mongot`` opens multiple named connection pools to ``mongod``, and
-labels each pool with a ``clientName`` label that identifies the role of
-each pool. The following table lists possible ``clientName`` label
-values and their corresponding role: 
+``mongot`` opens multiple named MongoDB clients to ``mongod`` and each
+client has its own connection pool. The connection pool and
+connection failure metrics use a ``clientName`` label that identifies
+the role of each client. The following table lists possible
+``clientName`` labels and their corresponding role:
 
 .. list-table::
    :header-rows: 1
@@ -1316,8 +1407,7 @@ values and their corresponding role:
    * - ``mongot steady state sync``
      - Steady-state change-stream replication.
    * - ``mongot initial sync and session refresh``
-     - Initial sync and session refresh. The ``appName`` seen in
-       ``mongod`` ``currentOp``.
+     - Initial sync and session refresh.
    * - ``mongot metadata service``
      - Internal metadata service.
    * - ``mongot periodic optime fetcher``
@@ -1329,8 +1419,11 @@ values and their corresponding role:
    * - ``mongot Lease Manager mongo client``
      - Lease manager.
    * - ``mongot AutoEmbedding Materialized View Writer``
-     - Automated embedding writes. This connection pool only appears
+     - Automated embedding writes. This connection pool metric only appears
        when you configure Automated Embedding.
+
+Connection Pools
+````````````````
 
 The following table lists the available metrics for ``mongot``
 connection pools:
@@ -1367,6 +1460,102 @@ connection pools:
      - counter
      - count
      - Failed native OpenSSL link attempts.
+
+Connection Failures
+```````````````````
+
+Use these metrics to detect and diagnose failures that occur while
+``mongot`` establishes connections to its sync source. The
+``clientName`` label identifies the client that failed. The counters
+register only after the first failure, so they appear in a scrape only
+after a connection fails. A counter increments once per failure
+episode, not once per connection attempt.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 10 10 40
+
+   * - Metric
+     - Type
+     - Unit
+     - Description
+   * - ``mongot_mongoClient_tls_handshakeFailure_total``
+     - counter
+     - count
+     - TLS-level handshake failures between ``mongot`` and
+       ``mongod``, regardless of credential. Labels: ``reason``,
+       ``clientName``. Possible ``reason`` values:
+       ``serverCertificateUntrusted``, ``serverCertificateExpired``,
+       ``hostnameMismatch``, ``clientCertificateRejected``,
+       ``protocolMismatch``, ``handshakeIoFailure``, ``other``.
+   * - ``mongot_mongoClient_auth_handshakeFailure_total``
+     - counter
+     - count
+     - Authentication failures where ``mongod`` rejected a
+       credential while connecting. Labels: ``mechanism``,
+       ``stage``, ``clientName``. The ``mechanism`` label reports the
+       mechanism of the credential, and the ``stage`` label is
+       ``handshake``. Possible ``mechanism`` values: ``scram``,
+       ``scramSha1``, ``scramSha256``, ``x509``, ``oidc``, ``plain``,
+       ``gssapi``, ``mongodbAws``. ``mongot`` reports ``scram`` when
+       the connection string does not specify a mechanism.
+
+TLS negotiation happens before authentication and the TLS metric carries
+no ``mechanism`` label. For ``x509`` credentials, a single failure can
+increment both counters. The authentication counter reports whether
+authentication failed and which mechanism the client used. The TLS
+counter reports the failure reason the TLS layer observes.
+
+OIDC Authentication Metrics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+*Added in version*: 1.80.0 (Enterprise Advanced)
+
+Use these metrics to monitor token fetching from the external
+identity provider when you configure OIDC authentication.
+
+.. note::
+
+   These metrics are available only in MongoDB Enterprise Advanced.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 10 10 40
+
+   * - Metric
+     - Type
+     - Unit
+     - Description
+   * - ``mongot_oidc_tokenFetch_success_total``
+     - counter
+     - count
+     - Successful OIDC token fetches.
+   * - ``mongot_oidc_tokenFetch_failure_total``
+     - counter
+     - count
+     - Failed OIDC token fetches. Label: ``errorReason``. Possible
+       values: ``timeout``, ``connectFailure``, ``interrupted``,
+       ``non2xxStatus``, ``malformedResponse``,
+       ``missingAccessToken``, ``emptyAccessToken``,
+       ``invalidExpiresIn``, ``notWellFormedJwt``,
+       ``alreadyExpired``, ``unexpected``.
+   * - ``mongot_oidc_tokenFetch_latency_seconds``
+     - summary
+     - seconds
+     - Duration of each OIDC token fetch, including failed fetches.
+       Includes ``quantile`` labels for the 0.5, 0.75, 0.9, and 0.99
+       quantiles.
+   * - ``mongot_oidc_clockSkew_detected_total``
+     - counter
+     - count
+     - Number of times ``mongot`` detects clock skew between its
+       clock and the identity provider's clock.
+
+A successful token fetch does not indicate that ``mongod`` accepts the
+token. Failures at the ``mongod`` authentication stage increment
+``mongot_mongoClient_auth_handshakeFailure_total`` instead. If you
+enable tracing, each token fetch also emits an ``oidc.tokenFetch``
+trace.
 
 Synonyms
 ~~~~~~~~
@@ -1582,6 +1771,11 @@ when you enable specific features.
      - Failure count for the FTDC executor.
      - Appears only when you enable the
        ``ftdcExecutorMetricsToPrometheus`` feature flag.
+   * - ``mongot_oidc_*``
+     - Metrics for OIDC token fetching from the identity provider.
+       For example, ``mongot_oidc_tokenFetch_success_total``.
+     - Appear only when you configure OIDC authentication. These
+       metrics are available only in MongoDB Enterprise Advanced.
 
 PromQL Examples
 ---------------
