@@ -2,33 +2,18 @@
 distinguish between various alert states. The possible values
 for this header are:
 
-.. list-table::
-   :widths: 30 70
+- ``alert.open``: The alert was just opened.
 
-   * - ``alert.open``
+- ``alert.close``: The alert was resolved.
 
-     - The alert was just opened.
+- ``alert.update``: A previously opened alert is still open.
 
-   * - ``alert.close``
+- ``alert.acknowledge``: The alert was acknowledged.
 
-     - The alert was resolved.
+- ``alert.cancel``: The alert became invalid and was canceled.
 
-   * - ``alert.update``
-
-     - A previously opened alert is still open.
-
-   * - ``alert.acknowledge``
-
-     - The alert was acknowledged.
-
-   * - ``alert.cancel``
-
-     - The alert became invalid and was canceled.
-
-   * - ``alert.inform``
-
-     - Represents an informational alert, which is a
-       point-in-time event, such as "Primary Elected."
+- ``alert.inform``: Represents an informational alert, which is a
+  point-in-time event, such as "Primary Elected."
 
 If you specify a key in the :guilabel:`Webhook Secret` field,
 |mms-full| adds the ``X-MMS-Signature`` request header. This
