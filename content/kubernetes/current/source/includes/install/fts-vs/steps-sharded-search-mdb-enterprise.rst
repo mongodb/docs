@@ -123,8 +123,10 @@
    To verify the deployment, run this command to show all pods
    in the namespace including MongoDB replica set pods, ``mongot``
    pods, Envoy proxy pods, and operator pods.
-   
+
    .. literalinclude:: /includes/code-examples/search/09-search-sharded-mongod-managed-lb/code_snippets/09_0330_show_running_pods.sh
       :language: shell
       :copyable: true
       :linenos:
+
+   .. include:: /includes/facts/fact-mdb-search-metrics-forwarder-unsupported.rst

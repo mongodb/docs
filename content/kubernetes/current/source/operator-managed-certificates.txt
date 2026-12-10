@@ -1,0 +1,424 @@
+.. _operator-managed-certificates:
+
+=================================
+Operator-Managed TLS Certificates
+=================================
+
+.. meta::
+   :description: Let the Kubernetes Operator create, sign, and renew the TLS certificates that your MongoDB replica sets, sharded clusters, and multi-cluster Kubernetes deployments use.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Without managed certificates, you own the TLS certificates for your
+MongoDB deployments. You either generate the certificates and write the
+Secrets by hand, or you configure cert-manager to issue them and supply
+the resulting Secrets to the |k8s-op-short|. Either way, you track every
+pod hostname as a subject alternative name and renew the Secrets before
+they expire.
+
+With managed certificates, the |k8s-op-short| does this work for you.
+Set ``spec.security.managedCertificate`` on your MongoDB resource. The
+|k8s-op-short| then asks cert-manager to issue the certificates your
+deployment needs, and cert-manager renews them before they expire. You
+still install and run cert-manager in the cluster, but you no longer
+create the certificate Secrets or write ``Certificate`` resources for
+your deployment.
+
+When to Use Managed Certificates
+--------------------------------
+
+The feature is opt-in. Manual TLS, where you create and supply the
+certificate Secrets yourself, continues to work as before.
+
+You have three ways to provide TLS certificates:
+
+- **Managed certificates**: the |k8s-op-short| computes the hostnames,
+  creates the cert-manager ``Certificate`` resources, and keeps the
+  certificates renewed.
+- **User-configured cert-manager**: you create the ``Certificate``
+  resources by hand as described in :ref:`cert-manager-integration`, and
+  the |k8s-op-short| consumes the Secrets cert-manager produces.
+- **Manual TLS**: you create and distribute the certificate Secrets
+  yourself, as described in :ref:`secure-tls`.
+
+Choose managed certificates when you want the |k8s-op-short| to issue and
+renew the certificates. Choose one of the other two methods when you need
+direct control over issuance.
+
+Prerequisites
+-------------
+
+Before you enable ``spec.security.managedCertificate`` on a resource:
+
+- **cert-manager is installed in the cluster**, and its ``Certificate``
+  and ``Issuer`` custom resources are registered. To install
+  cert-manager, see the `cert-manager installation guide
+  <https://cert-manager.io/docs/installation/>`_.
+- **cert-manager has permission to manage certificates**, granted by
+  the Helm value ``security.managedCertificate.enabled`` set to
+  ``true``. When enabled, the Helm chart creates the cert-manager
+  role-based access control (RBAC) resources the |k8s-op-short| needs:
+  a Role in the namespaces it watches, or a ClusterRole when it
+  watches the whole cluster. For example:
+
+  .. code-block:: shell
+
+     helm upgrade --install mongodb-kubernetes-operator mongodb/mongodb-kubernetes \
+       --set security.managedCertificate.enabled=true
+
+- **Both prerequisite steps happened before startup.** The
+  |k8s-op-short| decides once, at startup, whether it may use
+  cert-manager. If you install cert-manager after the |k8s-op-short|,
+  restart the |k8s-op-short|.
+
+Setting the Helm value before cert-manager exists is harmless: the
+operator receives permissions it doesn't yet use. The permissions take
+effect when the |k8s-op-short| starts and finds cert-manager. Installing
+cert-manager later therefore means restarting the |k8s-op-short|.
+
+Instead of the Helm value, you can create the RBAC permissions yourself.
+The |k8s-op-short| checks whether it may get, list, watch, create, and
+update ``Certificate`` and ``Issuer`` objects in the namespaces it
+watches. In case of CA rotation RBAC for update and patch is also checked on
+``certificates/status`` resource. If it may, it uses cert-manager.
+
+The |k8s-op-short| also supports an optional, operator-level allow-list
+that limits the Issuer and ClusterIssuer resources that deployments may
+reference. Configure it with the
+``security.managedCertificate.allowedIssuers`` Helm value.
+
+Certificates the Operator Creates
+---------------------------------
+
+A MongoDB deployment needs two categories of certificates:
+
+- **Server certificates** are what a component presents when it acts as
+  the server in a connection. When one replica set member connects to
+  another, the member being connected to presents its server
+  certificate, and the connecting member verifies it against the server
+  CA bundle. The server certificate of a replica set member is called
+  the **member certificate** on the task pages that show you how to
+  enable the feature.
+
+- **Client certificates** are what a component presents when it acts as
+  the client. The connecting member in that same connection presents
+  one, and so does the automation agent when it connects to a member.
+  MongoDB verifies them against the client CA bundle.
+
+The client certificate category exists when a component presents a
+client certificate to MongoDB. Replica set members present client
+certificates to each other when internal cluster authentication uses
+x.509. The automation agent presents one when the agent uses x.509.
+
+For a replica set, the |k8s-op-short| creates the following objects.
+Which certificates it creates depends on how the deployment
+authenticates:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 40 60
+
+    * - Object
+      - Name
+    * - Member certificate
+      - ``<resource-name>-managed-cert``. Always created.
+    * - Internal cluster certificate
+      - ``<resource-name>-managed-clusterfile``. Created only when
+        internal cluster authentication uses x.509.
+    * - Automation agent certificate
+      - ``<resource-name>-managed-agent-certs``. Created only when the
+        automation agent uses x.509.
+    * - Server CA trust bundle (ConfigMap)
+      - ``<resource-name>-managed-server-ca-bundle``. Always created.
+    * - Client CA trust bundle (ConfigMap)
+      - ``<resource-name>-managed-client-ca-bundle``. Created only when
+        the internal cluster certificate or the automation agent
+        certificate is created.
+
+Each certificate is stored in a Secret with the same name. If you omit
+a category's ``issuerRef``, the |k8s-op-short| also creates that
+category's root CA Certificate resource, ``<resource-name>-server-ca``
+or ``<resource-name>-client-ca``. The Secret of a root CA Certificate
+contains the CA private key, so don't mount or share it. Share the CA
+trust bundle ConfigMap instead.
+
+In a sharded cluster, every component gets its own member certificate:
+the ``mongos`` processes, the config servers, and each shard. Each
+component also gets an internal cluster certificate when internal
+cluster authentication uses x.509. The names follow the component, for
+example ``<resource>-mongos-managed-cert`` and
+``<resource>-config-managed-cert``. The automation agent certificate
+and the two CA trust bundles are created once for the whole resource.
+
+.. note::
+
+   The deployment doesn't mount the certificate Secrets directly. The
+   |k8s-op-short| derives a separate Secret from each one and mounts
+   that. Replacing a certificate rolls the affected pods, and they
+   pick up the new one.
+
+Issuers and Certificate Authorities
+-----------------------------------
+
+The |k8s-op-short| creates the leaf certificates for the client and
+server categories. You can configure which Issuer or ClusterIssuer
+signs each category using the ``managedCertificate`` field of the
+resource:
+
+.. code-block:: yaml
+
+   spec:
+     security:
+       tls:
+         enabled: true
+       managedCertificate:
+         server:
+           issuerRef:
+             name: my-issuer
+             kind: Issuer
+         client:
+           issuerRef:
+             name: my-client-issuer
+             kind: Issuer
+
+If the ``client`` or ``server`` block configures an ``issuerRef``, the
+leaf certificates for that category are signed by that issuer.
+Otherwise, the category's self-signed root signs them. Either way,
+the leaf certificates themselves aren't self-signed, so clients and
+servers need the CA trust bundle to trust them.
+
+You can set ``issuerRef`` for one category and let the |k8s-op-short|
+create the root CA for the other. This configuration is useful when
+your organization's CA issues the server certificates but you want the
+client CA to stay inside the cluster. The two categories are
+independent because MongoDB checks each one against its own CA trust
+bundle. For example, if you set only ``server.issuerRef``:
+
+- When a client connects to the deployment, it checks the server
+  certificate the deployment presents against the CA of the issuer
+  named in ``server.issuerRef``.
+- When a component presents a client certificate, the deployment checks
+  it against the root CA that the |k8s-op-short| created for the client
+  category. Examples include a member connecting to another member and
+  the automation agent connecting to a member.
+
+Whether you configure the issuers or the |k8s-op-short| sets them up,
+the |k8s-op-short| needs each category's CA certificate to configure
+the deployment members. The |k8s-op-short| reads it from the leaf
+certificate's Secret. If the issuer you configured doesn't emit its CA
+certificate in the leaf certificate Secret's ``ca.crt`` key, set it
+yourself. Configure the CA certificate for that category with the
+resource field ``managedCertificate.<client/server>.ca``.
+
+Each ``managedCertificate.<client/server>`` block also accepts other
+settings, such as the lifetime of the leaf certificates and extra CAs
+to trust. These fields are listed with the rest of the field in
+:ref:`k8s-specification`.
+
+The ``managedCertificate.client`` block only has an effect when the
+deployment uses client certificates. Client certificates are in use
+when internal cluster authentication or the automation agent uses
+x.509. Otherwise, the |k8s-op-short| issues no client certificates and
+doesn't create the client CA trust bundle. If you set the ``client``
+block in that case, the |k8s-op-short| ignores it and adds a warning to
+the resource's status.
+
+Without x.509 internal cluster authentication, the deployment has no
+internal cluster certificate. The member certificate is then the one
+the members present to each other as clients, so it allows client
+authentication in addition to server authentication. The server
+category's issuer signs it. If that issuer can't issue certificates for
+client authentication, set ``setParameter.tlsWithholdClientCertificate``
+to ``true`` in ``spec.additionalMongodConfig``. The members then
+present no certificate to each other, and the |k8s-op-short| asks for a
+server-only member certificate. Don't use it with x.509 internal
+cluster authentication or with
+``spec.security.authentication.requireClientTLSAuthentication``. Both
+require the certificate the members would withhold.
+
+Certificate Subjects
+--------------------
+
+The |k8s-op-short| computes the X.509 subject of each certificate. When
+internal cluster authentication uses x.509, the member certificate and
+the internal cluster certificate share one subject. MongoDB recognizes
+cluster peers by comparing the organization and organizational unit
+attributes of their certificates.
+
+The automation agent's subject must differ from that shared subject in
+at least one of those attributes. Otherwise, MongoDB treats the agent
+as a cluster member and authentication fails. The |k8s-op-short| gives
+the agent a different subject by default. Intervene only if you
+override ``subjects`` and make them collide.
+
+To override the computed subjects, use ``managedCertificate.subjects``.
+Any attribute you omit falls back to the computed default. The
+``managedCertificate.subjects`` field is immutable. A certificate
+carries one subject, and the |k8s-op-short| replaces the certificates
+one pod at a time. A subject change would leave some members carrying
+the old subject and others carrying the new one, and they would stop
+recognizing each other. An update that changes the field is rejected.
+
+Subject Alternative Names
+-------------------------
+
+You don't maintain the subject alternative name list yourself. The
+|k8s-op-short| computes the SANs each certificate needs from the
+deployment's pod hostnames and service DNS names. This computation
+includes any ``externalDomain`` setting and replica set horizons. When
+the deployment scales or changes, the |k8s-op-short| reissues the
+affected certificates with the correct SANs.
+
+To add SANs beyond the ones the |k8s-op-short| computes, use the
+existing ``additionalCertificateDomains`` setting. An example is an
+external tool that connects under its own hostname.
+
+Multi-Cluster Deployments
+-------------------------
+
+In a multi-cluster deployment, a component can run in more than one
+Kubernetes cluster. All of those members share one certificate, and its
+subject alternative names cover every member in every cluster that runs
+the component. You never need a separate certificate per cluster. When
+you add members to a cluster, or add a cluster, the |k8s-op-short|
+reissues that one certificate so it covers the whole new set of
+members. Scaling down doesn't reissue it.
+
+You only need cert-manager in the central cluster where the
+|k8s-op-short| runs. The |k8s-op-short| creates the CA trust bundles in
+the central cluster. It then copies them into every member cluster. The
+pods mount them there.
+
+Availability During Rollover
+----------------------------
+
+Replacing a deployment's certificates causes a brief write-downtime
+window while the deployment rolls and members switch certificates.
+Migrating from manual TLS to managed certificates and rotating the root
+CA both replace certificates. Schedule migrations and planned CA
+rotations for low-traffic windows. Renewal of unexpired certificates
+also rolls the deployment one member at a time.
+
+Certificate Status Conditions
+-----------------------------
+
+The |k8s-op-short| reports the state of your managed certificates in
+the resource's status. Read the status to tell whether the
+certificates are ready, what a failure means, and when the next
+renewal happens. The conditions and fields described here appear on
+``MongoDB``, ``MongoDBMultiCluster``, and ``MongoDBOpsManager``
+resources.
+
+The ``CertificatesReady`` Condition
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The |k8s-op-short| sets a ``CertificatesReady`` condition on the
+resource's ``status.conditions`` list. Check it with:
+
+.. code-block:: shell
+
+   kubectl get mongodb <resource-name> \
+     -o jsonpath='{.status.conditions[?(@.type=="CertificatesReady")]}'
+
+The condition is ``True`` when every certificate the |k8s-op-short|
+manages is issued and up to date, and its reason is then
+``AllCertificatesReady``.
+
+Otherwise, the condition is ``False`` and its reason says what is
+happening:
+
+- ``Issuing``: cert-manager is still issuing a certificate. No usable
+  certificate is available yet, and the resource stays ``Pending``
+  until issuance completes.
+- ``IssuanceFailed``: cert-manager could not issue a certificate. The
+  condition's message says what went wrong.
+- ``RenewalFailed``: a certificate renewal failed, but the current
+  certificate is still valid and the deployment keeps running. Fix the
+  cause before the certificate expires.
+
+When the |k8s-op-short| Cannot Use cert-manager
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A resource that enables ``spec.security.managedCertificate`` reports
+``Failed`` when the |k8s-op-short| can't use cert-manager, either
+because cert-manager isn't installed or because the |k8s-op-short|
+lacks the RBAC permissions described in Prerequisites. The
+``Failed`` message says which one it is. The |k8s-op-short| checks
+both prerequisites once, at startup. After you fix the problem,
+restart the |k8s-op-short|. For the exact messages and how to
+resolve each one, see
+:ref:`k8s-ts-managed-certificates-prerequisites`.
+
+When an Issuer Doesn't Honor Extended Key Usage Requests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Some issuers decide a certificate's extended key usages themselves
+and can silently drop one, most often client authentication. The
+``Certificate`` still reports ``Ready`` in that case, because
+cert-manager doesn't check this. The |k8s-op-short| checks the
+issued certificate itself and reports ``IssuanceFailed`` when a
+usage is missing. To resolve it, point that category's ``issuerRef``
+at an issuer that honors extended key usage requests. Alternatively,
+remove ``issuerRef`` from that category so the |k8s-op-short| signs
+the certificate with its own self-signed root instead. For the
+condition message and more detail, see
+:ref:`k8s-ts-managed-certificates-eku`.
+
+Upcoming Renewals
+~~~~~~~~~~~~~~~~~
+
+The resource status also shows when the |k8s-op-short| renews the
+certificates next. The ``status.certificateRenewals`` field reports,
+for each of the server and client categories, the certificate that
+cert-manager renews soonest:
+
+.. code-block:: shell
+
+   kubectl get mongodb <resource-name> \
+     -o jsonpath='{.status.certificateRenewals}'
+
+Each category entry names that certificate and shows its expiry
+(``notAfter``) and its ``renewalTime``. The members roll onto the
+renewed certificate at the ``renewalTime``.
+
+Get Started
+-----------
+
+:ref:`operator-managed-certificates-mdb-resources`
+  Enable managed certificates on a replica set, a sharded cluster, or a
+  multi-cluster deployment.
+
+:ref:`operator-managed-certificates-client-certs`
+  Issue an application's client certificate from a ``MongoDBUser``
+  resource, and connect the application with it.
+
+:ref:`operator-managed-certificates-migration`
+  Move a deployment to operator-managed certificates.
+
+.. toctree::
+   :titlesonly:
+   :hidden:
+
+   MongoDB Resources </tutorial/operator-managed-certificates-mdb-resources>
+   Application Client Certificates </tutorial/operator-managed-certificates-client-certs>
+   Migrate to Operator-Managed Certificates </tutorial/operator-managed-certificates-migration>
+   FAQ </operator-managed-certificates-faq>
+
+Learn More
+----------
+
+- To configure cert-manager yourself instead of letting the
+  |k8s-op-short| manage the certificates, see
+  :ref:`cert-manager-integration`.
+- To create and supply the certificate Secrets manually, see
+  :ref:`secure-tls`.
+- For the ``managedCertificate`` field and its sub-fields, see
+  :ref:`k8s-specification`.
+- For answers to common questions about managed certificates, see
+  :ref:`operator-managed-certificates-faq`.

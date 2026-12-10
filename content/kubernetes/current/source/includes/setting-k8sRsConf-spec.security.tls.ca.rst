@@ -11,5 +11,10 @@
    
       The |k8s-op-short| requires that you name the
       |k8s-mdbrsc| certificate ``ca-pem`` in the ConfigMap.
-   
+
+   You can't use this setting together with
+   :setting:`spec.security.managedCertificate`. With managed
+   certificates, the |k8s-op-short| creates the |certauth| ConfigMaps
+   itself. To trust an extra |certauth|, use
+   :setting:`spec.security.managedCertificate.<category>.additionalTrustedCAs`.
 

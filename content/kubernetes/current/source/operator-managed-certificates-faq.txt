@@ -1,0 +1,207 @@
+.. _operator-managed-certificates-faq:
+
+=================================
+Operator-Managed Certificates FAQ
+=================================
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. meta::
+   :description: Find answers to common questions about operator-managed certificates, including issuer configuration, root CAs, certificate renewal, and failure scenarios.
+   :keywords: tls, cert-manager, operator-managed certificates
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+The following questions and answers cover operator-managed |tls|
+certificates. With this feature, the |k8s-op-short| creates, signs,
+and renews the certificates your MongoDB deployments use. To learn how
+the feature works and how to enable it, see
+:ref:`operator-managed-certificates`.
+
+Availability
+------------
+
+Which deployments support operator-managed certificates?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Replica sets, sharded clusters, and multi-cluster deployments that the
+|k8s-op-short| manages support operator-managed certificates. The
+feature doesn't support ``MongoDBCommunity`` resources and doesn't
+currently support ``MongoDBSearch`` resources.
+
+Can I use operator-managed certificates without |k8s|?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No. Operator-managed certificates are available only for deployments
+that the |k8s-op-short| manages. For MongoDB deployments that don't
+run on |k8s|, you manage the |tls| certificates yourself.
+
+Are operator-managed certificates enabled by default?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No. The feature is opt-in. To enable it, set
+``spec.security.managedCertificate`` on your resource. If you don't
+enable it, your deployment keeps its existing certificate
+configuration, and manually managed certificates remain supported. To
+configure cert-manager yourself, see :ref:`cert-manager-integration`.
+To create the certificate Secrets by hand, see :ref:`secure-tls`.
+
+cert-manager
+------------
+
+What is the minimum supported cert-manager version?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The minimum supported cert-manager version is v1.18.0.
+
+What matters for compatibility is that the |k8s-op-short| creates and
+reads cert-manager resources using the ``cert-manager.io/v1`` API
+version. Deploy cert-manager v1.18.0 or later.
+
+Does the |k8s-op-short| install or manage cert-manager?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No. You install and run cert-manager in the cluster, and you grant the
+|k8s-op-short| permission to use it. The Helm value
+``security.managedCertificate.enabled`` creates the cert-manager
+role-based access control (RBAC) resources for you. The |k8s-op-short|
+checks for cert-manager once, at startup. If you install cert-manager
+after the |k8s-op-short|, restart the |k8s-op-short|. For the full
+prerequisites, see :ref:`operator-managed-certificates`.
+
+Certificates and Issuers
+------------------------
+
+Does the |k8s-op-short| create a new root CA for every resource?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. For each server or client certificate category without an
+``issuerRef``, the |k8s-op-short| creates a self-signed root
+certificate authority for that resource. The authority is named
+``<resource-name>-server-ca`` or ``<resource-name>-client-ca``. The
+root CA signs the leaf certificates, so the certificates themselves
+aren't self-signed. The root CA's Secret contains the CA's private
+key, so don't mount or share it. Share the CA trust bundle ConfigMap
+instead.
+
+If you configure an ``issuerRef`` for a category, the |k8s-op-short|
+doesn't create a root CA for that category. It still creates one for
+a category whose issuer you don't configure.
+
+Can the server and client categories use different issuers?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. The two categories are independent because MongoDB checks each
+one against its own CA trust bundle. You can set ``issuerRef`` for one
+category and let the |k8s-op-short| create the root CA for the other.
+For example, your organization's CA can issue the server certificates
+while the client CA stays inside the cluster.
+
+Can I use an intermediate CA to sign the certificates?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No. Signing through an intermediate CA isn't currently supported.
+
+Does the feature support split-horizon DNS and external domains?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. The |k8s-op-short| computes the subject alternative name (SAN)
+list of each certificate from your deployment configuration. This list
+includes pod hostnames, external domains, and replica set horizons, so
+you don't maintain it yourself. When you scale the deployment or add a
+certificate domain, the |k8s-op-short| reissues the certificate to
+cover the new names.
+
+Are certificates issued per pod or per deployment?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Per deployment. One certificate covers every member of a component
+through its subject alternative names. In a multi-cluster deployment,
+the members in every |k8s| cluster share one certificate. The
+|k8s-op-short| copies the CA trust bundles into every member cluster.
+Per-pod certificates aren't currently available.
+
+Status and Failures
+-------------------
+
+How do I know whether the certificates are ready?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``CertificatesReady`` condition on the resource reports the state
+of the certificates that the |k8s-op-short| requested. To learn how to
+read this condition, its reasons, and the upcoming renewal times in
+the resource status, see :ref:`operator-managed-certificates`.
+
+My resource reports Failed. What went wrong?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A resource that enables ``spec.security.managedCertificate`` reports
+``Failed`` when the |k8s-op-short| can't use cert-manager. The
+condition's message tells you which prerequisite is missing:
+
+- If the message starts ``It seems cert-manager is not installed``,
+  cert-manager isn't installed in the cluster, or its ``Certificate``
+  and ``Issuer`` custom resources aren't registered.
+- If the message contains ``the operator is not allowed to``, the
+  |k8s-op-short| lacks the permissions to manage the certificates. The
+  message names the missing permission and the namespace it was checked
+  in. Grant the permissions with the
+  ``security.managedCertificate.enabled`` Helm value, or create the
+  RBAC resources yourself.
+
+The |k8s-op-short| checks both prerequisites once, at startup. After
+you fix either problem, restart the |k8s-op-short|.
+
+What happens when cert-manager renews a certificate?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The |k8s-op-short| detects the updated Secret and rolls the affected
+pods one at a time so they pick up the new certificate. Renewal
+requires no action from you, but it doesn't eliminate pod restarts.
+
+The ``CertificatesReady`` condition reports ``False`` with reason
+``RenewalFailed`` when a renewal fails. A still-valid existing
+certificate keeps the workload running while you resolve the failure.
+
+Operations
+----------
+
+Does this work when |onprem| requires client certificates?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. When you set Client Certificate Mode to
+:guilabel:`Required for All Requests` in |onprem|, the automation
+agent must present a client certificate. The |k8s-op-short| issues
+that certificate from the client category. The issuer is the one you
+configure in ``managedCertificate.client``, or the client root CA that
+the |k8s-op-short| creates.
+
+Migration
+---------
+
+Can I move an existing deployment from manual TLS to managed certificates?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. You edit the resource's TLS configuration to add
+``spec.security.managedCertificate`` and remove the manual TLS fields,
+then wait for the deployment to become ready. The migration causes a
+brief write-downtime window while the deployment rolls onto the new
+certificates, so plan it for a low-traffic window. To learn the full
+procedure, see :ref:`operator-managed-certificates-migration`.
+
+Can I roll back to manual TLS?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes. Remove ``spec.security.managedCertificate`` from the resource and
+restore the manual TLS fields that you used before, such as
+``spec.security.certsSecretPrefix`` and ``spec.security.tls.ca``. The
+deployment rolls back to the certificates that you supply. As with the
+migration itself, the rollback causes a brief write-downtime window.

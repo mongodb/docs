@@ -1,0 +1,212 @@
+.. _operator-managed-certificates-client-certs:
+
+=================================================
+Connect an Application Using a Client Certificate
+=================================================
+
+.. meta::
+   :description: Issue an application's client certificate from a MongoDBUser resource with operator-managed certificates, and connect the application with x.509 authentication.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+When your deployment uses :ref:`managed certificates
+<operator-managed-certificates>` and authenticates clients with x.509,
+the |k8s-op-short| can issue your application's client certificate for
+you. Create a ``MongoDBUser`` with ``spec.clientCertificate``, and the
+|k8s-op-short| issues the client certificate and registers the user
+under the certificate's subject. This page shows you how to create the
+user and connect your application with the certificate.
+
+About this Task
+---------------
+
+The |k8s-op-short| issues the application's client certificate and
+signs it with the |certauth| that the deployment checks client
+certificates against. It signs with the client CA when internal
+cluster authentication or the automation agent uses x.509, and with the
+server CA otherwise. Whether you configured the issuer for that
+category or the |k8s-op-short| created its own CA doesn't matter: it
+issues the certificate either way.
+
+Before you Begin
+----------------
+
+- A MongoDB deployment that uses :ref:`managed certificates
+  <operator-managed-certificates>`.
+- The deployment authenticates clients with x.509: include ``X509`` in
+  ``spec.security.authentication.modes``.
+- cert-manager is installed in the cluster and the |k8s-op-short| may
+  use it. To learn how to set this up, see the prerequisites in
+  :ref:`operator-managed-certificates`.
+
+Steps
+-----
+
+.. procedure::
+   :style: normal
+
+   .. step:: Create a ``MongoDBUser`` resource with
+      ``spec.clientCertificate`` set to an empty object.
+
+      .. code-block:: yaml
+
+         apiVersion: mongodb.com/v1
+         kind: MongoDBUser
+         metadata:
+           name: my-app
+         spec:
+           db: $external
+           mongodbResourceRef:
+             name: my-replica-set
+           roles:
+             - name: readWrite
+               db: admin
+           clientCertificate: {}
+
+      ``clientCertificate: {}`` is enough to have the |k8s-op-short|
+      issue the certificate with the default subject described in
+      :ref:`the-certificate-subject`.
+
+      In the ``MongoDBUser`` resource:
+
+      - Set ``spec.db`` to ``$external``. The user authenticates with a
+        certificate rather than with a name and password.
+      - Leave ``spec.username`` unset. It is mutually exclusive with
+        ``spec.clientCertificate``. The username of an x.509 user is the
+        subject of its certificate, which the |k8s-op-short| derives and
+        reports in the user's status.
+      - Leave ``spec.passwordSecretKeyRef`` unset. A user authenticates
+        with a certificate or with a password, not both.
+
+   .. step:: Wait for the user's status to report the certificate.
+
+      Check the state of the user:
+
+      .. code-block:: sh
+
+         kubectl get mdbu/my-app -o yaml
+
+      When the ``MongoDBUser`` resource is ready, its status contains
+      the fields described in :ref:`what-the-operator-creates`. If the
+      resource reports ``Failed``, check that the deployment it
+      references uses managed certificates and has ``X509`` in its
+      authentication modes.
+
+   .. step:: Connect the application with the certificate.
+
+      Mount the Secret and the ConfigMap named in the ``MongoDBUser``
+      resource's status into the application's pod. Point the driver
+      at the files inside them. Most drivers take the certificate and
+      its key as one PEM file, so concatenate ``tls.crt`` and
+      ``tls.key`` and present the combined file. For example, to
+      connect with ``mongosh``:
+
+      .. code-block:: sh
+
+         mongosh --host <host> --port <port> --tls \
+           --tlsCAFile <path to the ca-pem file> \
+           --tlsCertificateKeyFile <path to the combined certificate and key> \
+           --authenticationMechanism MONGODB-X509 \
+           --authenticationDatabase '$external'
+
+.. _what-the-operator-creates:
+
+What the Operator Creates
+-------------------------
+
+The ``MongoDBUser`` resource's status names everything the application
+needs:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Field
+     - What it holds
+   * - ``status.username``
+     - The name the user is registered with in MongoDB, which is the
+       subject of the issued certificate.
+   * - ``status.clientCertificate.secretName``
+     - A ``kubernetes.io/tls`` Secret with the application's
+       certificate and key, in ``tls.crt`` and ``tls.key``. Named after
+       the ``MongoDBUser`` resource, ``<MongoDBUser name>-cert``.
+   * - ``status.clientCertificate.serverCAConfigMapName``
+     - The ConfigMap with the |certauth| that verifies the deployment's
+       server certificates, in the ``ca-pem`` key. The |k8s-op-short|
+       keeps it up to date, so reference it rather than copying it.
+
+.. _the-certificate-subject:
+
+The Certificate Subject
+-----------------------
+
+MongoDB identifies users by the subject of their certificates, so the
+subject must be predictable. The |k8s-op-short| computes the defaults
+from the ``MongoDBUser`` resource:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - Default
+   * - ``commonName``
+     - The name of the ``MongoDBUser`` resource.
+   * - ``organizations``
+     - ``<resource>-app-client``, where ``<resource>`` is the one in
+       ``spec.mongodbResourceRef``.
+   * - ``organizationalUnits``
+     - The namespace of the ``MongoDBUser`` resource.
+
+To override any of them, set ``spec.clientCertificate.subject`` on the
+``MongoDBUser`` resource. Attributes you omit keep their defaults.
+
+The subject must differ from the MongoDB deployment's membership
+subject in the organization or the organizational unit. Otherwise
+MongoDB treats the application as a replica set member, not as a user.
+The |k8s-op-short| then reports the user as ``Failed`` instead of
+issuing the certificate. The computed defaults differ, so this matters
+only if you override the subject. It also matters if you set
+:setting:`spec.security.managedCertificate.subjects.membership` on the
+referenced MongoDB resource to something that collides with it.
+
+Changing the subject of a ``MongoDBUser`` that the |k8s-op-short| has
+already registered is a change of user. The username is the
+certificate's subject. When you edit ``spec.clientCertificate.subject``
+on an existing ``MongoDBUser``, the |k8s-op-short| removes the user
+registered under the previous subject and registers the new one. It
+reissues the certificate into the same Secret. An application that
+doesn't pick up the new certificate stops authenticating, because the
+subject it presents is no longer registered.
+
+Deleting the ``MongoDBUser`` removes the name it is registered under,
+so the cleanup is correct even if you changed the subject since.
+
+Restrictions
+------------
+
+- The ``MongoDBUser`` resource has to be in the same namespace as the
+  deployment it references, because the |certauth| certificates that
+  sign its certificate live there. The |k8s-op-short| reports a user
+  that references a deployment in another namespace as invalid, rather
+  than issuing a certificate it can't sign.
+- Such a user can't be a backup store user for |onprem|, which
+  supports only users that authenticate with a password.
+
+Learn More
+----------
+
+- To learn how managed certificates work, see
+  :ref:`operator-managed-certificates`.
+- For all ``MongoDBUser`` fields, see
+  :ref:`mongodbuser-specification`.
+- To create and supply the certificate Secrets manually instead, see
+  :ref:`secure-tls`.
+- For answers to common questions about managed certificates, see
+  :ref:`operator-managed-certificates-faq`.

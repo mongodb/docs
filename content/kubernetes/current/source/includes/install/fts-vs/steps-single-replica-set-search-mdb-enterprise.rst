@@ -269,8 +269,10 @@
             :linenos:
 
          .. output:: /includes/code-examples/outputs/test_kind_search_enterprise_snippets/02_0335_show_running_pods.out
-            :language: shell 
+            :language: shell
             :linenos:
-            :visible: false 
+            :visible: false
+
+      .. include:: /includes/facts/fact-mdb-search-metrics-forwarder-unsupported.rst
 
 

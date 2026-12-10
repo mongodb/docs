@@ -485,6 +485,24 @@ To remove any instance that |k8s| deployed, you must use |k8s|.
 
       kubectl delete mdb --all -n <metadata.namespace>
 
+.. note::
+
+   A deleted |k8s-mdbrsc| stays in the ``Terminating`` state until the
+   |k8s-op-short| finishes cleaning up |onprem|. The cleanup removes the
+   deployment, its hosts, and its authentication settings from
+   |onprem|. If |onprem| is unreachable or rejects a request, the
+   |k8s-op-short| retries the cleanup.
+
+   To finish a deletion without the cleanup, remove the finalizer from
+   the resource:
+
+   .. code-block:: shell
+
+      kubectl patch mdb <name> -n <metadata.namespace> --type=merge -p '{"metadata":{"finalizers":null}}'
+
+   The ``mongodb.com/disable-reconciliation`` annotation also skips the
+   cleanup.
+
 .. _remove-k8s-operator:
 
 Remove the |k8s-op-short|
@@ -893,6 +911,8 @@ To check whether a MongoDB binary folder is present:
    <deploy-om-container-local-mode>`
    into the |onprem| Persistent Volume for each deployed |onprem| replica set.
 
+.. _k8s-troubleshooting-upgrade-fails-kubectl:
+
 Upgrade Fails Using ``kubectl`` or ``oc``
 -----------------------------------------
 
@@ -1020,3 +1040,72 @@ the updated API key:
    .. step:: Confirm health in |onprem|
 
       Verify that |onprem| reports the health of replica set members correctly.
+
+.. _k8s-ts-managed-certificates:
+
+Managed Certificate Issues
+---------------------------
+
+These issues apply to deployments that use
+:ref:`operator-managed-certificates`.
+
+.. _k8s-ts-managed-certificates-prerequisites:
+
+cert-manager Prerequisites Aren't Met
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A resource that enables ``spec.security.managedCertificate`` reports
+``Failed`` when the |k8s-op-short| can't use cert-manager, and its
+message tells you which prerequisite is missing:
+
+- **cert-manager is not installed.** The message starts ``It seems
+  cert-manager is not installed``. The ``Certificate`` and ``Issuer``
+  custom resources must be registered in the cluster. Check them
+  with:
+
+  .. code-block:: shell
+
+     kubectl get crd certificates.cert-manager.io issuers.cert-manager.io
+
+- **Missing role-based access control (RBAC) permissions.** The
+  message contains ``the operator is not allowed to`` and names the
+  missing permission and the namespace it was checked in. Grant the
+  permissions with the ``security.managedCertificate.enabled`` Helm
+  value, or create the RBAC resources yourself.
+
+The |k8s-op-short| checks both prerequisites once, at startup. After
+you fix either problem, restart the |k8s-op-short|. To learn about
+these prerequisites, see Prerequisites in
+:ref:`operator-managed-certificates`.
+
+.. _k8s-ts-managed-certificates-eku:
+
+An Issuer Doesn't Honor Extended Key Usage Requests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The |k8s-op-short| requests specific extended key usages, server
+authentication or client authentication, for each certificate
+category. The cert-manager controller doesn't verify that the
+certificate an issuer actually signs carries the usages the request
+asked for. It only verifies that the ``Certificate`` matches its
+``CertificateRequest``.
+
+Some issuers decide the extended key usages themselves and can drop
+one, most often client authentication. The ``Certificate`` still
+becomes ``Ready`` even though the deployment can't use it.
+
+The |k8s-op-short| checks the issued certificate itself and reports
+``IssuanceFailed`` when a usage is missing. The condition's message
+names the affected certificate Secret and the missing usage, for
+example:
+
+.. code-block:: text
+
+   the certificate <secret-name> doesn't have the EKUs (client auth)
+   that were requested by operator, there are chances that configured
+   issuer doesn't honor EKU requests
+
+To resolve it, point that category's ``issuerRef`` at an issuer that
+honors extended key usage requests. Alternatively, remove
+``issuerRef`` from that category so the |k8s-op-short| signs the
+certificate with its own self-signed root instead.

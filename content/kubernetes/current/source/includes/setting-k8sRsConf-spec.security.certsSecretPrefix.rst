@@ -11,8 +11,13 @@
    
    .. include:: /includes/fact-example-secret-prefix-cluster-file.rst
    
-   To learn more about naming the secrets that contain your |tls| 
-   certificates, see the topic in :ref:`secure-tls` that applies to your 
+   To learn more about naming the secrets that contain your |tls|
+   certificates, see the topic in :ref:`secure-tls` that applies to your
    deployment.
+
+   You can't use this setting together with
+   :setting:`spec.security.managedCertificate`. To have the
+   |k8s-op-short| manage certificate issuance and renewal for you, see
+   :ref:`operator-managed-certificates`.
 
 

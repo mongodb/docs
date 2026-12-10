@@ -1,0 +1,263 @@
+.. _operator-managed-certificates-migration:
+
+========================================
+Migrate to Operator-Managed Certificates
+========================================
+
+.. meta::
+   :description: Move a deployment that runs on certificates you supplied to
+      operator-managed certificates, and keep its members, its automation
+      agent, and its applications connected while the certificates change.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+You can turn on :ref:`operator-managed certificates
+<operator-managed-certificates>` on a deployment that already runs on
+certificates you supplied. The migration is one edit to your
+running resource. The |k8s-op-short| replaces the certificates one pod at
+a time, and a certificate that a pod is still using stays valid until that
+pod restarts.
+
+Edit only the fields that change: add the ``managedCertificate`` block,
+and remove ``security.tls.ca`` and ``security.certsSecretPrefix`` if you
+set them, because they can't be set together with ``managedCertificate``.
+Everything else in the resource, including ``tls.enabled``, stays as it
+is. Wait until the deployment is ready before you remove anything else,
+and leave ``managedCertificate`` in place while the migration runs.
+
+About this Task
+---------------
+
+Two things must stay the same while the pods restart, and the
+|k8s-op-short| checks both before it starts the migration:
+
+- the subjects MongoDB uses to recognize the members of the deployment
+  and the automation agent, because MongoDB compares them while the
+  pods restart, and
+- the certificate authorities the deployment trusts, because a pod
+  that has restarted and one that hasn't must still accept each
+  other's certificates.
+
+When either of them would change, the |k8s-op-short| reports the
+resource as ``Failed`` instead of migrating, and the message names the
+value to set. Add that value to the resource, and the migration
+proceeds.
+
+Before you Begin
+----------------
+
+- The |k8s-op-short| must be able to use cert-manager. To set up
+  cert-manager and an issuer for the operator, see the Prerequisites
+  section of :ref:`operator-managed-certificates`.
+- Read the subject and the issuer of the certificates the deployment
+  uses today, because you need both to fill in the ``managedCertificate``
+  block. They are in the secrets you created when you set up TLS: the
+  member certificate in ``<resource name>-cert``, the internal cluster
+  certificate in ``<resource name>-clusterfile``, and the agent
+  certificate in ``agent-certs``. If you set
+  ``security.certsSecretPrefix``, the prefix comes first, as in
+  ``<prefix>-<resource name>-cert``. For a replica set named
+  ``my-replica-set``, the member certificate is in
+  ``my-replica-set-cert``:
+
+  .. code-block:: shell
+
+     kubectl get secret my-replica-set-cert -n <namespace> \
+       -o jsonpath='{.data.tls\.crt}' \
+       | base64 -d | openssl x509 -noout -subject -issuer
+
+Steps
+-----
+
+.. procedure::
+   :style: normal
+
+   .. step:: Choose the certificate authority that signs the new
+      certificates.
+
+      You can keep the |certauth| that your deployment already trusts,
+      or let a new one sign the managed certificates.
+
+      a. To keep the |certauth| in use today, point ``issuerRef`` in
+         each category at the issuer that signed the certificates the
+         deployment uses now. Because the deployment already trusts
+         that |certauth|, you don't need
+         :setting:`spec.security.managedCertificate.<category>.additionalTrustedCAs`.
+         This holds only when the issuer is signed by exactly the
+         |certauth| the deployment trusts today. If it signs through an
+         intermediate, or your trust bundle lists a different root, the
+         |k8s-op-short| can still refuse the migration. If that
+         happens, add the missing entry the failure message names, the
+         same way as in option b.
+
+         If your existing |certauth| is not a cert-manager issuer yet,
+         you can make it one: create a secret that holds the |certauth|'s
+         certificate and private key in ``tls.crt`` and ``tls.key``, and
+         an ``Issuer`` whose ``spec.ca.secretName`` points at it, then
+         set ``issuerRef`` to that issuer. cert-manager needs the
+         |certauth|'s private key to issue from it, so if you would
+         rather not put the private key in a secret, use a new
+         |certauth| instead.
+
+      b. To use a new |certauth|, omit ``issuerRef`` and the
+         |k8s-op-short| creates a self-signed root |certauth| for each
+         category and signs that category's certificates with it. To
+         sign with an issuer of your own instead, set ``issuerRef`` in
+         a category to sign that category's certificates with that
+         issuer.
+
+         The new |certauth| is one the deployment doesn't trust yet, so
+         the |certauth| in use today has to stay trusted while the pods
+         restart. Add it to
+         :setting:`spec.security.managedCertificate.<category>.additionalTrustedCAs`
+         in each category the deployment uses. The |k8s-op-short|
+         refuses the migration without it, and the message names the
+         entry to add, for example:
+
+         .. code-block:: text
+
+            this migration would leave the CA the deployment trusts today
+            out of the managed trust bundle, so its members would stop
+            recognising each other while they restart: the certificate in
+            secret my-replica-set-cert is not signed by a CA in
+            my-replica-set-managed-server-ca-bundle, so the members would
+            reject it while they restart. Add the CA that signed it to
+            spec.security.managedCertificate.server.additionalTrustedCAs,
+            for example {"name": "my-ca", "kind": "ConfigMap", "key": "ca-pem"}
+
+   .. step:: Set the subjects to the ones the certificates in use carry.
+
+      Migrating requires setting the subjects in the resource's
+      ``managedCertificate`` block to the subjects the certificates in
+      use carry today: :setting:`spec.security.managedCertificate.subjects.membership`
+      when internal cluster authentication uses X.509, and
+      :setting:`spec.security.managedCertificate.subjects.agent` when
+      the automation agent authenticates with X.509.
+
+      If you leave a subject out, the |k8s-op-short| computes the
+      default subject from the resource. That default is unlikely to
+      match the subject your certificates carry. Members of a
+      deployment recognize each other by the subject of their
+      certificates, and the agent's MongoDB user is registered under
+      the subject of its certificate, so a subject that changes while
+      the pods restart takes the deployment down.
+
+      The ``Before you Begin`` command shows the subject of a
+      certificate. Run it on the member certificate for
+      ``subjects.membership``, and on the agent certificate for
+      ``subjects.agent``.
+
+      If a subject would differ from the certificate in use, the
+      |k8s-op-short| refuses the migration and the message names the
+      value to set, for example:
+
+      .. code-block:: text
+
+         the member certificate's subject would change from O=cluster.local-server,
+         OU=mongodb to O=my-replica-set-server, OU=mongodb, and MongoDB compares O
+         and OU to recognise the members of a deployment. Set
+         spec.security.managedCertificate.subjects.membership to
+         O=cluster.local-server, OU=mongodb to keep the subject in use today
+
+      :setting:`spec.security.managedCertificate.subjects` is
+      immutable, so this is the one moment to set it.
+
+   .. step:: Edit the resource to add the ``managedCertificate`` block and
+      remove the manual TLS fields.
+
+      Add the ``managedCertificate`` block, and remove
+      ``security.tls.ca`` and ``security.certsSecretPrefix`` if you set
+      them. Change nothing else, and keep ``tls.enabled`` set to
+      ``true``.
+
+      The following example migrates the replica set ``my-replica-set``
+      to managed certificates signed by the issuer that signed the
+      deployment's current certificates, keeping the subjects the
+      certificates in use carry:
+
+      .. code-block:: yaml
+
+         spec:
+           security:
+             tls:
+               enabled: true
+             managedCertificate:
+               server:
+                 issuerRef:
+                   name: my-issuer
+                   kind: Issuer
+               client:
+                 issuerRef:
+                   name: my-issuer
+                   kind: Issuer
+               subjects:
+                 membership:
+                   organizations:
+                   - cluster.local-server
+                   organizationalUnits:
+                   - mongodb
+                 agent:
+                   commonName: automation-agent
+                   organizations:
+                   - cluster.local-agent
+                   organizationalUnits:
+                   - mongodb
+
+      The subject values come from the certificates in use. To migrate
+      to a new |certauth| instead, omit the ``issuerRef`` blocks and add
+      the current |certauth| to ``additionalTrustedCAs`` as shown in
+      step 1.
+
+   .. step:: Apply the resource and wait for the rollover to finish.
+
+      .. warning::
+
+         During the rollover the |k8s-op-short| replaces the pods one
+         at a time, so writes can be briefly unavailable while the pods restart.
+         Plan the migration for a low-traffic period.
+
+      Apply your edit and wait for the deployment to become ready. To
+      watch the certificates come ready, including the condition that
+      reports progress and the failures it reports, see the Certificate
+      Status Conditions section of
+      :ref:`operator-managed-certificates`. Don't remove the
+      ``managedCertificate`` block while the migration runs.
+
+After the Migration
+-------------------
+
+The certificate secrets the deployment used before the migration are
+still in the cluster, and the deployment no longer uses them. The
+|k8s-op-short| doesn't delete secrets it didn't create, so delete them
+yourself when you are satisfied with the migration.
+
+Applications that authenticate with a client certificate your previous
+|certauth| issued can stop working, because the |certauth| that signed
+their certificate is one the deployment no longer trusts. Either point
+:setting:`spec.security.managedCertificate.<category>.issuerRef` at the
+issuer that signed them, or reissue them as
+:ref:`MongoDBUser client certificates
+<operator-managed-certificates-client-certs>`.
+
+Roll Back the Migration in Case of Failure
+------------------------------------------
+
+To roll back the migration process, reverse the edit on the same
+resource: remove the ``managedCertificate`` block and set the legacy TLS
+fields (``certsSecretPrefix`` and, if you used one, ``tls.ca``) back to
+their previous values. The deployment rolls the pods back to the
+certificates you supplied.
+
+Next Steps
+----------
+
+- To connect an application with a client certificate the operator
+  manages, see :ref:`operator-managed-certificates-client-certs`.
+- For answers to common questions about managed certificates, see
+  :ref:`operator-managed-certificates-faq`.

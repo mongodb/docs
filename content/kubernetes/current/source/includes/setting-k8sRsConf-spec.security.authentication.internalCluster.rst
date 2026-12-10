@@ -9,8 +9,10 @@
    Requires that the following settings be specified:
    
    - :setting:`spec.security.authentication.modes` ``: ["X509"]``
-   - :setting:`spec.security.certsSecretPrefix`
-   
+   - :setting:`spec.security.certsSecretPrefix`, or
+     :setting:`spec.security.managedCertificate` to have the
+     |k8s-op-short| create the certificates
+
    The |k8s-op-short| accepts the following values:
    
    - ``["X509"]``: X.509 internal cluster authentication is enabled.

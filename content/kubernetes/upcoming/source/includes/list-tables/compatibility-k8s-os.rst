@@ -8,6 +8,12 @@
      - OpenShift Version
      - OpenShift Minimum Supported Version (:abbr:`OLM (Operator Lifecycle Manager)` Bundle)
 
+   * - 1.17.0
+     - December 7, 2026
+     - 1.35, 1.36, 1.37
+     - 4.21, 4.22
+     - 4.6
+
    * - 1.16.0
      - November 24, 2026
      - 1.35, 1.36, 1.37

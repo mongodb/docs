@@ -1,0 +1,311 @@
+.. _operator-managed-certificates-om-resources:
+
+==========================================================
+Configure Managed Certificates for Ops Manager Deployments
+==========================================================
+
+.. meta::
+   :description: Add managedCertificate to a MongoDBOpsManager resource
+      so the Kubernetes Operator issues and renews certificates for Ops
+      Manager, the backup daemon, and the Application Database.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+This page shows you how to configure managed certificates on a
+``MongoDBOpsManager`` custom resource. A ``MongoDBOpsManager`` resource
+has three independent ``managedCertificate`` fields, one for the
+|onprem| application server, one for the queryable backup daemon, and
+one for the internal {+appdb+}. Add the field for each component you
+want the |k8s-op-short| to manage; the |k8s-op-short| creates the
+cert-manager ``Certificate`` resources the component needs and
+cert-manager issues and renews the certificates. You don't create any
+certificate Secrets yourself.
+
+To learn how the feature works, what it does and doesn't cover, and how
+it compares to the other ways of supplying |tls| certificates, see
+:ref:`operator-managed-certificates`.
+
+About this Task
+---------------
+
+``spec.security.managedCertificate`` and
+``spec.backup.managedCertificate`` each issue a single server-only
+certificate, covering the application server's or backup daemon's
+Service hostname. Neither field has a ``client`` category, and neither
+takes a ``subjects`` block, only a single optional ``subject`` override
+for issuers that enforce a distinguished-name policy.
+
+``spec.applicationDatabase.security.managedCertificate`` uses the
+same field structure as a ``MongoDB`` resource. The {+appdb+}
+authenticates its automation agent with SCRAM, never x.509, so the
+``client`` category issues no certificates in practice. This field
+only applies to an internal {+appdb+}. If your deployment uses an
+external {+appdb+}, that database is its own ``MongoDB`` resource,
+and you configure its certificates the same way you would for any
+other ``MongoDB`` resource; see
+:ref:`operator-managed-certificates-mdb-resources`.
+
+The |k8s-op-short| issues the queryable backup daemon's certificate
+only when ``spec.backup.enabled`` is ``true``. If you enable
+``spec.backup.managedCertificate`` before enabling backup, the
+|k8s-op-short| doesn't issue the certificate until you also set
+``spec.backup.enabled`` to ``true``.
+
+If your {+appdb+} runs as a multi-cluster replica set, its certificate
+category behaves the same way it does for a ``MongoDBMultiCluster``
+resource: one certificate covers the members in every Kubernetes
+cluster, and the |k8s-op-short| copies the |certauth| trust bundles into
+each member cluster. To learn more, see Multi-Cluster Deployments in
+:ref:`operator-managed-certificates-mdb-resources`.
+
+Before you Begin
+----------------
+
+- The |k8s-op-short| is deployed with the Helm value
+  ``security.managedCertificate.enabled`` set to ``true``. To learn what
+  this value does and the RBAC resources it creates, see
+  :ref:`operator-managed-certificates`.
+- cert-manager is installed in the same cluster as the |k8s-op-short|.
+  To install it, see the `cert-manager installation guide
+  <https://cert-manager.io/docs/installation/>`_.
+- You have decided who signs each component's certificates. If you
+  don't configure an issuer for a component, the |k8s-op-short| creates
+  a self-signed root |certauth| for it. To sign a component with your
+  own issuer, you need a cert-manager ``Issuer`` in the same namespace
+  as the resource or a ``ClusterIssuer``, configured and reachable from
+  the |k8s-op-short|.
+- For each component you plan to enable, the resource doesn't already
+  set that component's ``certsSecretPrefix`` or ``tls.ca`` field. You
+  can't use managed certificates together with these fields on the same
+  component.
+
+Steps
+-----
+
+The following steps enable ``managedCertificate`` for one or more
+components of a ``MongoDBOpsManager`` resource.
+
+.. procedure::
+   :style: normal
+
+   .. step:: Add ``managedCertificate`` for the components to manage
+
+      Edit the resource to add ``managedCertificate`` under the
+      components you need:
+
+      a. For the |onprem| application server, add
+         ``spec.security.managedCertificate``. Setting it enables |tls|
+         on its own, so you don't need to also set
+         ``spec.security.tls.enabled``:
+
+         .. code-block:: yaml
+
+            spec:
+              security:
+                managedCertificate: {}
+
+      #. For the queryable backup daemon, add
+         ``spec.backup.managedCertificate``. Make sure
+         ``spec.backup.enabled`` is also ``true``, or the
+         |k8s-op-short| doesn't issue the certificate:
+
+         .. code-block:: yaml
+
+            spec:
+              backup:
+                enabled: true
+                managedCertificate: {}
+
+      #. For an internal {+appdb+}, add
+         ``spec.applicationDatabase.security.managedCertificate``.
+         Setting it enables |tls| on its own, so you don't need to also
+         set ``spec.applicationDatabase.security.tls.enabled``:
+
+         .. code-block:: yaml
+
+            spec:
+              applicationDatabase:
+                security:
+                  managedCertificate: {}
+
+      If you skip setting an issuer for a component, the
+      |k8s-op-short| creates a self-signed root |certauth| for it. To
+      sign a component with your own cert-manager issuer instead, set
+      ``issuerRef`` under that component's ``managedCertificate`` field,
+      and under the ``server`` or ``client`` category for the {+appdb+}:
+
+      .. code-block:: yaml
+
+         spec:
+           security:
+             managedCertificate:
+               issuerRef:
+                 name: my-issuer
+                 kind: Issuer
+
+      An ``Issuer`` must be in the same namespace as the resource; a
+      ``ClusterIssuer`` is cluster-scoped. To learn about the remaining
+      fields for each component, see :ref:`k8s-om-specification`.
+
+   .. step:: Apply the change and wait for the resource to become Ready
+
+      Save the resource and apply it. The |k8s-op-short| creates the
+      ``Certificate`` resources for the components you configured,
+      cert-manager issues the certificates, and the |k8s-op-short|
+      writes the resulting Secrets. Wait until the resource reports
+      ``Ready``:
+
+      .. code-block:: shell
+
+         kubectl get opsmanager my-ops-manager
+
+Connect a MongoDB Resource to Ops Manager
+-----------------------------------------
+
+To manage a ``MongoDB`` resource through this |onprem| instance,
+create a project ConfigMap and reference it from the ``MongoDB``
+resource. The |k8s-op-short| **already creates** the CA bundle
+ConfigMap ``ops-manager-managed-om-ca-bundle`` for the
+``ops-manager`` instance. You don't create another CA ConfigMap or
+copy certificates into the project ConfigMap when both resources use
+the same namespace.
+
+The following project ConfigMap uses the default internal service
+hostname for ``ops-manager`` in the ``mongodb`` namespace:
+
+.. code-block:: yaml
+
+   apiVersion: v1
+   kind: ConfigMap
+   metadata:
+     name: my-project
+     namespace: mongodb
+   data:
+     baseUrl: "https://ops-manager-svc.mongodb.svc.cluster.local:8443"
+     orgId: "<organization-id>"
+     projectName: "my-replica-set"
+     sslMMSCAConfigMap: "ops-manager-managed-om-ca-bundle"
+     sslRequireValidMMSServerCertificates: "true"
+
+Set ``orgId`` to your |onprem| organization ID, and choose a unique
+``projectName`` for the deployment. If you configured a different
+``opsManagerURL``, use that |https| URL as ``baseUrl`` instead; its
+hostname must match the application certificate.
+
+The SSL fields select the bundle and enable verification:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Field
+     - Value and Purpose
+   * - ``sslMMSCAConfigMap``
+     - ``ops-manager-managed-om-ca-bundle``. The name of the
+       ConfigMap the |k8s-op-short| created, not PEM contents. Its
+       public CA verifies connections to |onprem|.
+   * - ``sslRequireValidMMSServerCertificates``
+     - The quoted string ``"true"``. Enables certificate
+       verification for the |k8s-op-short| and the MongoDB Agents.
+       Verification also defaults to enabled if you omit this
+       field.
+
+Reference the project ConfigMap and the |onprem| API credential
+Secret from the ``MongoDB`` resource. The project ConfigMap and its
+referenced CA ConfigMap must exist in the ``MongoDB`` resource's
+namespace.
+
+For a ``MongoDB`` resource in another namespace, create a copy of
+the public CA bundle there, and reference its local name in that
+namespace's project ConfigMap. The |k8s-op-short| doesn't sync this
+cross-namespace copy on its own, so keep the copy current when
+trust changes.
+
+These SSL fields configure trust for the |onprem| application, not
+|tls| for MongoDB database connections. The |onprem| bundle (with the
+``mms-ca.crt`` key) is distinct from a MongoDB server CA bundle (with
+the ``ca-pem`` key).
+
+Trust for Installer Downloads
+-----------------------------
+
+Non-static MongoDB Agents that download binaries from the internet
+need this trust when |onprem| uses a private CA. Their |https| trust
+bundle must also verify the source certificate chain. Direct
+internet downloads with ``automation.versions.source: remote`` are
+one example, from sites such as ``downloads.mongodb.com``,
+``downloads.mongodb.org``, and ``fastdl.mongodb.org``.
+
+A bundle that contains only the private application CA doesn't
+trust the download certificates. Supply the download site's public
+root CA using ``managedCertificate.additionalTrustedCAs``:
+
+.. code-block:: yaml
+
+   spec:
+     security:
+       managedCertificate:
+         additionalTrustedCAs:
+           - name: mongodb-download-roots
+             kind: ConfigMap
+             key: ca.crt
+
+The referenced ConfigMap contains the public root CA PEM under
+``ca.crt``, and exists in the |onprem| resource's namespace. Obtain
+the root from a trusted CA repository or an approved system trust
+store. Don't copy leaf or intermediate certificates from the
+download host into the trust bundle. Keep ``issuerRef`` and ``ca``
+if your configuration needs them.
+
+The |k8s-op-short| adds this root to the managed application CA
+bundle. Every consumer of that bundle then trusts the additional CA,
+including for |onprem| server verification. Keep hostname
+verification enabled. This setting doesn't configure the |onprem| or
+Backup Daemon JVM truststore.
+
+Hybrid or local mode installations don't need this additional
+download trust.
+
+Example
+-------
+
+The following resource enables managed certificates on all three
+components. The application server and the {+appdb+} use self-signed
+roots the |k8s-op-short| creates; the backup daemon signs with a
+configured issuer:
+
+.. code-block:: yaml
+
+   spec:
+     security:
+       managedCertificate: {}
+     backup:
+       enabled: true
+       managedCertificate:
+         issuerRef:
+           name: my-issuer
+           kind: Issuer
+     applicationDatabase:
+       security:
+         managedCertificate: {}
+
+Learn More
+----------
+
+- To learn how the feature works and when to choose it over the other
+  ways of supplying |tls| certificates, see
+  :ref:`operator-managed-certificates`.
+- For the full ``managedCertificate`` field reference for each
+  component, see :ref:`k8s-om-specification`.
+- To configure managed certificates on the ``MongoDB`` or
+  ``MongoDBMultiCluster`` resource for an external {+appdb+}, see
+  :ref:`operator-managed-certificates-mdb-resources`.
+- To configure cert-manager yourself instead of having the
+  |k8s-op-short| manage the certificates, see
+  :ref:`cert-manager-integration`.

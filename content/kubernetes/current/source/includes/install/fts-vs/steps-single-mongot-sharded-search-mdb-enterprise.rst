@@ -127,3 +127,5 @@
       :language: shell
       :copyable: true
       :linenos:
+
+   .. include:: /includes/facts/fact-mdb-search-metrics-forwarder-unsupported.rst
