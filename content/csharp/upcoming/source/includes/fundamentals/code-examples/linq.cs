@@ -198,3 +198,11 @@ var query = rawCollection
         doc["ejsonId"].AsBsonDocument,
         new DeserializeEJsonOptions<BsonDocument>()));
 // end-deserializeEJson-example
+
+// start-linq-read-preference
+var linqResults = restaurantsCollection
+    .WithReadPreference(ReadPreference.Secondary)
+    .AsQueryable()
+    .Where(r => r.Cuisine == "Italian")
+    .ToList();
+// end-linq-read-preference
