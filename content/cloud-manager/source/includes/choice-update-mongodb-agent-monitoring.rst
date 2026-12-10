@@ -23,14 +23,6 @@ host running your legacy Monitoring Agent.
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-amd64.ubuntu1604-deb.rst
 
    .. selected-content::
-      :selections: debian, s390x, None, None, None
-
-      Use this procedure to update to the {+mdbagent+} on zSeries
-      architecture running Ubuntu 18.x using a ``deb`` package:
-
-      .. include:: /includes/steps/update-monitoring-to-mongodb-agent-s390x.ubuntu1804-deb.rst
-
-   .. selected-content::
       :selections: rhel, None, x86, v6, None
 
       Use this procedure to update to the {+mdbagent+} on x86_64
