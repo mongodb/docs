@@ -385,25 +385,25 @@ function checkMetaDescription(content: string, filename: string): LintIssue[] {
   
   const len = desc.length;
   
-  if (len < 150) {
+  if (len < 120) {
     issues.push({
       file: filename,
       line: line,
       rule: 'seo-meta-length',
       severity: 'error',
-      message: `Meta description is ${len} characters (minimum 150 required)`,
+      message: `Meta description is ${len} characters (minimum 120 required)`,
       current: desc.substring(0, 50) + (desc.length > 50 ? '...' : ''),
-      suggestion: `Expand description to 150-200 characters`
+      suggestion: `Expand description to 120-160 characters`
     });
-  } else if (len > 200) {
+  } else if (len > 160) {
     issues.push({
       file: filename,
       line: line,
       rule: 'seo-meta-length',
       severity: 'error',
-      message: `Meta description is ${len} characters (maximum 200 allowed)`,
+      message: `Meta description is ${len} characters (maximum 160 allowed)`,
       current: desc.substring(0, 50) + '...',
-      suggestion: `Shorten description to 150-200 characters`
+      suggestion: `Shorten description to 120-160 characters`
     });
   }
   

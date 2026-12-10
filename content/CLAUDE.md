@@ -80,7 +80,7 @@ After presenting the completion summary, wait for explicit user instruction befo
 - Wrap all RST content at 72 characters per line.
 - Scope changes to the version directory specified by the user or identified from the Jira ticket's fixVersion field.
 - Do not build locally. All previews are generated via cloud build for shared review.
-- When writing a new page: the page title must be 30–60 characters, each page must have exactly one H1 (unique across the docs site), and the meta description must be 150–200 characters and unique.
+- When writing a new page: the page title must be 30–60 characters, each page must have exactly one H1 (unique across the docs site), and the meta description must be 120–160 characters and unique.
 
 # PROMPT FILES
 

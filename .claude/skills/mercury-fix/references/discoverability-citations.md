@@ -36,7 +36,7 @@ Before adding a `:ref:`, confirm the label resolves *from this docset*. A label 
 
 ## Revise a title or meta description
 
-Titles are 30–60 characters; meta descriptions 150–200 and unique. Run `./lint-docs.sh seo <file>` afterward, or hand this off to `fix-seo`, which is purpose-built for it.
+Titles are 30–60 characters; meta descriptions 120–160 and unique. Run `./lint-docs.sh seo <file>` afterward, or hand this off to `fix-seo`, which is purpose-built for it.
 
 ## Mark up procedure steps explicitly
 

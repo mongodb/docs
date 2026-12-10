@@ -149,7 +149,7 @@ Open a PR to `docs-mongodb-internal` with the updated `facet-allowlist.json` aft
 | `seo-title-missing` | Error | No title found on content page |
 | `seo-title-length` | Error | Title not 30-60 characters |
 | `seo-meta-missing` | Error | No meta description found |
-| `seo-meta-length` | Error | Meta description not 150-200 characters |
+| `seo-meta-length` | Error | Meta description not 120-160 characters |
 | `seo-meta-duplicate` | Error | Duplicate meta description found |
 | `structure-h1-required` | Error | No H1 heading found |
 | `structure-h1-single` | Error | Multiple H1 headings |

@@ -10,7 +10,7 @@ Tutorial: <title dependent on subject matter>
 ============================================
 
 .. meta::
-   :description: <150 to 200 characters, determined by subject matter>
+   :description: <120 to 160 characters, determined by subject matter>
 
 .. contents:: On this page
    :local:

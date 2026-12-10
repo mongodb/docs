@@ -36,4 +36,4 @@ List every addition and deletion, with its new line number, in a bulleted list. 
 - Introduce code examples with a full sentence (for example, "You can perform <X action> by adding the following code to your program:"). Introduce lists with a full sentence describing the items.
 - Keep each tutorial step under 50 lines of code or text; split longer steps into multiple steps with clear titles.
 - Keep the page title between 30 and 60 characters.
-- Keep the `:description:` meta field value between 150 and 200 characters.
+- Keep the `:description:` meta field value between 120 and 160 characters.
