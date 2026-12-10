@@ -138,6 +138,17 @@ Before creating the PR, ask the user which PR template to use. The user may choo
 
 Pass the chosen template to `gh pr create` using the `--template` flag.
 
+## Branch tracking
+
+A ticket branch tracks the branch it was created from, by design, per the Docs Team Git Process:
+
+- Work off main: `git checkout -b DOCSP-12345-short-description origin/main` — the branch tracks `origin/main`.
+- Work off a feature branch: `git checkout -b DOCSP-12345-short-description origin/feature/<name>` — the branch tracks that feature branch.
+
+Either upstream is expected, not a misconfiguration. Do not re-point it (no `git branch -u` / `--set-upstream-to`, and do not edit `branch.<name>.merge`).
+
+Because a bare `git push` resolves through the upstream, always push your branch explicitly: `git push origin <branch-name>`.
+
 # MONGODB DOCUMENTATION STRUCTURE
 
 ## Database Manual Versions

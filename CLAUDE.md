@@ -30,6 +30,7 @@ Agent tooling lives in `.claude/` (skills, hooks, agents, rules). See `.claude/s
 These apply in every area of the repo:
 
 - Do not commit or push without explicit confirmation from the user.
+- Never push to `main`. `main` advances only through reviewed PR merges.
 - When a hook message reports pending redirect changes, invoke the add-redirects skill before pushing. The reminder is informational and fires once per session, so you may batch redirects and add them in a single pass, but the push-time check blocks the push until redirects exist.
 - When a hook message reports documentation pages added, moved, or deleted in content/, invoke the unified-toc skill immediately — before committing, pushing, or responding to any other request.
 
@@ -65,21 +66,3 @@ PRs reviewable.
   (version flips, backports, bulk redirects/TOC updates, code example work
   under `code-example-tests/`, and agent tooling under `.claude/` such as
   hooks and skills) are exempt.
-
-# GIT BRANCH TRACKING
-
-A ticket branch tracks the branch it was created from, by design, per the
-Docs Team Git Process:
-
-- Work off main: `git checkout -b DOCSP-12345-short-description origin/main`
-  — the branch tracks `origin/main`.
-- Work off a feature branch:
-  `git checkout -b DOCSP-12345-short-description origin/feature/<name>`
-  — the branch tracks that feature branch.
-
-Either upstream is expected, not a misconfiguration. Do not re-point it (no
-`git branch -u` / `--set-upstream-to`, and do not edit `branch.<name>.merge`).
-
-Because a bare `git push` resolves through the upstream, always push your
-branch explicitly: `git push origin <branch-name>`. Never push to `main` --
-`main` advances only through reviewed PR merges.
