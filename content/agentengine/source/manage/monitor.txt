@@ -62,18 +62,10 @@ Query agent runtime logs by using the following endpoint:
 
 .. code-block:: none
 
-   GET /api/v1/agent-logs
+   GET /api/v1/projects/{project_id}/agent-logs
 
-The following header is required:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 20 80
-
-   * - Header
-     - Description
-   * - ``X-Project-ID``
-     - The ObjectID of the project to query. Must belong to the caller's organization.
+Replace the ``{project_id}`` placeholder with the ObjectID of the
+project to query. The project must belong to the caller's organization.
 
 The following query parameters are available:
 
@@ -242,6 +234,66 @@ The following command retrieves all logs from the last six hours:
 .. code-block:: sh
 
    agentengine logs --all --since 6h
+
+.. _agent-engine-monitor-logs-by-execution-id:
+
+Find Logs by Execution ID
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Log lines for a run, such as errors, setup, callbacks, and cleanup,
+include the run's execution ID. The execution ID does not change when
+a run suspends for human review and resumes, or when a run retries
+after a runtime failure.
+
+You can retrieve logs to troubleshoot execution failures or
+investigate agent behavior. To find all the logs for a run,
+complete the following steps:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Retrieve the run's execution ID.
+
+      To view the execution ID, read the ``X-Execution-ID`` response
+      header. The invocation API returns this header whenever the
+      execution ID is available, including on failures and timeouts.
+
+      The following example prints the response headers, including the
+      execution ID, by using the ``-i`` option:
+
+      .. code-block:: bash
+
+         curl -i "https://agentengine.mongodb.com/api/v1/projects/<project-id>/workspaces/<workspace-id>/invoke" \
+           -X POST \
+           -H "Authorization: Bearer <access-token>" \
+           -H "Content-Type: application/json" \
+           -d '{"message": "Hello, agent!"}'
+
+      The response includes a header that resembles the following
+      output:
+
+      .. code-block:: none
+         :copyable: false
+
+         X-Execution-ID: <execution-id>
+
+      .. tip::
+
+         To find the execution ID for an unsuccessful run, you can read
+         the ``execution_id`` property of the Python SDK error or
+         the ``executionId`` property of the JavaScript SDK error.
+
+   .. step:: Filter the runtime logs by the execution ID.
+
+      Pass the execution ID to the ``execution_id`` query parameter of
+      the :ref:`logs API endpoint <agent-engine-monitor-runtime-logs-api>`
+      or to the ``--execution-id`` flag of the CLI. For example, the
+      following CLI command retrieves all logs for the specified run
+      from the last six hours:
+
+      .. code-block:: sh
+
+         agentengine logs --execution-id <execution-id> --all --since 6h
 
 .. _agent-engine-monitor-log-format:
 
