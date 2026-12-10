@@ -279,6 +279,93 @@ Check the pod's last state and exit reason:
   data, confirm that the |k8s-pvc| is bound and writable. See
   :ref:`The mongot Pod Fails to Start <k8s-fts-vs-mongot-pod-fails>`.
 
+.. _k8s-fts-vs-quarantined-index:
+
+``mongot`` Pod Is Not Ready Because of a Quarantined Index
+----------------------------------------------------------
+
+If ``mongot`` cannot parse an index definition that it previously
+stored to disk, it quarantines the index. Quarantine usually occurs
+after you roll back ``mongot`` to an earlier version that cannot
+parse a definition that a later version created. Quarantine can
+also occur if you upgrade from a much earlier ``mongot`` version.
+By default, a quarantined live index makes the ``mongot``
+``/ready`` endpoint report ``NOT_SERVING``. The pod does not become
+ready, and the rolling update pauses. Pods that the rolling update
+has not reached keep serving queries until you intervene. A
+quarantined staged index does not affect readiness.
+
+**Symptoms:** A ``mongot`` pod is ``Running`` but not ready, and
+the rolling update of the ``mongot`` StatefulSet does not progress.
+:method:`db.collection.getSearchIndexes()` reports an index with a
+``FAILED`` status and a message that starts with
+``INIT_PARSE_FAILURE:``. Queries against that index return an
+error. All other indexes continue to serve queries.
+
+**Diagnose:** Confirm which ``mongot`` pod is not ready:
+
+.. code-block:: shell
+
+   kubectl get pods -n ${MDB_NS} --context ${K8S_CTX} | grep search
+
+In ``mongosh``, check the index status and status details:
+
+.. code-block:: javascript
+
+   db.<collection>.getSearchIndexes()
+
+The ``statusDetail[].mainIndex.definition`` field, or
+``statusDetail[].stagedIndex.definition`` for a staged index, shows
+the last definition that ``mongot`` could parse. If the definition
+is not available, check the ``mongot`` logs for the parse error.
+
+**Resolve:** Take one of the following actions:
+
+- Set ``spec.version`` in the ``MongoDBSearch`` resource back to
+  the ``mongot`` version that you ran before the current version
+  change. If the index was not quarantined before the change, that
+  version successfully read and wrote the index definition.
+  ``mongot`` retains the quarantined index on disk, so the index
+  resumes from its previous state without a rebuild. If the index
+  was not queryable before the version change or has fallen
+  significantly behind, it might not become queryable immediately.
+- Update the index definition with
+  :method:`db.collection.updateSearchIndex()`. ``mongot`` rebuilds
+  the index from the new definition. The index does not serve
+  queries until the rebuild completes.
+- Drop the index with :method:`db.collection.dropSearchIndex()`.
+- Allow the pod to become ready even though the index stays
+  quarantined. For example, after a rollback, you might accept
+  quarantined experimental indexes that you created on the later
+  version so that your production indexes stay available. Set the
+  readiness probe path of the ``mongot`` container to
+  ``/ready?allowQuarantinedIndexes=true`` through the
+  ``spec.clusters[].statefulSet`` override:
+
+  .. code-block:: yaml
+
+     spec:
+       clusters:
+         - statefulSet:
+             spec:
+               template:
+                 spec:
+                   containers:
+                     - name: mongot
+                       readinessProbe:
+                         httpGet:
+                           path: /ready?allowQuarantinedIndexes=true
+
+  The ``allowFailedIndexes`` parameter does not bypass this check.
+
+If you change ``spec.version`` or the readiness probe path, delete
+the pod that is not ready. The |k8s-op| recreates the pod with the
+updated configuration:
+
+.. code-block:: shell
+
+   kubectl delete pod <pod-name> -n ${MDB_NS} --context ${K8S_CTX}
+
 .. _k8s-fts-vs-mongot-oom:
 
 ``mongot`` Runs Out of Memory
