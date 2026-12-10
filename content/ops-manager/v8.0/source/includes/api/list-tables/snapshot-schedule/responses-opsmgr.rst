@@ -22,7 +22,7 @@
    * - ``dailySnapshotRetentionDays``
      - number
      - Number of days to retain daily snapshots. |mms| may return
-       values between ``1`` and ``365``, inclusive.
+       values between ``1`` and ``360``, inclusive.
 
        Setting ``dailySnapshotRetentionDays`` to ``0`` disables this
        rule.
@@ -45,7 +45,7 @@
    * - ``monthlySnapshotRetentionMonths``
      - number
      - Number of months to retain monthly snapshots. |mms| may return
-       values between ``1`` and ``36``, inclusive.
+       values between ``1`` and ``84``, inclusive.
 
        Setting ``monthlySnapshotRetentionMonths`` to ``0`` disables this rule.
 
@@ -87,8 +87,11 @@
 
    * - ``snapshotRetentionDays``
      - number
-     - Number of days to keep recent snapshots. |mms| may return values
-       between ``2`` and ``5``, inclusive.
+     - Number of days to keep recent snapshots. If
+       ``snapshotIntervalHours`` is less than ``24``, |mms| may return
+       values between ``2`` and ``5``, inclusive. If
+       ``snapshotIntervalHours`` is ``24``, |mms| may return values
+       between ``2`` and ``360``, inclusive.
 
    * - ``weeklySnapshotRetentionWeeks``
      - number

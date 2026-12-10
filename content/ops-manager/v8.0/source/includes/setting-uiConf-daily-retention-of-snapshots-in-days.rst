@@ -11,8 +11,7 @@
    
    
    - **No daily retention**
-   - One of the following integers: **3**, **4**, **5**, **6**, **7**,
-     **15**, **30**, **60**, **90**, **120**, **180**, or **360**
+   - Any integer from **1** through **360**
    
    
    Corresponds to :setting:`brs.snapshotSchedule.retention.daily`.

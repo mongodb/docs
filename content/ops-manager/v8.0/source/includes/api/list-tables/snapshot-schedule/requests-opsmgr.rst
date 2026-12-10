@@ -25,9 +25,8 @@
    * - ``dailySnapshotRetentionDays``
      - number
      - Optional
-     - Number of days to retain daily snapshots. Accepted values are: 
-       ``0``, ``3``, ``4``, ``5``, ``6``, ``7``, ``15``, ``30``, ``60``, 
-       ``90``, ``120``, ``180``, ``360``.
+     - Number of days to retain daily snapshots. You can set a value
+       between ``1`` and ``360``, inclusive.
 
        Setting ``dailySnapshotRetentionDays`` to ``0`` disables this
        rule.
@@ -54,7 +53,7 @@
      - number
      - Optional
      - Number of months to retain monthly snapshots. You can set a
-       value between ``1`` and ``36``, inclusive.
+       value between ``1`` and ``84``, inclusive.
 
        Setting ``monthlySnapshotRetentionMonths`` to ``0`` disables this rule.
 
@@ -102,8 +101,11 @@
    * - ``snapshotRetentionDays``
      - number
      - Optional
-     - Number of days to keep recent snapshots. You can set a value
-       between ``2`` and ``5``, inclusive.
+     - Number of days to keep recent snapshots. If
+       ``snapshotIntervalHours`` is less than ``24``, you can set a
+       value between ``2`` and ``5``, inclusive. If
+       ``snapshotIntervalHours`` is ``24``, you can set a value
+       between ``2`` and ``360``, inclusive.
 
    * - ``weeklySnapshotRetentionWeeks``
      - number

@@ -11,9 +11,7 @@
    
    
    - **No monthly retention**
-   - One of the following integers: **1**, **2**, **3**, **4**, **5**,
-     **6**, **7**, **8**, **9**, **10**, **11**, **12**, **13**,
-     **18**, **24**, **36**, **48**, **60**, **72**,  or **84**
+   - Any integer from **1** through **84**
    
    
    Corresponds to :setting:`brs.snapshotSchedule.retention.monthly`.
