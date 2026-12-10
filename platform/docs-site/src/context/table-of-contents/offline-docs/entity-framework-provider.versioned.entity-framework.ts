@@ -180,7 +180,7 @@ export const toc: L1TocItem[] = [
           {
             label: 'API Documentation',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-efcore-provider/8.4.5/api',
+            url: 'https://mongodb.github.io/mongo-efcore-provider/8.4.6/api',
             versions: {
               includes: ['v8.4'],
             },
@@ -196,7 +196,7 @@ export const toc: L1TocItem[] = [
           {
             label: 'API Documentation',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-efcore-provider/9.1.5/api',
+            url: 'https://mongodb.github.io/mongo-efcore-provider/9.1.6/api',
             versions: {
               includes: ['v9.1'],
             },
@@ -204,7 +204,7 @@ export const toc: L1TocItem[] = [
           {
             label: 'API Documentation',
             isExternal: true,
-            url: 'https://mongodb.github.io/mongo-efcore-provider/10.0.5/api',
+            url: 'https://mongodb.github.io/mongo-efcore-provider/10.0.6/api',
             versions: {
               includes: ['current', 'upcoming'],
             },
