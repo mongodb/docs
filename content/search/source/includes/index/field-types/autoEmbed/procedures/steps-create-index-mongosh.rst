@@ -37,7 +37,11 @@
 
             default
 
-      In the preceding index definition, replace  ``<field-name>`` with 
-      the name of the field for which you want to automatically generate 
-      embeddings. ``numDimensions``, ``maxEdges``, and ``numEdgeCandidates`` 
-      must be integers.
+      In the preceding index definition, replace ``<field-name>`` with
+      the name of the field for which you want to automatically generate
+      embeddings. For each option that lists values separated by pipes
+      (``|``), choose one value and delete the others. For ``maxEdges``
+      and ``numEdgeCandidates``, specify a value in the range shown.
+      ``numDimensions``, ``maxEdges``, and ``numEdgeCandidates`` must be
+      integers. To learn more about each option and its supported
+      values, see :ref:`fts-autoembed-field-type-properties`.

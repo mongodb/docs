@@ -21,10 +21,14 @@
          :copyable:
          :linenos:
 
-      In the preceding code replace ``<field- name>`` with the name of the 
-      field for which you want to automatically generate embeddings. 
+      In the preceding code, replace ``<field-name>`` with the name of
+      the field for which you want to automatically generate embeddings.
+      For each option that lists values separated by pipes (``|``),
+      choose one value and delete the others. For ``maxEdges`` and
+      ``numEdgeCandidates``, specify a value in the range shown.
       ``numDimensions``, ``maxEdges``, and ``numEdgeCandidates`` must be
-      integers.
+      integers. To learn more about each option and its supported
+      values, see :ref:`fts-autoembed-field-type-properties`.
 
       .. include:: /includes/index/shared/facts/find-connection-string.rst
 
