@@ -37,6 +37,19 @@
        this exact point in time. To learn how timestamps work in
        MongoDB, see :ref:`document-bson-type-timestamp`.
 
+   * - ``deleted``
+     - boolean
+     - Flag that indicates whether the :term:`snapshot` is
+       soft-deleted. |mms| keeps the data of a soft-deleted snapshot in
+       the snapshot store until the groom process removes it. While the
+       data remains, you can recover the snapshot.
+
+   * - ``deletedAt``
+     - timestamp
+     - |iso8601-time| at |utc| when the :term:`snapshot` was
+       soft-deleted. ``deletedAt`` appears only on soft-deleted
+       snapshots.
+
    * - ``doNotDelete``
      - boolean
      - Flag that indicates the :term:`snapshot` cannot be deleted.

@@ -65,13 +65,28 @@ Request Body Parameters
      - Type
      - Description
 
+   * - deleted
+     - boolean
+     - Flag that recovers a soft-deleted :term:`snapshot`. Accepts
+       ``false`` only.
+
+       When you set ``deleted`` to ``false``, |mms| recovers the
+       snapshot and sets its expiration to the recovery time plus the
+       base retention of the snapshot schedule
+       (``snapshotRetentionDays``). The recovered snapshot is not
+       protected from deletion: ``doNotDelete`` remains ``false``.
+
    * - doNotDelete
      - boolean
      - Indicator that the snapshot cannot be deleted.
 
+       If you set ``doNotDelete`` to ``true`` on a soft-deleted
+       snapshot, alone or together with ``deleted`` set to ``false``,
+       |mms| recovers the snapshot and protects it from expiry.
+
        :gold:`IMPORTANT:` You cannot set ``doNotDelete`` to ``true``
        *and* set a timestamp for ``expires`` in the same request. If
-       you do, |mms| returns an error: 
+       you do, |mms| returns an error:
        ``Cannot modify snapshot because of invalid fields.``
 
    * - expires
@@ -92,6 +107,16 @@ Request Body Parameters
        If the current ``expires`` timestamp has already passed, it
        cannot be edited.
 
+Recover a Deleted Snapshot
+--------------------------
+
+When a snapshot expires or a user deletes it, |mms| soft-deletes the
+snapshot. |mms| keeps the snapshot data in the snapshot store until
+the groom process removes it. While the data remains, you can recover
+the snapshot by setting ``deleted`` to ``false``.
+
+.. include:: /includes/fact-snapshot-recovery-conditions.rst
+
 Response
 --------
 
@@ -100,7 +125,7 @@ Response
 ``links`` Array
 ~~~~~~~~~~~~~~~
 
-The ``links`` array includes one or more links to sub-resources and/or
+The ``links`` array includes one or more links to sub-resources and
 related resources. The relations between URLs are explained in the `Web
 Linking Specification <http://tools.ietf.org/html/rfc5988>`_
 
