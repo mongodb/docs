@@ -179,6 +179,11 @@ const tocData: TocItem[] = [
             url: '/docs/languages/scala/scala-driver/:version/crud/configure',
           },
           {
+            label: 'Collations',
+            contentSite: 'scala',
+            url: '/docs/languages/scala/scala-driver/:version/crud/collations',
+          },
+          {
             label: 'Store Large Files with GridFS',
             contentSite: 'scala',
             url: '/docs/languages/scala/scala-driver/:version/crud/gridfs',
