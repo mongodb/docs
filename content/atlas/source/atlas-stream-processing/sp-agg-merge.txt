@@ -225,6 +225,28 @@ and processes subsequent messages. If there is no :term:`dead letter queue`
 configured, then {+atlas-sp+} skips the message completely and processes 
 subsequent messages.
 
+.. _atlas-sp-agg-merge-parallelism-ordering:
+
+Parallelism and Message Ordering
+````````````````````````````````
+
+When you set ``parallelism`` to a value greater than ``1``,
+{+atlas-sp+} hashes each message on its ``on`` field value and assigns
+the message to a sub-partition. If you don't specify ``on``,
+{+atlas-sp+} hashes on ``_id``. {+atlas-sp+} applies the messages in
+each sub-partition in the order that it receives them.
+
+As a result:
+
+- {+atlas-sp+} applies messages that share the same ``on`` field
+  value in order.
+- {+atlas-sp+} might apply messages that have different ``on`` field
+  values in a different order than it received them.
+
+``$merge`` preserves order per key, not across the entire stream. If
+your use case requires only per-key ordering, you can increase
+``parallelism`` to improve throughput and keep that ordering.
+
 Saving Data from Kafka Topics
 `````````````````````````````
 
