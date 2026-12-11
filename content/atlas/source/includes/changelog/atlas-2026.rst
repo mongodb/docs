@@ -15,6 +15,9 @@ December 2026
   `MongoDB Atlas Service Level Agreement
   <https://www.mongodb.com/legal/sla/cloud/atlas-database/>`__.
 
+- Increases the default limit of database users per project from 100
+  to 500. To learn more, see :ref:`atlas-limits`.
+
 .. _atlas_2026_11:
 
 November 2026
