@@ -32,13 +32,20 @@
          from llama_index.llms.openai import OpenAI
          from llama_index.vector_stores.mongodb import MongoDBAtlasVectorSearch
                            
-   .. step:: Define environment variables and connection string.
+   .. step:: Provide environment variables and connection string.
 
-      Run the following code, replacing the placeholders with
-      the following values:
+      Set ``OPENAI_API_KEY`` and ``VOYAGEAI_API_KEY`` in your environment
+      before starting the notebook. For missing values, the following cell
+      prompts without displaying or saving them, including in Colab. Do not
+      paste API keys into a notebook cell.
 
-      - Your OpenAI API Key.
-      - Your Voyage AI API Key.
+      .. code-block:: python
+
+         from getpass import getpass
+
+         for name in ("OPENAI_API_KEY", "VOYAGEAI_API_KEY"):
+             if not os.environ.get(name):
+                 os.environ[name] = getpass(f"Enter {name}: ")
 
       For your MongoDB connection, choose one of the following options:
 
@@ -55,9 +62,6 @@
 
          from atlas_local import LocalDeployment
 
-         os.environ["OPENAI_API_KEY"] = "<openai-api-key>"
-         os.environ["VOYAGEAI_API_KEY"] = "<voyageai-api-key>"
-
          # Create or reuse a local Atlas deployment
          deployment = LocalDeployment.get_or_create(
              name="llamaindex-local-deployment"
@@ -66,8 +70,8 @@
 
       **Option 2: Cloud Cluster**
 
-      Manually specify your MongoDB cluster's |srv| :manual:`connection string
-      </reference/connection-string/#find-your-mongodb-atlas-connection-string>`:
+      Set ``MONGODB_URI`` in your environment before starting the notebook,
+      or enter the connection string when prompted:
 
       ..
          NOTE: If you edit this Python code, also update the Jupyter Notebook
@@ -75,13 +79,12 @@
 
       .. code-block:: python
 
-         os.environ["OPENAI_API_KEY"] = "<openai-api-key>"
-         os.environ["VOYAGEAI_API_KEY"] = "<voyageai-api-key>"
-         MONGODB_URI = "<connection-string>"
+         if not os.environ.get("MONGODB_URI"):
+             os.environ["MONGODB_URI"] = getpass("Enter MONGODB_URI: ")
+         MONGODB_URI = os.environ["MONGODB_URI"]
 
-      .. note::
-
-         .. include:: /includes/search-shared/find-connection-string.rst
+      To find your MongoDB connection string, see :atlas:`Connect to an
+      Atlas Cluster </connect-to-database-deployment/>`.
             
    .. step:: Configure LlamaIndex settings.
 

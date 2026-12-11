@@ -95,18 +95,19 @@
 
       Locate the ``src/main/resources/application.properties`` file and
       replace the contents of that file with the
-      following properties. Replace the placeholders with your OpenAI
-      API key and your Atlas connection string:
+      following properties. Set ``OPENAI_API_KEY`` and ``MONGODB_URI``
+      in your environment before running the application. Spring
+      resolves their values without storing credentials in the file.
 
       .. code-block:: none
          :emphasize-lines: 2, 5
          :caption: src/main/resources/application.properties
 
          spring.application.name=springai-mongodb
-         spring.ai.openai.api-key=<OpenAI API Key>
+         spring.ai.openai.api-key=${OPENAI_API_KEY}
          spring.ai.openai.embedding.options.model=text-embedding-ada-002
          
-         spring.data.mongodb.uri=<connection string>
+         spring.data.mongodb.uri=${MONGODB_URI}
          spring.data.mongodb.database=springai_test
          spring.ai.vectorstore.mongodb.indexName=vector_index
          spring.ai.vectorstore.mongodb.collection-name=vector_store

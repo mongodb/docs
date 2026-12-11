@@ -32,13 +32,12 @@
          from llama_index.llms.openai import OpenAI
          from llama_index.vector_stores.mongodb import MongoDBAtlasVectorSearch
                            
-   .. step:: Define environment variables.
+   .. step:: Provide environment variables.
 
-      Run the following code, replacing the placeholders with 
-      the following values:
-
-      - Your OpenAI API Key.
-      - Your MongoDB cluster's connection string.
+      Set ``OPENAI_API_KEY`` and ``MONGODB_URI`` in your environment before
+      starting the notebook. For any missing values, this cell prompts
+      without displaying or saving them, including in Colab. Do not paste
+      credentials into a notebook cell.
       
       ..
          NOTE: If you edit this Python code, also update the Jupyter Notebook
@@ -46,12 +45,16 @@
 
       .. code-block:: python
 
-         os.environ["OPENAI_API_KEY"] = "<api-key>"
-         MONGODB_URI = "<connection-string>"
+         import os
+         from getpass import getpass
 
-      .. note:: 
+         for name in ("OPENAI_API_KEY", "MONGODB_URI"):
+             if not os.environ.get(name):
+                 os.environ[name] = getpass(f"Enter {name}: ")
+         MONGODB_URI = os.environ["MONGODB_URI"]
 
-         .. include:: /includes/search-shared/find-connection-string.rst
+      To find your MongoDB connection string, see :atlas:`Connect to an
+      Atlas Cluster </connect-to-database-deployment/>`.
           
    .. step:: Configure LlamaIndex settings.
 
