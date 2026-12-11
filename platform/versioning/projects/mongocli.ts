@@ -7,7 +7,7 @@ export default defineDocset({
 	search: { categoryTitle: "MongoDB CLI" },
 	versions: [
 		{ name: "upcoming", label: "2.1 (upcoming)", offlineUrl: "https://www.mongodb.com/docs/offline/mongocli-upcoming.tar.gz" },
-		{ name: "current", label: "2.0.9 (current)", stable: true },
+		{ name: "current", label: "2.0.12 (current)", stable: true },
 		{ name: "v1.31", label: "1.31", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/mongocli-v1.31.tar.gz" },
 		{ name: "v1.30", label: "1.30", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/mongocli-v1.30.tar.gz" },
 		{ name: "v1.29", label: "1.29", active: false, eol: "download", offlineUrl: "https://www.mongodb.com/docs/offline/mongocli-v1.29.tar.gz" },
