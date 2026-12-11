@@ -248,6 +248,38 @@ settings to modify the driver's behavior:
        |
        | Throws an exception if you are not using the SRV connection protocol.
 
+   * - ``srvHostValidator()``
+     - | Sets an SRV host validator, a ``SrvHostValidator`` instance,
+         that the driver calls for each host name that the SRV record
+         lookup returns. If the validator's ``isValidHost()`` method
+         returns ``false`` for any host name, the SRV lookup fails and
+         throws a ``MongoConfigurationException``. The validator
+         receives the host name in lowercase Punycode (ASCII) without a
+         trailing period. The driver runs the validator during DNS
+         lookup, so the validator must be thread-safe and must not
+         block.
+       |
+       | You cannot use both the ``srvHostValidator()`` and
+         ``srvAllowedHostsSuffix()`` options. If you set both, the
+         driver throws an ``IllegalArgumentException``.
+       |
+       | A custom validator replaces the driver's default SRV host name
+         validation. If your validator accepts host names outside your
+         deployment's domain, it weakens a built-in safeguard against
+         DNS spoofing and can create security vulnerabilities.
+       |
+       | The following code uses a custom validator to accept only host
+         names that end in ``.internal.example.com``:
+
+       .. code-block:: kotlin
+
+          val settings = MongoClientSettings.builder()
+              .applyConnectionString(ConnectionString("mongodb+srv://cluster.test.internal.example.com/"))
+              .applyToClusterSettings { builder ->
+                  builder.srvHostValidator { host -> host.endsWith(".internal.example.com") }
+              }
+              .build()
+
 Example
 ~~~~~~~
 

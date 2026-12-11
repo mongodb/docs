@@ -340,4 +340,16 @@ object ConnectionOptionsExamples {
     // end-mcs-srv-allowed-hosts-suffix
     mongoClient.close()
   }
+
+  def mcsSrvHostValidator(): Unit = {
+    // start-mcs-srv-host-validator
+    val settings = MongoClientSettings.builder()
+        .applyConnectionString(ConnectionString("mongodb+srv://cluster.test.internal.example.com/"))
+        .applyToClusterSettings(builder =>
+            builder.srvHostValidator(host => host.endsWith(".internal.example.com")))
+        .build()
+    val mongoClient = MongoClient(settings)
+    // end-mcs-srv-host-validator
+    mongoClient.close()
+  }
 }
