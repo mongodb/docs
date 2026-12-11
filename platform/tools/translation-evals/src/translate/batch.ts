@@ -8,6 +8,7 @@ import {
   translate,
   type TranslateResponse,
   type TranslationBackend,
+  type TranslationWarning,
 } from '@mongodb-docs/translation-service';
 import type { Config } from '../config.js';
 import { selectBackend } from './backend.js';
@@ -17,6 +18,10 @@ export function makeTranslateFn(
   targetLocale: string,
   backend: TranslationBackend = selectBackend(cfg.translatorModel, cfg.translatorBackend),
   onMeta?: (meta: TranslateResponse['meta']) => void,
+  onWarnings?: (
+    warnings: Record<string, TranslationWarning[]>,
+    meta: TranslateResponse['meta'],
+  ) => void,
 ): TranslateFn {
   return async (payload, nonTranslatableTerms) => {
     const res = await translate(
@@ -32,6 +37,7 @@ export function makeTranslateFn(
     // Reported before the failure check, so the run's configured terminology
     // stays auditable even when some keys failed.
     onMeta?.(res.meta);
+    if (res.warnings !== undefined) onWarnings?.(res.warnings, res.meta);
     const failed = Object.entries(res.errors);
     if (failed.length > 0) {
       const [key, error] = failed[0]!;

@@ -6,7 +6,12 @@
  * errors (failed keys become null), and computes response metadata.
  */
 import { randomUUID } from "node:crypto";
-import type { ResolvedRequest, TranslateResponse, Usage } from "./types.js";
+import type {
+  ResolvedRequest,
+  TranslateResponse,
+  TranslationWarning,
+  Usage,
+} from "./types.js";
 import type { ProtectedSegment } from "./protect-segments.js";
 import type { OutputCheck } from "./validate-output.js";
 import { restore } from "./protection-helpers.js";
@@ -39,6 +44,10 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
   const errors: TranslateResponse["errors"] = Object.create(
     null,
   ) as TranslateResponse["errors"];
+  const warnings: Record<string, TranslationWarning[]> = Object.create(null) as Record<
+    string,
+    TranslationWarning[]
+  >;
 
   for (const segment of segments) {
     const outcome = outcomeByKey.get(segment.key);
@@ -66,6 +75,20 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
       continue;
     }
     translations[segment.key] = restored.text;
+    if (outcome.reductions !== undefined) {
+      warnings[segment.key] = outcome.reductions.map(({ token, expected, found }) => {
+        const term = segment.placeholders[token] ?? token;
+        return {
+          code: "PLACEHOLDER_COUNT_REDUCED",
+          message: `Protected term "${term}" appeared ${found} time(s) in the translation, down from ${expected}`,
+          term,
+          expected,
+          found,
+          source: segment.source_text,
+          translated: restored.text,
+        };
+      });
+    }
   }
 
   return {
@@ -73,6 +96,7 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
     target_locale: request.target_locale,
     translations,
     errors,
+    ...(Object.keys(warnings).length > 0 ? { warnings } : {}),
     meta: {
       provider: backendMeta.provider,
       model: backendMeta.model,

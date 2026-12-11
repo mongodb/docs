@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   StubBackend,
   type TranslationBackend,
@@ -150,6 +150,68 @@ describe('makeTranslateFn', () => {
     await expect(fn({ a: 'Hello', b: 'World' }, [])).rejects.toThrow(
       '1 of 2 keys failed; first: "b" BACKEND_ERROR: upstream 500',
     );
+  });
+
+  it('translates a key whose repeated protected term was collapsed, and reports the warning', async () => {
+    const collapsing: TranslationBackend = {
+      name: 'collapsing',
+      async translateBatch(batch) {
+        return {
+          items: batch.items.map((item) => ({
+            key: item.key,
+            status: 'ok' as const,
+            text: item.text.replace(/__PROT1__(?=.*__PROT1__)/, ''),
+          })),
+          meta: { provider: 'collapsing', model: 'collapsing-1' },
+        };
+      },
+    };
+    const seen: Record<string, unknown>[] = [];
+    const metas: { provider: string; model: string }[] = [];
+    const fn = makeTranslateFn(cfg, 'es', collapsing, undefined, (warnings, meta) => {
+      seen.push(warnings);
+      metas.push(meta);
+    });
+
+    const out = await fn({ a: 'the oplog size and the oplog status' }, ['oplog']);
+
+    expect(out.a).toContain('oplog');
+    expect(seen).toHaveLength(1);
+    expect(metas[0]).toMatchObject({ provider: 'collapsing', model: 'collapsing-1' });
+    expect(seen[0]).toMatchObject({
+      a: [
+        {
+          code: 'PLACEHOLDER_COUNT_REDUCED',
+          term: 'oplog',
+          expected: 2,
+          found: 1,
+          source: 'the oplog size and the oplog status',
+        },
+      ],
+    });
+  });
+
+  it('fails when a protected term is missing from the translation entirely', async () => {
+    const dropping: TranslationBackend = {
+      name: 'dropping-all',
+      async translateBatch(batch) {
+        return {
+          items: batch.items.map((item) => ({
+            key: item.key,
+            status: 'ok' as const,
+            text: item.text.replace(/__PROT\d+__/g, ''),
+          })),
+          meta: { provider: 'dropping-all', model: 'dropping-all-1' },
+        };
+      },
+    };
+    const onWarnings = vi.fn();
+    const fn = makeTranslateFn(cfg, 'es', dropping, undefined, onWarnings);
+
+    await expect(fn({ a: 'the oplog size and the oplog status' }, ['oplog'])).rejects.toThrow(
+      /PLACEHOLDER_RESTORATION_FAILED.*expected 2, found 0/,
+    );
+    expect(onWarnings).not.toHaveBeenCalled();
   });
 
   it('uses the configured backend when none is injected', async () => {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { TranslateFn } from 'translation-mdx-adapter';
-import type { TranslateResponse } from '@mongodb-docs/translation-service';
+import type { TranslateResponse, TranslationWarning } from '@mongodb-docs/translation-service';
 import type { Config } from '../config.js';
 import {
   mergeTranslatorMeta,
@@ -31,6 +31,7 @@ export interface TranslateSummary {
 const REFERENCES_FILE = '_references.json';
 const FAILURES_FILE = 'translate-failures.json';
 const USAGE_FILE = 'translate-usage.jsonl';
+const WARNINGS_FILE = 'translate-warnings.jsonl';
 
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -70,7 +71,43 @@ export async function translateRun(
       })}\n`,
     );
   };
+  const warningsPath = path.join(dir, WARNINGS_FILE);
+  const onWarnings = (
+    warnings: Record<string, TranslationWarning[]>,
+    meta: TranslateResponse['meta'],
+  ): void => {
+    const at = new Date().toISOString();
+    for (const [key, entries] of Object.entries(warnings)) {
+      for (const warning of entries) {
+        fs.appendFileSync(
+          warningsPath,
+          `${JSON.stringify({
+            at,
+            runId,
+            locale: currentLocale,
+            provider: meta.provider,
+            model: meta.model,
+            file: currentFile,
+            key,
+            ...warning,
+          })}\n`,
+        );
+        logLine({
+          scope,
+          event: 'warn',
+          subject: 'translate placeholder count reduced',
+          attrs: {
+            file: currentFile,
+            key,
+            term: warning.term,
+            count: `${warning.found}/${warning.expected}`,
+          },
+        });
+      }
+    }
+  };
   let currentLocale = '';
+  let currentFile = '';
   const logTranslateFailure = (file: string, msg: string, keys?: string) =>
     logLine({
       scope,
@@ -84,12 +121,13 @@ export async function translateRun(
     const localeUsageStart = usageMeter.totals();
     // A caller-supplied translateFn reports no meta, so the record honestly
     // shows the terminology as unobserved rather than defaulting it.
-    const fn = translateFn ?? makeTranslateFn(cfg, locale, undefined, onMeta);
+    const fn = translateFn ?? makeTranslateFn(cfg, locale, undefined, onMeta, onWarnings);
     const files: Record<string, string> = {};
     const failures: TranslateFailure[] = [];
     let rebuilt = 0;
 
     for (const rel of [...m.translatable.pages, ...m.translatable.includes]) {
+      currentFile = rel;
       try {
         const src = fs.readFileSync(path.join(projectDir, rel), 'utf8');
         files[rel] = await translateMdxFile(src, cfg, locale, fn, (info) => {
@@ -125,6 +163,7 @@ export async function translateRun(
 
     const refsPath = path.join(projectDir, REFERENCES_FILE);
     if (fs.existsSync(refsPath)) {
+      currentFile = REFERENCES_FILE;
       try {
         const refs = JSON.parse(fs.readFileSync(refsPath, 'utf8')) as {
           substitutions?: Record<string, SubValue>;

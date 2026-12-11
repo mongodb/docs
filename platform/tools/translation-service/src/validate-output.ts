@@ -10,8 +10,20 @@ import type { TranslationBatchResult, TranslationError } from "./types.js";
 import type { ProtectedSegment } from "./protect-segments.js";
 import { excerpt } from "./excerpt.js";
 
+/** A token that came back fewer times than sent, but at least once. */
+export interface TokenCountReduction {
+  token: string;
+  expected: number;
+  found: number;
+}
+
 export type OutputCheck =
-  | { key: string; status: "ok"; text: string }
+  | {
+      key: string;
+      status: "ok";
+      text: string;
+      reductions?: TokenCountReduction[];
+    }
   | { key: string; status: "error"; error: TranslationError };
 
 const TOKEN_PATTERN = /__PROT\d+__/g;
@@ -57,24 +69,32 @@ export function validateOutput(
     // not just the ones we inserted: source text may already contain a
     // look-alike substring unrelated to protection (e.g. text describing
     // this placeholder scheme itself). A token that appears the same
-    // number of times before and after translation was left alone —
-    // whether or not it's a real placeholder — so only a count mismatch
-    // (mangled, dropped, or invented) is a real failure.
+    // number of times before and after translation was left alone.
+    //
+    // Fewer occurrences is tolerated as long as one remains: a translator
+    // may fold a repeated name into a pronoun or drop it ("Atlas ... in
+    // Atlas"), which restore() handles fine. Dropping every occurrence, or
+    // emitting more than were sent, is still a failure. The reduction is
+    // reported so the caller can surface it.
     const seenTokens = new Set([
       ...(segment.protected_text.match(TOKEN_PATTERN) ?? []),
       ...(item.text.match(TOKEN_PATTERN) ?? []),
     ]);
+    const reductions: TokenCountReduction[] = [];
     for (const token of seenTokens) {
       const expected = countOccurrences(segment.protected_text, token);
-      const actual = countOccurrences(item.text, token);
-      if (expected !== actual) {
+      const found = countOccurrences(item.text, token);
+      if (found === 0 || found > expected) {
         return fail(segment.key, {
           code: "PLACEHOLDER_RESTORATION_FAILED",
-          message: `Protected term token ${token} was modified during translation (expected ${expected}, found ${actual}) in ${excerpt(item.text)}`,
+          message: `Protected term token ${token} was modified during translation (expected ${expected}, found ${found}) in ${excerpt(item.text)}`,
         });
       }
+      if (found < expected) reductions.push({ token, expected, found });
     }
 
-    return { key: segment.key, status: "ok", text: item.text };
+    return reductions.length > 0
+      ? { key: segment.key, status: "ok", text: item.text, reductions }
+      : { key: segment.key, status: "ok", text: item.text };
   });
 }

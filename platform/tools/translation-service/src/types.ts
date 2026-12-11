@@ -25,6 +25,22 @@ export interface TranslationError {
   message: string;
 }
 
+/** Stable identifiers for non-fatal findings on a key that still translated. */
+export type TranslationWarningCode = "PLACEHOLDER_COUNT_REDUCED";
+
+export interface TranslationWarning {
+  code: TranslationWarningCode;
+  message: string;
+  /** The protected term whose repeat mentions were collapsed. */
+  term: string;
+  expected: number;
+  found: number;
+  /** Full source text of the key, so the drop can be reviewed in context. */
+  source: string;
+  /** Full translated text of the key, with protected terms restored. */
+  translated: string;
+}
+
 /** Caller hints for backend selection. "auto" lets the orchestrator decide. */
 export interface BackendPreferences {
   provider: string;
@@ -76,6 +92,8 @@ export interface TranslateResponse {
   translations: Record<string, string | null>;
   /** Per-key errors, keyed by the original input key. Empty when none. */
   errors: Record<string, TranslationError>;
+  /** Per-key warnings for keys that translated; omitted when there are none. */
+  warnings?: Record<string, TranslationWarning[]> | undefined;
   meta: {
     provider: string;
     model: string;

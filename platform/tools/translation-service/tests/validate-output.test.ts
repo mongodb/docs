@@ -144,6 +144,64 @@ describe("validateOutput", () => {
     });
   });
 
+  describe("repeated protected terms", () => {
+    const repeated = makeSegment({
+      protected_text: "__PROT1__ owners disable __PROT1__ features",
+      source_text: "Atlas owners disable Atlas features",
+      protected_terms: ["Atlas"],
+      placeholders: { __PROT1__: "Atlas" },
+    });
+
+    it("accepts a repeat collapsed to fewer, at least one, and reports it", () => {
+      const checks = validateOutput(
+        [repeated],
+        makeResult([
+          { key: "ask_mongodb_ai", status: "ok", text: "Los propietarios desactivan __PROT1__" },
+        ]),
+      );
+      expect(checks[0]).toEqual({
+        key: "ask_mongodb_ai",
+        status: "ok",
+        text: "Los propietarios desactivan __PROT1__",
+        reductions: [{ token: "__PROT1__", expected: 2, found: 1 }],
+      });
+    });
+
+    it("still fails when every occurrence is dropped", () => {
+      const checks = validateOutput(
+        [repeated],
+        makeResult([{ key: "ask_mongodb_ai", status: "ok", text: "Los propietarios desactivan" }]),
+      );
+      expect(checks[0]).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("still fails when a token is duplicated beyond what was sent", () => {
+      const checks = validateOutput(
+        [repeated],
+        makeResult([
+          { key: "ask_mongodb_ai", status: "ok", text: "__PROT1__ __PROT1__ __PROT1__" },
+        ]),
+      );
+      expect(checks[0]).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("reports no reductions when counts match", () => {
+      const checks = validateOutput(
+        [repeated],
+        makeResult([
+          { key: "ask_mongodb_ai", status: "ok", text: "__PROT1__ y __PROT1__" },
+        ]),
+      );
+      expect(checks[0]).not.toHaveProperty("reductions");
+    });
+  });
+
   it("flags invented tokens as PLACEHOLDER_RESTORATION_FAILED", () => {
     const checks = validateOutput(
       [makeSegment()],

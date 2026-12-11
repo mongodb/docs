@@ -199,4 +199,61 @@ describe("buildResponse", () => {
     expect(response.meta).not.toHaveProperty("terminology");
     expect(response.meta).not.toHaveProperty("terminology_applied");
   });
+
+  it("turns a reduced token count into a warning carrying the full source and restored translation", () => {
+    const repeated: ProtectedSegment = {
+      key: "genai_faq",
+      source_text: "Atlas owners disable Atlas features",
+      source_locale: "en",
+      target_locale: "es",
+      content_type: "platform_strings",
+      protected_terms: ["Atlas"],
+      protected_text: "__PROT1__ owners disable __PROT1__ features",
+      placeholders: { __PROT1__: "Atlas" },
+    };
+    const response = buildResponse({
+      request,
+      segments: [repeated],
+      outcomes: [
+        {
+          key: "genai_faq",
+          status: "ok",
+          text: "Los propietarios desactivan funciones de __PROT1__",
+          reductions: [{ token: "__PROT1__", expected: 2, found: 1 }],
+        },
+      ],
+      backendMeta: { provider: "stub", model: "stub-v1" },
+    });
+    expect(response.translations["genai_faq"]).toBe(
+      "Los propietarios desactivan funciones de Atlas",
+    );
+    expect(response.errors).toEqual({});
+    expect(response.meta.partial_failure).toBe(false);
+    expect(response.warnings).toEqual({
+      genai_faq: [
+        {
+          code: "PLACEHOLDER_COUNT_REDUCED",
+          message: 'Protected term "Atlas" appeared 1 time(s) in the translation, down from 2',
+          term: "Atlas",
+          expected: 2,
+          found: 1,
+          source: "Atlas owners disable Atlas features",
+          translated: "Los propietarios desactivan funciones de Atlas",
+        },
+      ],
+    });
+  });
+
+  it("omits warnings when no key had a reduced token count", () => {
+    const outcomes: OutputCheck[] = [
+      { key: "ask_mongodb_ai", status: "ok", text: "Pregunta a __PROT1__ AI" },
+    ];
+    const response = buildResponse({
+      request,
+      segments: [segments[0]!],
+      outcomes,
+      backendMeta: { provider: "stub", model: "stub-v1" },
+    });
+    expect(response).not.toHaveProperty("warnings");
+  });
 });
