@@ -51,19 +51,33 @@
       
       #. Click :guilabel:`Next`.
       
-   .. step:: Download the metadata file with details that recognize MongoDB as a Service Provider.
-      
+   .. step:: Download the metadata file with details that recognize
+      MongoDB as a Service Provider.
+
       a. Click :guilabel:`Download metadata`. You upload this file to
          |idp-provider| in the next step.
+
+         .. figure:: /images/customer-fed-download-metadata-border.png
+            :figwidth: 550px
+            :alt: |service| metadata download screen.
+
+         The metadata file includes the :guilabel:`Assertion Consumer
+         Service URL` and :guilabel:`Audience URI` for your |service|
+         configuration.
+
       b. Click :guilabel:`Finish`.
-      
-   .. step:: Upload the metadata file to |azure| to finish configuring |idp-provider| as an |idp|.
-      
-      To upload the file, see the screenshot in step 3 of
-      :azure:`Enable single sign-on for an app </active-directory/manage-apps/add-application-portal-setup-sso#enable-single-sign-on-for-an-app>`
-      in the |azure| documentation. Click :guilabel:`Upload metadata file`
-      on the SSO configuration page, as shown in the screenshot in the
-      linked |azure| documentation.
+
+   .. step:: Upload the metadata file to |azure| to finish configuring
+      |idp-provider| as an |idp|.
+
+      Return to the |saml| configuration page in |idp-provider|. Click
+      :guilabel:`Upload metadata file`, then select the file that you
+      downloaded from |service|. The file provides the |service| values
+      for the final |saml| configuration.
+
+      For more information, see :azure:`Enable single sign-on for an app
+      </active-directory/manage-apps/add-application-portal-setup-sso#enable-single-sign-on-for-an-app>`
+      in the |azure| documentation.
       
       .. include:: /includes/optional-idp-relay-state-step.rst
       
