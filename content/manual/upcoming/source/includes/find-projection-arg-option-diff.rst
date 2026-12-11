@@ -1,9 +1,14 @@
-You can specify projection in two ways for :method:`~db.collection.find()` 
-and :method:`~db.collection.findOne()`:
+You can specify a projection in two ways for
+:method:`~db.collection.find()` and :method:`~db.collection.findOne()`:
 
-- Setting the ``projection`` parameter
-- Setting the ``options`` parameter to ``projection``
+- Pass the projection document as the ``projection`` parameter, the
+  second argument to the method.
+- Set the ``projection`` field inside the ``options`` document, the
+  third argument to the method.
 
-If you specify both parameters, the ``projection`` parameter takes precedence. To use 
-``options.projection``, set the ``projection`` parameter to ``null`` or 
-``undefined``.
+The ``options`` document itself is not the projection. To project
+fields this way, set the ``projection`` field within that document.
+
+If you specify a projection in both places, the ``projection``
+parameter takes precedence. To use ``options.projection``, set the
+``projection`` parameter to ``null`` or ``undefined``.
