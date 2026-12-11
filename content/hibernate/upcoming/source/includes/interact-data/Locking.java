@@ -1,3 +1,8 @@
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Updates;
 import com.mongodb.hibernate.annotations.ObjectIdGenerator;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -120,6 +125,17 @@ public class Locking {
         }
         sf.close();
         // end-force-increment
+
+        // start-backfill-version
+        // Replace the placeholders with your connection string and database name.
+        MongoClient client = MongoClients.create("<connection string>");
+        MongoDatabase database = client.getDatabase("<database name>");
+
+        // Matches documents whose version field is missing or null
+        database.getCollection("products").updateMany(
+                Filters.eq("version", null),
+                Updates.set("version", 0L));
+        // end-backfill-version
     }
 }
 

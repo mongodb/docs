@@ -77,6 +77,69 @@ The {+extension-short+} supports the following types for a
 A numeric version field starts at ``0`` and increments by ``1`` on
 each write. An ``Instant`` version field stores the time of the write.
 
+.. _hibernate-optimistic-locking-existing-documents:
+
+Add a Version Field to Existing Documents
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The {+orm+} sets the initial version value only when you persist a new
+entity. If you add a ``@Version`` field to an entity whose collection
+already contains documents, the {+orm+} doesn't add a version field to
+those documents.
+
+If the version field of an existing document is missing or ``null``,
+operations on that document fail. How they fail depends on the type of
+the version field:
+
+- ``int`` or ``long``: Loading the document into an entity throws a
+  ``NullPointerException``. Because the document can't load, you can't
+  update, delete, or merge it.
+- ``Integer``, ``Long``, or ``Instant``: The document loads with a
+  ``null`` version, but the following operations fail:
+
+  - Updating the document throws a ``NullPointerException``.
+  - Deleting the document throws a ``PropertyValueException``.
+  - Merging a detached entity fails with a duplicate key error. The
+    {+orm+} treats the entity as new and tries to insert the document
+    again.
+
+To use existing documents with optimistic locking, add a version field
+to each document before you deploy the updated entity class. Use the
+following initial value for each version field type:
+
+- ``int`` and ``Integer``: ``0``, stored as a 32-bit integer
+- ``long`` and ``Long``: ``0``, stored as a 64-bit integer
+- ``Instant``: Any date, such as the current date and time
+
+The following example uses the MongoDB {+driver-short+} to set the
+``version`` field to ``0`` in each ``products`` document whose
+``version`` field is missing or ``null``:
+
+.. literalinclude:: /includes/interact-data/Locking.java
+   :start-after: start-backfill-version
+   :end-before: end-backfill-version
+   :language: java
+   :dedent:
+
+The ``Filters.eq("version", null)`` filter matches documents that don't
+have a ``version`` field and documents whose ``version`` field is
+``null``. Because the ``Product`` entity uses a ``Long`` version field,
+the example stores ``0`` as a 64-bit integer.
+
+.. warning:: Run the Update Again After a Rolling Deployment
+
+   During a rolling deployment, application instances that use the
+   earlier version of the entity class continue to write to the
+   collection. These instances insert documents without a version
+   field, and their updates don't increment the version. Optimistic
+   locking doesn't detect conflicts with these writes.
+
+   Instances that use the new entity class can't use documents that the
+   earlier instances insert until those documents have a version field.
+   After all instances use the new entity class, run the backfill update
+   again. The update modifies only documents whose ``version`` field is
+   missing or ``null``, so you can safely run it more than once.
+
 .. _hibernate-optimistic-locking-update:
 
 Update a Versioned Entity
