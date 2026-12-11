@@ -5603,13 +5603,13 @@
              "type": "prometheus",
              "uid": "${DS_PROMETHEUS}"
            },
-           "definition": "label_values(mongodb_up{group_id='$group_id'}, cl_name)",
+           "definition": "label_values(mongodb_up{group_id=~'$group_id'}, cl_name)",
            "includeAll": false,
            "label": "Cluster Name",
            "name": "cl_name",
            "options": [],
            "query": {
-             "query": "label_values(mongodb_up{group_id='$group_id'}, cl_name)",
+             "query": "label_values(mongodb_up{group_id=~'$group_id'}, cl_name)",
              "refId": "thanos-cl_name-Variable-Query"
            },
            "refresh": 2,
@@ -5623,14 +5623,14 @@
              "type": "prometheus",
              "uid": "${DS_PROMETHEUS}"
            },
-           "definition": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name'}, rs_nm)",
+           "definition": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name'}, rs_nm)",
            "includeAll": true,
            "label": "ReplicaSet Name",
            "multi": true,
            "name": "rs_nm",
            "options": [],
            "query": {
-             "query": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name'}, rs_nm)",
+             "query": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name'}, rs_nm)",
              "refId": "thanos-rs_nm-Variable-Query"
            },
            "refresh": 1,
@@ -5644,14 +5644,14 @@
              "type": "prometheus",
              "uid": "${DS_PROMETHEUS}"
            },
-           "definition": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name',rs_nm='$rs_nm'},instance)",
+           "definition": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name',rs_nm=~'$rs_nm'},instance)",
            "includeAll": true,
            "label": "Host",
            "multi": true,
            "name": "host",
            "options": [],
            "query": {
-             "query": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name',rs_nm='$rs_nm'},instance)",
+             "query": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name',rs_nm=~'$rs_nm'},instance)",
              "refId": "thanos-host-Variable-Query"
            },
            "refresh": 2,
@@ -5665,7 +5665,7 @@
              "type": "prometheus",
              "uid": "${DS_PROMETHEUS}"
            },
-           "definition": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name',rs_nm='$rs_nm'},process_port)",
+           "definition": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name',rs_nm=~'$rs_nm'},process_port)",
            "description": "Only applicable for process level metrics",
            "includeAll": true,
            "label": "Process Port",
@@ -5673,7 +5673,7 @@
            "name": "process_port",
            "options": [],
            "query": {
-             "query": "label_values(mongodb_up{group_id='$group_id', cl_name='$cl_name',rs_nm='$rs_nm'},process_port)",
+             "query": "label_values(mongodb_up{group_id=~'$group_id', cl_name=~'$cl_name',rs_nm=~'$rs_nm'},process_port)",
              "refId": "thanos-process_port-Variable-Query"
            },
            "refresh": 1,
