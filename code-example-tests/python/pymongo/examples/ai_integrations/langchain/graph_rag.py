@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"langchain_db\"": "\"<database-name>\"",
 #     "\"graph_store\"": "\"<collection-name>\""
 #   }
@@ -10,6 +10,8 @@ from examples.ai_integrations.langchain.gateway import build_chat_model  # :remo
 
 def query_graph_store(CONNECTION_STRING):
     # :snippet-start: graphrag
+    import os
+
     from langchain_mongodb.graphrag import MongoDBGraphStore
     from langchain_openai import ChatOpenAI
     from langchain_core.documents import Document

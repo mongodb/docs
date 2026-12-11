@@ -1,9 +1,11 @@
+import os
+
 from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
 from langchain_voyageai import VoyageAIEmbeddings
 from pymongo import MongoClient
 
 # Connect to your MongoDB cluster
-client = MongoClient("<connection-string>")
+client = MongoClient(os.environ["MONGODB_URI"])
 collection = client["<database-name>"]["<collection-name>"]
 
 # Instantiate the vector store

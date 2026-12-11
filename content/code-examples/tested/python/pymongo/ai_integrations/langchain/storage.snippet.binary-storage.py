@@ -1,8 +1,10 @@
+import os
+
 from langchain_community.storage.mongodb import MongoDBByteStore
 
 # Instantiate the MongoDBByteStore
 mongodb_store = MongoDBByteStore(
-    connection_string="<connection-string>",  # MongoDB cluster URI
+    connection_string=os.environ["MONGODB_URI"],  # MongoDB cluster URI
     db_name="langchain_db",  # Name of the database
     collection_name="byte_store",  # Name of the collection
 )

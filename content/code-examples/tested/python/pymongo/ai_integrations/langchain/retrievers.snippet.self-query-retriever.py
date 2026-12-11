@@ -1,3 +1,5 @@
+import os
+
 from langchain_mongodb.retrievers import MongoDBAtlasSelfQueryRetriever
 from langchain_mongodb import MongoDBAtlasVectorSearch
 from langchain_classic.chains.query_constructor.schema import AttributeInfo
@@ -7,7 +9,7 @@ from langchain_openai import ChatOpenAI
 llm = ChatOpenAI(model="gpt-4o", temperature=0)
 
 vector_store = MongoDBAtlasVectorSearch.from_connection_string(
-    connection_string="<connection-string>",
+    connection_string=os.environ["MONGODB_URI"],
     namespace="langchain_db.movies",
     embedding=VoyageAIEmbeddings(model="voyage-3-large"),
     index_name="vector_index",

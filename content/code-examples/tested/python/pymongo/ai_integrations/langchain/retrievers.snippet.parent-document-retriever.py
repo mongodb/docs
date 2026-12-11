@@ -1,9 +1,11 @@
+import os
+
 from langchain_mongodb.retrievers import MongoDBAtlasParentDocumentRetriever
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_voyageai import VoyageAIEmbeddings
 
 retriever = MongoDBAtlasParentDocumentRetriever.from_connection_string(
-    connection_string="<connection-string>",  # MongoDB cluster URI
+    connection_string=os.environ["MONGODB_URI"],  # MongoDB cluster URI
     embedding_model=VoyageAIEmbeddings(  # Embedding model to use
         model="voyage-3-large"
     ),

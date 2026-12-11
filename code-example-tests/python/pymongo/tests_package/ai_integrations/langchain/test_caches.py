@@ -2,6 +2,7 @@ import os
 import unittest
 
 from dotenv import load_dotenv
+from langchain_core.globals import set_llm_cache
 from pymongo import MongoClient
 
 import examples.ai_integrations.langchain.caches as caches
@@ -39,6 +40,10 @@ class TestCaches(unittest.TestCase):
 
     def setUp(self):
         TestCaches.client.drop_database("langchain_db")
+
+    def tearDown(self):
+        # Cache examples set a process-wide cache; leave other tests isolated.
+        set_llm_cache(None)
 
     def test_set_basic_cache_registers_cache(self):
         """MongoDB Cache: should register a MongoDBCache as the global LLM cache."""

@@ -1,3 +1,5 @@
+import os
+
 from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
 from langchain_mongodb.embeddings import AutoEmbeddings
 from langchain_core.documents import Document
@@ -10,7 +12,7 @@ docs = [
 
 # Instantiate the vector store with Automated Embedding
 vector_store = MongoDBAtlasVectorSearch.from_connection_string(
-    connection_string="<connection-string>",  # MongoDB cluster URI
+    connection_string=os.environ["MONGODB_URI"],  # MongoDB cluster URI
     namespace="<database-name>.<collection-name>",  # Database and collection name
     embedding=AutoEmbeddings(model="voyage-4"),  # Enable Automated Embedding
     index_name="vector_index",  # Name of the vector search index

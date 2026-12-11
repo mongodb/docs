@@ -1,10 +1,12 @@
+import os
+
 from langchain_mongodb.graphrag import MongoDBGraphStore
 from langchain_openai import ChatOpenAI
 from langchain_core.documents import Document
 
 # Initialize the graph store
 graph_store = MongoDBGraphStore(
-    connection_string="<connection-string>",  # MongoDB cluster URI
+    connection_string=os.environ["MONGODB_URI"],  # MongoDB cluster URI
     database_name="<database-name>",  # Database to store the graph
     collection_name="<collection-name>",  # Collection to store the graph
     entity_extraction_model=ChatOpenAI(  # LLM to extract entities

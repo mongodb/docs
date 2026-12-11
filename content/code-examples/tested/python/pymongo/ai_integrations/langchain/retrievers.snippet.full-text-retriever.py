@@ -1,10 +1,12 @@
+import os
+
 from langchain_mongodb.retrievers.full_text_search import (
     MongoDBAtlasFullTextSearchRetriever,
 )
 from pymongo import MongoClient
 
 # Connect to your MongoDB cluster
-client = MongoClient("<connection-string>")
+client = MongoClient(os.environ["MONGODB_URI"])
 collection = client["<database-name>"]["<collection-name>"]
 
 # Initialize the retriever

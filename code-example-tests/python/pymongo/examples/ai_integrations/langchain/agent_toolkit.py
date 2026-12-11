@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"langchain_db\"": "\"<database-name>\""
 #   }
 # }
@@ -9,6 +9,8 @@ from examples.ai_integrations.langchain.gateway import build_chat_model  # :remo
 
 def query_with_agent_toolkit(CONNECTION_STRING):
     # :snippet-start: agent-toolkit
+    import os
+
     from langchain_openai import ChatOpenAI
     from langgraph.prebuilt import create_react_agent
     from langchain_mongodb.agent_toolkit import (

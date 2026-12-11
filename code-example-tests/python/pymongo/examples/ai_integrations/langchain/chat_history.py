@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"chat-session-1\"": "\"<session-id>\""
 #   }
 # }
@@ -8,6 +8,8 @@
 
 def add_messages(CONNECTION_STRING):
     # :snippet-start: chat-history
+    import os
+
     from langchain_mongodb.chat_message_histories import MongoDBChatMessageHistory
 
     chat_message_history = MongoDBChatMessageHistory(

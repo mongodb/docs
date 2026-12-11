@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\""
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]"
 #   }
 # }
 from langchain_core.globals import get_llm_cache
@@ -8,6 +8,8 @@ from langchain_core.globals import get_llm_cache
 
 def set_basic_cache(CONNECTION_STRING):
     # :snippet-start: mongodb-cache
+    import os
+
     from langchain_mongodb import MongoDBCache
     from langchain_core.globals import set_llm_cache
 
@@ -25,6 +27,8 @@ def set_basic_cache(CONNECTION_STRING):
 
 def set_semantic_cache(CONNECTION_STRING):
     # :snippet-start: semantic-cache
+    import os
+
     from langchain_mongodb import MongoDBAtlasSemanticCache
     from langchain_core.globals import set_llm_cache
     from langchain_voyageai import VoyageAIEmbeddings

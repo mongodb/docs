@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"langchain_db.vector_store\"": "\"<database-name>.<collection-name>\"",
 #     "\"langchain_db\"": "\"<database-name>\"",
 #     "\"vector_store\"": "\"<collection-name>\""
@@ -10,6 +10,8 @@
 
 def create_vector_store_from_connection_string(CONNECTION_STRING):
     # :snippet-start: vector-store-connection-string
+    import os
+
     from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
     from langchain_voyageai import VoyageAIEmbeddings
 
@@ -28,6 +30,8 @@ def create_vector_store_from_connection_string(CONNECTION_STRING):
 
 def create_vector_store_with_auto_embedding(CONNECTION_STRING):
     # :snippet-start: vector-store-auto-embedding
+    import os
+
     from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
     from langchain_mongodb.embeddings import AutoEmbeddings
     from langchain_core.documents import Document
@@ -59,6 +63,8 @@ def create_vector_store_with_auto_embedding(CONNECTION_STRING):
 
 def create_vector_store_from_client(CONNECTION_STRING):
     # :snippet-start: vector-store-client
+    import os
+
     from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
     from langchain_voyageai import VoyageAIEmbeddings
     from pymongo import MongoClient
@@ -81,6 +87,8 @@ def create_vector_store_from_client(CONNECTION_STRING):
 
 def create_vector_store_from_documents(CONNECTION_STRING):
     # :snippet-start: vector-store-from-documents
+    import os
+
     from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
     from langchain_voyageai import VoyageAIEmbeddings
     from langchain_core.documents import Document

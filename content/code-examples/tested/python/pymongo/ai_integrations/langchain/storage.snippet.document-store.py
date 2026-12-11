@@ -1,7 +1,9 @@
+import os
+
 from langchain_mongodb.docstores import MongoDBDocStore
 
-# Replace with your MongoDB connection string and namespace
-connection_string = "<connection-string>"
+# Specify the namespace for your document store
+connection_string = os.environ["MONGODB_URI"]
 namespace = "<database-name>.<collection-name>"
 
 # Initialize the MongoDBDocStore

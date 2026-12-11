@@ -1,12 +1,14 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\""
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]"
 #   }
 # }
 
 
 def load_documents(CONNECTION_STRING):
     # :snippet-start: document-loader
+    import os
+
     from langchain_mongodb.loaders import MongoDBLoader
 
     loader = MongoDBLoader.from_connection_string(

@@ -1,3 +1,5 @@
+import os
+
 from langchain_mongodb.retrievers.hybrid_search import (
     MongoDBAtlasHybridSearchRetriever,
 )
@@ -6,7 +8,7 @@ from langchain_voyageai import VoyageAIEmbeddings
 
 # Instantiate the vector store
 vector_store = MongoDBAtlasVectorSearch.from_connection_string(
-    connection_string="<connection-string>",  # MongoDB cluster URI
+    connection_string=os.environ["MONGODB_URI"],  # MongoDB cluster URI
     namespace="<database-name>.<collection-name>",  # Database and collection name
     embedding=VoyageAIEmbeddings(model="voyage-3-large"),  # Embedding model to use
     index_name="vector_index",  # Name of the vector search index

@@ -1,3 +1,5 @@
+import os
+
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
 from langchain_mongodb.agent_toolkit import (
@@ -7,7 +9,7 @@ from langchain_mongodb.agent_toolkit import (
 )
 
 db_wrapper = MongoDBDatabase.from_connection_string(
-    "<connection-string>", database="<database-name>"
+    os.environ["MONGODB_URI"], database="<database-name>"
 )
 llm = ChatOpenAI(model="gpt-4o-mini", timeout=60)
 toolkit = MongoDBDatabaseToolkit(db=db_wrapper, llm=llm)

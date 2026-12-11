@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"langchain_db\"": "\"<database-name>\"",
 #     "\"vector_store\"": "\"<collection-name>\"",
 #     "\"parent_documents\"": "\"<collection-name>\"",
@@ -17,6 +17,8 @@ from examples.ai_integrations.langchain.vector_store import (  # :remove:
 
 def query_with_vector_search_retriever(CONNECTION_STRING):
     # :snippet-start: vector-search-retriever
+    import os
+
     from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
     from langchain_voyageai import VoyageAIEmbeddings
 
@@ -45,6 +47,8 @@ def query_with_vector_search_retriever(CONNECTION_STRING):
 
 def query_with_full_text_retriever(CONNECTION_STRING):
     # :snippet-start: full-text-retriever
+    import os
+
     from langchain_mongodb.retrievers.full_text_search import (
         MongoDBAtlasFullTextSearchRetriever,
     )
@@ -75,6 +79,8 @@ def query_with_full_text_retriever(CONNECTION_STRING):
 
 def query_with_hybrid_search_retriever(CONNECTION_STRING):
     # :snippet-start: hybrid-search-retriever
+    import os
+
     from langchain_mongodb.retrievers.hybrid_search import (
         MongoDBAtlasHybridSearchRetriever,
     )
@@ -112,6 +118,8 @@ def query_with_hybrid_search_retriever(CONNECTION_STRING):
 
 def query_with_parent_document_retriever(CONNECTION_STRING):
     # :snippet-start: parent-document-retriever
+    import os
+
     from langchain_mongodb.retrievers import MongoDBAtlasParentDocumentRetriever
     from langchain_text_splitters import RecursiveCharacterTextSplitter
     from langchain_voyageai import VoyageAIEmbeddings
@@ -142,6 +150,8 @@ def query_with_parent_document_retriever(CONNECTION_STRING):
 
 def query_with_self_query_retriever(CONNECTION_STRING):
     # :snippet-start: self-query-retriever
+    import os
+
     from langchain_mongodb.retrievers import MongoDBAtlasSelfQueryRetriever
     from langchain_mongodb import MongoDBAtlasVectorSearch
     from langchain_classic.chains.query_constructor.schema import AttributeInfo

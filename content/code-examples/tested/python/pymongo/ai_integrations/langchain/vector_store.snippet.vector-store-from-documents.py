@@ -1,3 +1,5 @@
+import os
+
 from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
 from langchain_voyageai import VoyageAIEmbeddings
 from langchain_core.documents import Document
@@ -9,7 +11,7 @@ document_2 = Document(page_content="thud", metadata={"bar": "baz"})
 docs = [document_1, document_2]
 
 # Connect to your MongoDB cluster
-client = MongoClient("<connection-string>")
+client = MongoClient(os.environ["MONGODB_URI"])
 collection = client["<database-name>"]["<collection-name>"]
 
 # Create the vector store from documents

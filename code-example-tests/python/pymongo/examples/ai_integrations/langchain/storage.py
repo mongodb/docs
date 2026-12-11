@@ -1,6 +1,6 @@
 # :replace-start: {
 #   "terms": {
-#     "CONNECTION_STRING": "\"<connection-string>\"",
+#     "CONNECTION_STRING": "os.environ[\"MONGODB_URI\"]",
 #     "\"langchain_db.docstore\"": "\"<database-name>.<collection-name>\""
 #   }
 # }
@@ -8,9 +8,11 @@
 
 def create_document_store(CONNECTION_STRING):
     # :snippet-start: document-store
+    import os
+
     from langchain_mongodb.docstores import MongoDBDocStore
 
-    # Replace with your MongoDB connection string and namespace
+    # Specify the namespace for your document store
     connection_string = CONNECTION_STRING
     namespace = "langchain_db.docstore"
 
@@ -23,6 +25,8 @@ def create_document_store(CONNECTION_STRING):
 
 def create_byte_store(CONNECTION_STRING):
     # :snippet-start: binary-storage
+    import os
+
     from langchain_community.storage.mongodb import MongoDBByteStore
 
     # Instantiate the MongoDBByteStore
