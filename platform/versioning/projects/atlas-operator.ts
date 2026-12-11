@@ -10,7 +10,7 @@ export default defineDocset({
 		{ name: "v2.18" },
 		{ name: "v2.17" },
 		{ name: "v2.16" },
-		{ name: "v2.15" },
+		{ name: "v2.15", active: false, eol: "link" },
 		{ name: "v2.14", active: false, eol: "link" },
 		{ name: "v2.13", active: false, eol: "link" },
 		{ name: "v2.12", active: false, eol: "link" },
