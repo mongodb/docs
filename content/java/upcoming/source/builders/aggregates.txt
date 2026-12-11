@@ -159,7 +159,86 @@ The following example creates a pipeline stage that randomly selects 5 documents
    :language: java
    :dedent:
 
+Score
+-----
 
+Use the ``score()`` method to create a :pipeline:`$score` pipeline
+stage that computes a score for each document and stores the computed
+value as document metadata.
+
+.. important::
+
+   The ``$score`` stage requires MongoDB v8.2 or later.
+
+Pass the following arguments to the ``score()`` method:
+
+- Expression that evaluates to a numeric value.
+- *(Optional)* ``ScoreOptions`` instance that specifies how
+  to normalize and weight the score.
+
+To create a ``ScoreOptions`` instance, call the
+``ScoreOptions.scoreOptions()`` factory method and chain
+any of the following methods:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - Method
+     - Accepted Values
+     - Description
+
+   * - ``normalization()``
+     - ``ScoreNormalization.NONE``, ``ScoreNormalization.SIGMOID``,
+       or ``ScoreNormalization.MIN_MAX_SCALER``
+     - Normalizes the score. The default value is
+       ``ScoreNormalization.NONE``, which doesn't normalize the
+       score. ``SIGMOID`` scales scores to the range (0, 1), and
+       ``MIN_MAX_SCALER`` scales scores to the range [0, 1].
+
+   * - ``weight()``
+     - Number from ``0`` to ``1``
+     - Multiplies the score by this value after normalization. If the
+       value is outside this range, the method throws an
+       ``IllegalArgumentException``.
+
+   * - ``scoreDetails()``
+     - ``true`` or ``false``
+     - Specifies whether to populate the ``scoreDetails`` metadata
+       field. The default value is ``false``.
+
+The examples in this section also require the following imports:
+
+.. literalinclude:: /includes/code-examples/tested/java/driver-sync/aggregation/builders/score/ScoreStage.snippet.score-imports.java
+   :language: java
+   :copyable: true
+   :category: usage example
+
+The following example creates a pipeline stage that scores each
+document by its ``imdb.rating`` value. The stage applies
+``MIN_MAX_SCALER`` normalization and multiplies the score by ``0.5``:
+
+.. literalinclude:: /includes/code-examples/tested/java/driver-sync/aggregation/builders/score/ScoreStage.snippet.score-stage.java
+   :language: java
+   :copyable: true
+   :category: usage example
+
+To return the score in your results, use the ``Projections.meta()``
+method in a ``project()`` stage. The following example uses the
+preceding ``$score`` stage in a pipeline that matches movies with a
+numeric ``imdb.rating`` value, projects the ``title`` and score of each
+document, and returns the three highest scores:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /includes/code-examples/tested/java/driver-sync/aggregation/builders/score/ScoreStage.snippet.score-pipeline.java
+      :language: java
+      :category: usage example
+
+   .. output:: /includes/code-examples/tested/java/driver-sync/aggregation/builders/score/ScoreStageOutput.txt
+      :language: json
+      :visible: false
 
 Sort
 ----
