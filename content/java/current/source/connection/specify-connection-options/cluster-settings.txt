@@ -214,6 +214,21 @@ String` or :guilabel:`MongoClientSettings` tab to see the options available:
            begin with a period (``.``), the driver adds one. The driver
            uses this setting only with the SRV connection protocol.
 
+       * - ``srvHostValidator()``
+         - Sets an SRV host validator, a ``SrvHostValidator`` instance,
+           that the driver calls for each host name that the SRV record
+           lookup returns. If the validator's ``isValidHost()`` method
+           returns ``false`` for any host name, the SRV lookup fails and
+           throws a ``MongoConfigurationException``. The validator
+           receives the host name in lowercase Punycode (ASCII) without
+           a trailing period. The driver runs the validator during DNS
+           lookup, so the validator must be thread-safe and must not
+           block.
+
+           You cannot use both the ``srvHostValidator()`` and
+           ``srvAllowedHostsSuffix()`` options. If you set both, the
+           driver throws an ``IllegalArgumentException``.
+
     This example connects the driver directly to a server,
     regardless of the type of MongoDB cluster it's a part of:
 
@@ -239,7 +254,10 @@ String` or :guilabel:`MongoClientSettings` tab to see the options available:
        SRV host name is ``cluster.test.internal.example.com``, pass
        ``".internal.example.com"`` to ``srvAllowedHostsSuffix()``. Do
        not pass ``".example.com"``, which accepts any host in the
-       ``example.com`` domain.
+       ``example.com`` domain. A custom ``srvHostValidator()`` replaces
+       the driver's default SRV host name validation, so a validator
+       that accepts host names outside your deployment's domain also
+       weakens this safeguard.
 
     For more information about the chained methods, see the `MongoClientSettings.Builder
     <{+core-api+}/MongoClientSettings.Builder.html>`__
