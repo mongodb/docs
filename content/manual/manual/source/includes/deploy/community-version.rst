@@ -22,8 +22,8 @@ To confirm that the installation was successful, run ``mongod`` with the
           "allocator": "system",
           "javascriptEngine": "mozjs-wasm",
           "environment": {
-              "distarch": "x86_64",
-              "target_arch": "x86_64"
+              "distarch": "<arch>",
+              "target_arch": "<arch>"
           }
       }
 

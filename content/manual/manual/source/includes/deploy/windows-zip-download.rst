@@ -1,8 +1,7 @@
 .. Download the Windows zip
 
 Download the MongoDB ``.zip`` file from the following link:
-
-|arrow| |mdb-download-link|
+|mdb-download-link|.
 
 a. In the :guilabel:`Version` dropdown, select the version of
    MongoDB to download.

@@ -1,4 +1,4 @@
-.. Install on MongoDB Community/Enterprise Editon on Windows (Zip)
+.. Install MongoDB Community/Enterprise Edition on Windows (Zip)
 
 .. procedure::
    :style: normal

@@ -1,7 +1,5 @@
 
-For example, from the Windows Explorer/File Explorer:
+Go to the directory where you downloaded the MongoDB installer (``.msi``
+file), which is your ``Downloads`` directory by default. Then
+double-click the ``.msi`` file.
 
-a. Go to the directory where you downloaded the MongoDB installer (``.msi`` file).
-   By default, this is your ``Downloads`` directory.
-
-#. Double-click the ``.msi`` file.
