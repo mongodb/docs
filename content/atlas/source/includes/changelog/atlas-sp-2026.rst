@@ -1,3 +1,19 @@
+.. _atlas-sp-20261209:
+
+9 December 2026 Release
+-----------------------
+
+- Updates regional failover to use ``resumeFromCheckpoint`` instead of
+  ``clearCheckpoints``. The ``failover.clearCheckpoint`` field in the
+  {+atlas-admin-api+} is deprecated in favor of the new
+  ``resumeFromCheckpoint`` field.
+- Requires that your {+service+} roles cover the requested
+  ``dbRoleToExecute`` when you create or update a cluster connection.
+- Fixes an issue where the processor counts in the workspace overview
+  included hidden internal test processors.
+- Improves the link in alerts to redirect directly to {+atlas-sp+}
+  private networking.
+
 .. _atlas-sp-20261119:
 
 19 November 2026 Release
