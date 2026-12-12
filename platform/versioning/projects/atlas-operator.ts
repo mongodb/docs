@@ -9,7 +9,7 @@ export default defineDocset({
 		{ name: "current", label: "v2.19 (current)", stable: true },
 		{ name: "v2.18" },
 		{ name: "v2.17" },
-		{ name: "v2.16" },
+		{ name: "v2.16", active: false, eol: "link" },
 		{ name: "v2.15", active: false, eol: "link" },
 		{ name: "v2.14", active: false, eol: "link" },
 		{ name: "v2.13", active: false, eol: "link" },
