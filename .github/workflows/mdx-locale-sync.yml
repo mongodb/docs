@@ -59,6 +59,15 @@ jobs:
       group: mdx-locale-sync-${{ inputs.locale || 'es' }}
       cancel-in-progress: false
     steps:
+      # DOP-* branches pass the environment's protected-branch rule so they can
+      # dry run, which also lets GitHub start a real run from them. A branch can
+      # edit this step out, so it only catches a mistaken dispatch.
+      - name: Refuse a real run from a DOP branch
+        if: inputs.dry_run != true && startsWith(github.ref_name, 'DOP-')
+        run: |
+          echo "Only dry runs can be dispatched from ${GITHUB_REF_NAME}. Use dry_run=true." >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v4
         with:

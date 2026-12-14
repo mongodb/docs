@@ -81,6 +81,28 @@ commit it synced from in the target repo's `translation-manifest.json` as
 comparing each file's content hash against the manifest, not by diffing
 commits.
 
+### Trying a change from a branch
+
+A dry run uses the workflow file on the ref you dispatch it from, so a PR
+branch can check changes to the workflow before it merges:
+
+    gh workflow run mdx-locale-sync.yml --ref <branch> -f dry_run=true -f locale=es -f scope=<path>
+
+The run prints `translated=... failed=...` for the scope and writes nothing to
+the locale repo. It still calls the translation model, so keep the scope small.
+
+Every run resets to the tip of `main` before it installs anything, so the
+translation-sync code is always `main`'s, whichever ref you dispatch from. A
+change under `platform/tools/translation-sync/` does not run in the workflow
+until it merges, so cover it with the package's unit tests.
+
+The `Copy To Public` environment only allows protected branches, and `DOP-*`
+branches are protected so they can dry run. The first step of the job fails
+any run from a `DOP-*` branch that does not set `dry_run`. That step is in the
+workflow file, so a branch can remove it: it catches a mistaken dispatch, not
+a deliberate one. GitHub refuses a run from any branch that is neither
+protected nor `DOP-*`.
+
 ### Prerequisites
 
 The locale repo must already exist, and the `mongodb-server-docs-sync-bot`
