@@ -1,0 +1,360 @@
+.. _cluster-autoscaling-search-nodes:
+
+==================================
+Auto-Scaling for Search Node Tiers
+==================================
+
+.. meta::
+   :keywords: atlas ui, atlas admin api, search nodes, atlas search, vector search
+   :description: Learn how Atlas automatically scales dedicated Search Node tiers up in response to sustained CPU, disk, or memory pressure, and how to configure, monitor, or disable search tier auto-scaling.
+
+.. default-domain:: mongodb
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+On {+clusters+} with dedicated :ref:`Search Nodes
+<configure-search-nodes>`, |service| can automatically scale the
+search tier when resource pressure stays high. Search node tier
+auto-scaling is reactive and vertical. When CPU, memory, or disk
+usage stays high, |service| raises the search tier one level at a
+time. You set the maximum
+:ref:`search tier <select-tiers-for-search-nodes>`.
+
+Search node tier auto-scaling only raises search tiers. To lower
+your search tier, :ref:`change the search tier manually
+<scale-cluster>`.
+
+To learn how |service| scales the {+cluster+} tier for database
+nodes, see :ref:`cluster-autoscaling`.
+
+.. _search-node-autoscaling-how-it-works:
+
+How Search Node Tier Auto-Scaling Works
+---------------------------------------
+
+|service| scales the search nodes for each shard and region
+independently. All search nodes in one region of one shard run the
+same tier. On an unsharded {+cluster+}, the search nodes scale
+independently in each region. When one shard or region experiences
+sustained load, only the search nodes that serve that shard or
+region scale. The rest of your deployment is unchanged.
+
+|service| applies the following rules when it auto-scales a search
+tier:
+
+- |service| scales the search tier up one tier at a time, such as
+  from ``S30`` to ``S40``. |service| never skips a tier.
+
+- |service| scales within the class of hardware of your existing
+  search nodes, such as high-CPU or storage-optimized. You select
+  the class of hardware when you :ref:`select the search tier
+  <select-tiers-for-search-nodes>`. To switch to a different class,
+  :ref:`change the search tier manually <scale-cluster>`.
+
+- |service| never scales above the :guilabel:`Maximum search tier`
+  that you configure.
+
+.. _search-node-autoscaling-triggers:
+
+Scaling Triggers
+~~~~~~~~~~~~~~~~
+
+|service| starts a scale-up for the search nodes that serve a shard
+in a region when any of the following conditions holds:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Metric
+     - Trigger
+
+   * - Normalized CPU on ``S30`` and higher tiers
+     - Greater than 90% for 10 minutes.
+
+   * - Normalized CPU on ``S10`` and ``S20`` tiers
+     - Greater than 90% for 20 minutes. On |azure| ``S10`` tiers,
+       softIRQ CPU must also exceed 10% for 3 minutes.
+
+   * - Normalized CPU on all tiers
+     - Greater than 75% for 1 hour.
+
+   * - Disk usage for live indexes
+     - Greater than 85% for 10 minutes.
+
+   * - Java Virtual Machine (JVM) heap
+     - One of these conditions, sustained for 1 hour:
+
+       - Live set at 75% or more of the maximum heap, with garbage
+         collection (GC) time at 5% or more.
+       - An out-of-memory crash after the live set averaged 50% or
+         more.
+
+After a scaling event completes, a trigger must hold for its full
+window again before |service| starts another scaling event for the
+same search nodes. The window duration depends on the trigger. 
+
+You can't configure these thresholds. To review these metrics for
+your search nodes, see :ref:`review-atlas-search-metrics`.
+
+.. _search-node-autoscaling-node-replacement:
+
+Node Replacement
+~~~~~~~~~~~~~~~~
+
+To scale a search tier, |service| provisions replacement nodes
+at the higher tier and copies the search indexes to them. The
+existing nodes keep serving queries until the new nodes are warmed up and ready, 
+so scaling doesn't incur downtime. 
+
+Node replacement takes under 30 minutes in most cases. Very large 
+indexes can take longer. If the replacement fails or stalls, your search nodes 
+stay on their current tier.
+
+.. _search-node-autoscaling-defaults:
+
+Default Settings
+----------------
+
+Whether search node tier auto-scaling is enabled by default depends
+on how you create or manage your {+cluster+}. The following defaults
+apply to {+atlas-core-cluster+}s and to {+atlas-infinite-cluster+}s
+with manually added search nodes:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Scenario
+     - Default
+
+   * - New {+cluster+} with search nodes created in the {+atlas-ui+}
+     - Enabled. |service| sets the maximum search tier to one tier
+       above your selected search tier.
+
+   * - New or existing {+cluster+} managed through the
+       {+atlas-admin-api+}
+     - Disabled. You must explicitly enable auto-scaling.
+
+   * - {+cluster+} with search nodes created before December 14,
+       2026
+     - Disabled. You must opt in.
+
+   * - {+atlas-infinite-cluster+} with search nodes that |service|
+       :ref:`adds automatically <atlas-infinite-search-costs>`
+     - Disabled. You must opt in.
+
+.. _search-node-autoscaling-considerations:
+
+Considerations
+--------------
+
+Review the following considerations before you enable search node
+tier auto-scaling:
+
+- Creating or modifying search indexes during a scaling event can
+  delay the event. Avoid index changes during periods of heavy load.
+
+- If one tier up doesn't provide enough capacity, the search tier
+  scales slowly through multiple scaling events. The tier stops at
+  the maximum search tier that you configured. |service| raises an
+  alert when search nodes reach their maximum search tier.
+
+- Cloud provider capacity constraints in a region can delay or block
+  a scale-up. |service| retries the scaling event automatically.
+
+- On the largest search tiers, where the heap is capped at
+  approximately 30 GB, heap-only triggers raise an alert instead of
+  scaling. CPU and disk triggers still scale. A heap-triggered
+  scale-up also requires the higher tier to grow the heap by 25% or
+  more.
+
+- |service| bills both the old and the new search tier for
+  approximately one hour while it replaces the nodes. To learn more,
+  see :ref:`fts-search-node-costs`.
+
+.. _search-node-autoscaling-observability:
+
+Monitor Search Node Tier Auto-Scaling
+-------------------------------------
+
+|service| records every search node auto-scaling event in the project
+:ref:`Activity Feed <view-activity-feed>`. Each event includes the
+cluster, cloud provider, region, shard, tier change, and the metric
+that triggered the event. |service| also records when you enable or
+disable auto-scaling. To learn more, see
+:ref:`activity-feed-auto-scaling-events`.
+
+You can configure alerts for search node auto-scaling events, such
+as a scale-up starting or search nodes reaching their maximum
+search tier. In the alert configuration, select
+:guilabel:`Search Autoscaling` from the :guilabel:`Category` list.
+To learn more, see :ref:`alert-conditions-search-autoscaling`.
+
+To review the CPU, memory, and disk metrics that drive auto-scaling
+decisions, see :ref:`review-atlas-search-metrics`.
+
+.. _configure-search-node-autoscaling:
+
+Configure Search Node Tier Auto-Scaling
+---------------------------------------
+
+.. tabs::
+
+   .. tab:: {+atlas-ui+}
+      :tabid: ui
+
+      To enable or configure search node tier auto-scaling for an
+      existing {+cluster+} with search nodes:
+
+      .. procedure::
+         :style: normal
+
+         .. include:: /includes/nav/steps-db-deployments-page.rst
+
+         .. step:: Edit the configuration.
+
+            For the cluster you want to modify, click the
+            :icon-fa5:`ellipsis-h` icon, and then select
+            :guilabel:`Edit Configuration`.
+
+         .. step:: Enable search tier scaling.
+
+            In the :guilabel:`Search Tier` tab, expand the
+            :guilabel:`Auto-Scale` section and check
+            :guilabel:`Search Tier Scaling`.
+
+         .. step:: Set the maximum search tier.
+
+            Set the :guilabel:`Maximum search tier` value that
+            |service| can scale your search nodes to.
+
+         .. step:: Review and apply your changes.
+
+            Click :guilabel:`Review Changes`, and then click
+            :guilabel:`Apply Changes`.
+
+   .. tab:: {+atlas-admin-api+}
+      :tabid: api
+
+      To enable search node tier auto-scaling, send a ``PATCH``
+      request to the :oas-bump-atlas-op:`Update Search Nodes
+      <updateatlassearchdeployment>` endpoint with the
+      ``autoScaling.compute`` object.
+
+      You must include the full ``specs`` array in every request.
+      Set ``instanceSize`` and ``nodeCount`` to the values that you
+      want the search nodes to run, such as their current values.
+      The endpoint rejects requests that omit ``specs``.
+
+      .. include:: /includes/fact-service-accounts-first.rst
+
+      The following example ``curl`` request enables search node tier
+      auto-scaling up to the maximum tier ``S50`` and keeps the
+      current search node configuration.
+
+      .. code-block:: bash
+         :copyable: true
+         :emphasize-lines: 13, 14, 15, 16
+
+         curl --header "Authorization: Bearer {ACCESS-TOKEN}" \
+              --header "Accept: application/vnd.atlas.2024-05-30+json" \
+              --header "Content-Type: application/json" \
+              --include \
+              --request PATCH "https://cloud.mongodb.com/api/atlas/v2/groups/{GROUP-ID}/clusters/{CLUSTER-NAME}/search/deployment" \
+              --data '{
+                "specs": [
+                  {
+                    "instanceSize": "S20_HIGHCPU_NVME",
+                    "nodeCount": 2
+                  }
+                ],
+                "autoScaling": {
+                  "compute": {
+                    "enabled": true,
+                    "maxInstanceTier": "S50"
+                  }
+                }
+              }'
+
+.. _disable-search-node-autoscaling:
+
+Disable Search Node Tier Auto-Scaling
+-------------------------------------
+
+.. tabs::
+
+   .. tab:: {+atlas-ui+}
+      :tabid: ui
+
+      To disable auto-scaling, uncheck :guilabel:`Search Tier
+      Scaling` in the :guilabel:`Auto-Scale` section of the
+      :guilabel:`Search Tier` tab. Your search nodes stay at their
+      current tier, and |service| no longer scales them.
+
+      If search nodes in different regions or shards run different
+      tiers, disabling auto-scaling reverts all of them to the
+      configured baseline search tier, which the cluster editor
+      preselects. If auto-scaling raised any tiers, disabling
+      immediately scales those nodes back down.
+
+   .. tab:: {+atlas-admin-api+}
+      :tabid: api
+
+      To disable search node tier auto-scaling, send a ``PATCH``
+      request to the :oas-bump-atlas-op:`Update Search Nodes
+      <updateatlassearchdeployment>` endpoint and set ``enabled`` to
+      ``false`` in the ``autoScaling.compute`` object. You must
+      include the full ``specs`` array in the request, as when
+      enabling auto-scaling. All search nodes move to the tier that
+      you specify in ``specs``. If auto-scaling raised any tiers,
+      this can scale those nodes back down.
+
+      .. include:: /includes/fact-service-accounts-first.rst
+
+      The following example ``curl`` request disables search node
+      tier auto-scaling and keeps the current search node
+      configuration.
+
+      .. code-block:: bash
+         :copyable: true
+         :emphasize-lines: 15
+
+         curl --header "Authorization: Bearer {ACCESS-TOKEN}" \
+              --header "Accept: application/vnd.atlas.2024-05-30+json" \
+              --header "Content-Type: application/json" \
+              --include \
+              --request PATCH "https://cloud.mongodb.com/api/atlas/v2/groups/{GROUP-ID}/clusters/{CLUSTER-NAME}/search/deployment" \
+              --data '{
+                "specs": [
+                  {
+                    "instanceSize": "S20_HIGHCPU_NVME",
+                    "nodeCount": 2
+                  }
+                ],
+                "autoScaling": {
+                  "compute": {
+                    "enabled": false
+                  }
+                }
+              }'
+
+To learn how to manage search tiers manually, see
+:ref:`scale-cluster`.
+
+Learn More
+----------
+
+- :ref:`configure-search-nodes`
+- :ref:`cluster-autoscaling`
+- :ref:`fts-search-node-costs`
+- :ref:`review-atlas-search-metrics`
+- :ref:`alert-conditions-search-autoscaling`

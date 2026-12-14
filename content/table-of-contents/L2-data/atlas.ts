@@ -391,6 +391,11 @@ const tocData: TocItem[] = [
                 url: '/docs/atlas/cluster-autoscaling-compute-infinite',
               },
               {
+                label: 'Auto-Scaling for Search Node Tiers',
+                contentSite: 'cloud-docs',
+                url: '/docs/atlas/cluster-autoscaling-search-nodes',
+              },
+              {
                 label: 'Auto-Scaling for Cluster Storage',
                 contentSite: 'cloud-docs',
                 url: '/docs/atlas/cluster-autoscaling-storage',
