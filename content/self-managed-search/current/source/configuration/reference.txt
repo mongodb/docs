@@ -5,7 +5,7 @@ Configure ``mongot`` for |mdb-search|
 =====================================================
 
 .. meta::
-   :description: Learn how to configure mongot for MongoDB Search Community deployments using a YAML configuration file. Find required and optional settings for replica sets and sharded clusters.
+   :description: Learn how to configure mongot for MongoDB Search Community and Enterprise Advanced deployments with a YAML file. Find required and optional settings for replica sets and sharded clusters.
 
 .. facet::
    :name: genre
@@ -55,6 +55,19 @@ MongoDB Community:
                caFile: <string>
                tlsCertificateKeyFile: <string>
                tlsCertificateKeyFilePasswordFile: <string>
+         oidc: <object>  # Enterprise Advanced only, 1.80.0+. Community mongot rejects it at startup.
+            environment: <string>
+            tokenEndpoint: <string>
+            clientId: <string>
+            clientSecretFile: <string>
+            idpCaFile: <string>
+            scope: <string>
+            audience: <string>
+            resource: <string>
+            tls: <object>
+               caFile: <string>
+               tlsCertificateKeyFile: <string>
+               tlsCertificateKeyFilePasswordFile: <string>
       router: <object>
          hostAndPort: <string or list of strings>
          srvHost: <string>
@@ -71,7 +84,20 @@ MongoDB Community:
                caFile: <string>
                tlsCertificateKeyFile: <string>
                tlsCertificateKeyFilePasswordFile: <string>
-      replicationReader: 
+         oidc: <object>  # Enterprise Advanced only, 1.80.0+. Community mongot rejects it at startup.
+            environment: <string>
+            tokenEndpoint: <string>
+            clientId: <string>
+            clientSecretFile: <string>
+            idpCaFile: <string>
+            scope: <string>
+            audience: <string>
+            resource: <string>
+            tls: <object>
+               caFile: <string>
+               tlsCertificateKeyFile: <string>
+               tlsCertificateKeyFilePasswordFile: <string>
+      replicationReader:
          readPreference: <string> 
          tagSets: <string or list of strings>  
    storage: <object>
@@ -337,7 +363,7 @@ Replica Set Authentication Settings
 
    *Type*: Object
 
-   *Necessity*: Required if you do not use ``syncSource.replicaSet.scramAuth``
+   *Necessity*: Required if you do not use ``syncSource.replicaSet.scramAuth`` or ``syncSource.replicaSet.oidc``
 
    *Platform*: Community, Enterprise Advanced
 
@@ -358,10 +384,9 @@ Replica Set Authentication Settings
 
    .. versionadded:: 1.70.1
 
-   Certificate Authority (CA) file that contains trusted
-   certificates for verifying the certificate presented by
-   ``mongod``. The file must contain an X.509 certificate
-   collection in PEM format. 
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongod`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
 
 .. setting:: syncSource.replicaSet.x509.tlsCertificateKeyFile
 
@@ -399,7 +424,7 @@ Replica Set Authentication Settings
 
    *Type*: Object
 
-   *Necessity*: Required if you do not use ``syncSource.replicaSet.x509``
+   *Necessity*: Required if you do not use ``syncSource.replicaSet.x509`` or ``syncSource.replicaSet.oidc``
 
    *Platform*: Community, Enterprise Advanced
 
@@ -493,10 +518,9 @@ Replica Set Authentication Settings
 
    .. versionadded:: 1.70.1
 
-   Certificate Authority (CA) file that contains trusted
-   certificates for verifying the certificate presented by
-   ``mongod``. The file must contain an X.509 certificate
-   collection in PEM format. 
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongod`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
 
 .. setting:: syncSource.replicaSet.scramAuth.tls.tlsCertificateKeyFile 
 
@@ -527,6 +551,225 @@ Replica Set Authentication Settings
 
    Path to the file that contains the password to decrypt the certificate key
    file specified in ``syncSource.replicaSet.scramAuth.tls.tlsCertificateKeyFile``.
+
+.. setting:: syncSource.replicaSet.oidc
+
+   *Type*: Object
+
+   *Necessity*: Required if you do not use ``syncSource.replicaSet.x509`` or ``syncSource.replicaSet.scramAuth``
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Settings for authenticating ``mongot`` with ``mongod`` over OpenID
+   Connect (OIDC). ``mongot`` uses the OAuth2 client-credentials grant
+   to get an access token from an external identity provider, then
+   authenticates to ``mongod`` as an ``$external`` user.
+
+   You cannot use this setting with ``syncSource.replicaSet.x509`` or
+   ``syncSource.replicaSet.scramAuth``.
+
+   MongoDB Community doesn't support this setting. If you include an
+   ``oidc`` block, a Community ``mongot`` fails at startup with an error
+   that Community Edition does not support the field.
+
+   In ``mongot`` 1.80.0, MongoDB supports OIDC only for ``mongot``
+   deployments that |mck| manages. MongoDB does not support OIDC for
+   standalone deployments that use the Linux tarball or the container
+   image.
+
+.. setting:: syncSource.replicaSet.oidc.environment
+
+   *CLI option*: ``--replicaSetOidcEnvironment``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Identity provider environment. The only supported value is
+   ``custom``.
+
+.. setting:: syncSource.replicaSet.oidc.tokenEndpoint
+
+   *CLI option*: ``--replicaSetOidcTokenEndpoint``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Token endpoint of the identity provider. The value must be an
+   ``https`` URL with a host. It cannot include credentials
+   (``user:password@``) or a fragment (``#...``).
+
+.. setting:: syncSource.replicaSet.oidc.clientId
+
+   *CLI option*: ``--replicaSetOidcClientId``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Client ID that ``mongot`` uses to request an access token from
+   the identity provider.
+
+.. setting:: syncSource.replicaSet.oidc.clientSecretFile
+
+   *CLI option*: ``--replicaSetOidcClientSecretFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the file that contains the client secret. Only the file owner
+   can have any permissions on this file. ``mongot`` checks the file
+   permissions each time it reads the file to fetch a token, and rejects
+   a file that the group or other users can read, write, or execute with
+   the error ``permissions are too permissive``.
+
+.. setting:: syncSource.replicaSet.oidc.idpCaFile
+
+   *CLI option*: ``--replicaSetOidcIdpCaFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Certificate Authority (CA) file that contains trusted
+   certificates for verifying the identity provider's token
+   endpoint. ``mongot`` doesn't fall back to the JVM default trust
+   store.
+
+.. setting:: syncSource.replicaSet.oidc.scope
+
+   *CLI option*: ``--replicaSetOidcScope``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Scope to request from the identity provider. Required for Okta, which
+   issues client-credentials tokens only for a custom scope that you
+   define on a custom authorization server.
+
+.. setting:: syncSource.replicaSet.oidc.audience
+
+   *CLI option*: ``--replicaSetOidcAudience``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Audience to request from the identity provider. Required for Auth0,
+   which issues an opaque access token instead of a JWT unless the
+   request includes an audience.
+
+.. setting:: syncSource.replicaSet.oidc.resource
+
+   *CLI option*: ``--replicaSetOidcResource``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Resource to request from the identity provider. Required for
+   Microsoft Entra ID with v1 access tokens, which sets the token's
+   ``aud`` claim from the requested resource.
+
+.. setting:: syncSource.replicaSet.oidc.tls
+
+   *Type*: Object
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Settings for TLS. TLS is always on for OIDC authentication, so
+   this object has no ``enabled`` field.
+
+.. setting:: syncSource.replicaSet.oidc.tls.caFile
+
+   *CLI option*: ``--replicaSetOidcTlsCaFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongod`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
+
+.. setting:: syncSource.replicaSet.oidc.tls.tlsCertificateKeyFile
+
+   *CLI option*: ``--replicaSetOidcTlsCertificateKeyFile``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the PEM file that contains the X.509 certificate and private
+   key that ``mongot`` presents to ``mongod``. Required if ``mongod``
+   requires client certificates, which is the default when ``mongod``
+   sets :setting:`net.tls.CAFile` without
+   :setting:`net.tls.allowConnectionsWithoutCertificates`.
+
+.. setting:: syncSource.replicaSet.oidc.tls.tlsCertificateKeyFilePasswordFile
+
+   *CLI option*: ``--replicaSetOidcTlsCertificateKeyFilePasswordFile``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the file that contains the password to decrypt the
+   certificate key file specified in
+   ``syncSource.replicaSet.oidc.tls.tlsCertificateKeyFile``.
 
 Sharded Clusters Settings
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -599,7 +842,7 @@ Sharded Clusters Settings
 
    *Type*: Object
 
-   *Necessity*: Required if you do not use ``syncSource.router.scramAuth``
+   *Necessity*: Required if you do not use ``syncSource.router.scramAuth`` or ``syncSource.router.oidc``
 
    *Platform*: Community, Enterprise Advanced
 
@@ -620,10 +863,9 @@ Sharded Clusters Settings
 
    .. versionadded:: 1.70.1
 
-   Certificate Authority (CA) file that contains trusted
-   certificates for verifying the certificate presented by
-   ``mongos``. The file must contain an X.509 certificate
-   collection in PEM format. 
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongos`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
 
 .. setting:: syncSource.router.x509.tlsCertificateKeyFile
 
@@ -661,7 +903,7 @@ Sharded Clusters Settings
 
    *Type*: Object
 
-   *Necessity*: Required if you do not use ``syncSource.router.x509``
+   *Necessity*: Required if you do not use ``syncSource.router.x509`` or ``syncSource.router.oidc``
 
    *Platform*: Community, Enterprise Advanced
 
@@ -753,10 +995,9 @@ Sharded Clusters Settings
 
    .. versionadded:: 1.70.1
 
-   Certificate Authority (CA) file that contains trusted
-   certificates for verifying the certificate presented by
-   ``mongos``. The file must contain an X.509 certificate
-   collection in PEM format. 
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongos`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
 
 .. setting:: syncSource.router.scramAuth.tls.tlsCertificateKeyFile
 
@@ -785,6 +1026,225 @@ Sharded Clusters Settings
 
    Path to the file that contains the password to decrypt the certificate key
    file specified in ``syncSource.router.scramAuth.tls.tlsCertificateKeyFile``.
+
+.. setting:: syncSource.router.oidc
+
+   *Type*: Object
+
+   *Necessity*: Required if you do not use ``syncSource.router.x509`` or ``syncSource.router.scramAuth``
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Settings for authenticating ``mongot`` with ``mongos`` over OpenID
+   Connect (OIDC). ``mongot`` uses the OAuth2 client-credentials grant
+   to get an access token from an external identity provider, then
+   authenticates to ``mongos`` as an ``$external`` user.
+
+   You cannot use this setting with ``syncSource.router.x509`` or
+   ``syncSource.router.scramAuth``.
+
+   MongoDB Community doesn't support this setting. If you include an
+   ``oidc`` block, a Community ``mongot`` fails at startup with an error
+   that Community Edition does not support the field.
+
+   In ``mongot`` 1.80.0, MongoDB supports OIDC only for ``mongot``
+   deployments that |mck| manages. MongoDB does not support OIDC for
+   standalone deployments that use the Linux tarball or the container
+   image.
+
+.. setting:: syncSource.router.oidc.environment
+
+   *CLI option*: ``--routerOidcEnvironment``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Identity provider environment. The only supported value is
+   ``custom``.
+
+.. setting:: syncSource.router.oidc.tokenEndpoint
+
+   *CLI option*: ``--routerOidcTokenEndpoint``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Token endpoint of the identity provider. The value must be an
+   ``https`` URL with a host. It cannot include credentials
+   (``user:password@``) or a fragment (``#...``).
+
+.. setting:: syncSource.router.oidc.clientId
+
+   *CLI option*: ``--routerOidcClientId``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Client ID that ``mongot`` uses to request an access token from
+   the identity provider.
+
+.. setting:: syncSource.router.oidc.clientSecretFile
+
+   *CLI option*: ``--routerOidcClientSecretFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the file that contains the client secret. Only the file owner
+   can have any permissions on this file. ``mongot`` checks the file
+   permissions each time it reads the file to fetch a token, and rejects
+   a file that the group or other users can read, write, or execute with
+   the error ``permissions are too permissive``.
+
+.. setting:: syncSource.router.oidc.idpCaFile
+
+   *CLI option*: ``--routerOidcIdpCaFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Certificate Authority (CA) file that contains trusted
+   certificates for verifying the identity provider's token
+   endpoint. ``mongot`` doesn't fall back to the JVM default trust
+   store.
+
+.. setting:: syncSource.router.oidc.scope
+
+   *CLI option*: ``--routerOidcScope``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Scope to request from the identity provider. Required for Okta, which
+   issues client-credentials tokens only for a custom scope that you
+   define on a custom authorization server.
+
+.. setting:: syncSource.router.oidc.audience
+
+   *CLI option*: ``--routerOidcAudience``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Audience to request from the identity provider. Required for Auth0,
+   which issues an opaque access token instead of a JWT unless the
+   request includes an audience.
+
+.. setting:: syncSource.router.oidc.resource
+
+   *CLI option*: ``--routerOidcResource``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Resource to request from the identity provider. Required for
+   Microsoft Entra ID with v1 access tokens, which sets the token's
+   ``aud`` claim from the requested resource.
+
+.. setting:: syncSource.router.oidc.tls
+
+   *Type*: Object
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Settings for TLS. TLS is always on for OIDC authentication, so
+   this object has no ``enabled`` field.
+
+.. setting:: syncSource.router.oidc.tls.caFile
+
+   *CLI option*: ``--routerOidcTlsCaFile``
+
+   *Type*: String
+
+   *Necessity*: Required
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongos`` presents. The file must
+   contain an X.509 certificate collection in PEM format.
+
+.. setting:: syncSource.router.oidc.tls.tlsCertificateKeyFile
+
+   *CLI option*: ``--routerOidcTlsCertificateKeyFile``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the PEM file that contains the X.509 certificate and private
+   key that ``mongot`` presents to ``mongos``. Required if ``mongos``
+   requires client certificates, which is the default when ``mongos``
+   sets :setting:`net.tls.CAFile` without
+   :setting:`net.tls.allowConnectionsWithoutCertificates`.
+
+.. setting:: syncSource.router.oidc.tls.tlsCertificateKeyFilePasswordFile
+
+   *CLI option*: ``--routerOidcTlsCertificateKeyFilePasswordFile``
+
+   *Type*: String
+
+   *Necessity*: Optional
+
+   *Platform*: Enterprise Advanced
+
+   .. versionadded:: 1.80.0
+
+   Path to the file that contains the password to decrypt the
+   certificate key file specified in
+   ``syncSource.router.oidc.tls.tlsCertificateKeyFile``.
 
 Replication Read Preference Settings
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -934,10 +1394,9 @@ The :setting:`server.grpc.address` setting is required. All other
 
    .. versionadded:: 1.70.1
 
-   Certificate Authority (CA) file that contains trusted
-   certificates for verifying the certificate presented by
-   ``mongod``. The file must contain an X.509 certificate
-   collection in PEM format. Required when
+   Certificate Authority (CA) file that contains trusted certificates
+   for verifying the certificate that ``mongod`` presents. The file must
+   contain an X.509 certificate collection in PEM format. Required when
    ``server.grpc.tls.mode`` is ``"mTLS"``.
 
 .. setting:: server.name

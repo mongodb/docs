@@ -158,6 +158,8 @@ Symptoms
      Connection refused``.
    - Or the query returns ``Error connecting to Search Index
      Management service``.
+   - Or index creation fails with
+     ``SearchIndexManagementHostUnreachable`` (508).
 
 Common causes
    #. ``mongot`` isn't running on the host that ``mongod`` tries
@@ -198,7 +200,11 @@ Resolve
    - If the ``mongot`` host setting is wrong, correct the
      ``mongod`` parameter and restart ``mongod``.
    - If TLS is mismatched, reconcile the TLS configuration on
-     both sides. See :ref:`mongot-tls-encryption`.
+     both sides. If ``mongod`` uses TLS, enable TLS on the
+     ``mongot`` gRPC server with ``server.grpc.tls.mode``. Until
+     you do, index creation fails with
+     ``SearchIndexManagementHostUnreachable`` (508). See
+     :ref:`mongot-tls-encryption`.
 
 .. _mongot-troubleshooting-resync:
 
@@ -806,6 +812,75 @@ Resolve
    - Renew expired certificates.
    - Reconcile the TLS modes on both sides. See
      :ref:`mongot-tls-encryption`.
+
+.. _mongot-troubleshooting-oidc:
+
+OIDC Authentication Fails
+-------------------------
+
+``mongot`` can't authenticate to ``mongod`` with OIDC because the JSON
+Web Token (JWT) access token is malformed, expired, or rejected. In
+``mongot`` 1.80.0, MongoDB supports OIDC only for Enterprise Advanced
+deployments that |mck| manages.
+
+A well-formed JWT has three non-empty base64url segments separated by
+dots. The header and payload are JSON objects. The header has an ``alg``
+claim, and the payload has a numeric ``exp`` claim. The ``mongot`` log
+message names the validation that failed. For example, if the request
+omits an ``audience``, Auth0 returns an opaque access token instead of a
+JWT.
+
+Symptoms
+   - The ``mongot`` log shows ``returned an access token that is
+     not a well-formed JWT`` or ``returned an already-expired
+     access token``.
+   - ``mongod`` rejects the access token that ``mongot`` presents,
+     and ``mongot`` can't sync.
+
+Common causes
+   #. The identity provider (IdP) token endpoint returns an access token
+      that isn't a well-formed JWT.
+   #. The IdP token endpoint returns an access token that is
+      already expired.
+   #. The access token has an ``aud`` claim with more than one
+      value. ``mongod`` requires a single-valued ``aud`` claim.
+
+Diagnose
+   ``mongot`` fails fast on a malformed or already-expired access
+   token instead of surfacing an opaque ``mongod`` Simple
+   Authentication and Security Layer (SASL) error. Search the
+   ``mongot`` log for the token endpoint error.
+
+   If the log shows neither error but authentication still fails,
+   ``mongod`` rejected the token. Review the ``mongod`` log, and decode
+   the access token. Verify the following values:
+
+   - The ``iss`` claim matches the ``issuer`` on ``mongod``.
+   - The ``aud`` claim has one value that matches the ``audience`` on
+     ``mongod``.
+   - The ``$external`` user for the ``sub`` claim exists.
+
+   To track token fetch failures, see OIDC Authentication Metrics in
+   :ref:`mongot-metrics-reference`. If ``mongod`` rejects a token,
+   ``mongot_mongoClient_auth_handshakeFailure_total`` increments
+   instead.
+
+Resolve
+   - If the token isn't a well-formed JWT, configure the IdP to
+     issue JWT access tokens, and verify that ``tokenEndpoint``
+     is the IdP's token endpoint.
+   - If the token is already expired, review the access token
+     lifetime in the IdP and the system clocks on the IdP and
+     ``mongot`` hosts. ``mongot`` tolerates 30 seconds of clock
+     skew.
+   - If the ``aud`` claim has more than one value, configure the IdP to
+     issue a single audience. ``mongod`` rejects a token with more than
+     one ``aud`` value, even if one of them matches the audience
+     configured on ``mongod``. Some IdPs add a default audience to every
+     token.
+
+   To learn more about the OIDC settings, see
+   :setting:`syncSource.replicaSet.oidc`.
 
 Index Reaches the Lucene Document Limit
 ---------------------------------------
