@@ -26,11 +26,9 @@
       
            - The user's Common Name (CN) and optionally additional
              Distinguished Name fields (`RFC 4514
-             <https://www.rfc-editor.org/rfc/rfc4514>`_) from the following 
-             table: 
-      
-             .. include:: /includes/list-tables/supported-x509-dn-fields.rst
-             
+             <https://www.rfc-editor.org/rfc/rfc4514>`_) from the
+             supported fields listed after this table.
+
              For more information on Distinguished Name fields, see `RFC 4514
              <https://www.rfc-editor.org/rfc/rfc4514>`_. 
            
@@ -79,5 +77,10 @@
              For more information on authorization, see :manual:`Role-Based
              Access Control </core/authorization>` and :manual:`Built-in
              Roles </core/security-built-in-roles>` in the MongoDB manual.
-      
+
+      The following table lists the supported Distinguished Name
+      fields:
+
+      .. include:: /includes/list-tables/supported-x509-dn-fields.rst
+
    .. step:: Click :guilabel:`Add User`.

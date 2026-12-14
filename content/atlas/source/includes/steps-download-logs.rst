@@ -31,30 +31,22 @@
              
              Valid options are:
       
-             .. list-table::
-                :header-rows: 1
-                :widths: 30 40
-      
-                * - Option
-                  - Description
-                  
-                * - ``mongod``
-                  - Database :manual:`server </reference/program/mongod/>` logs.
-      
-                * - ``mongod-audit-log``
-                  - :ref:`Database auditing <set-up-database-auditing>` logs.
-                    Note: this option only appears if you have database auditing
-                    enabled for your cluster.
-      
-                * - ``mongos``
-                  - :manual:`mongos </reference/program/mongos/>` logs. Note:
-                    this option only appears if your cluster is :manual:`sharded
-                    </sharding/>`.
-      
-                * - ``mongos-audit-log``
-                  - :manual:`mongos </reference/program/mongos/>` auditing
-                    logs. Note: this option only appears if your sharded cluster
-                    has auditing enabled.
+             - ``mongod``: Database
+               :manual:`server </reference/program/mongod/>` logs.
+
+             - ``mongod-audit-log``:
+               :ref:`Database auditing <set-up-database-auditing>`
+               logs. This option only appears if you have database
+               auditing enabled for your cluster.
+
+             - ``mongos``: :manual:`mongos </reference/program/mongos/>`
+               logs. This option only appears if your cluster is
+               :manual:`sharded </sharding/>`.
+
+             - ``mongos-audit-log``:
+               :manual:`mongos </reference/program/mongos/>` auditing
+               logs. This option only appears if your sharded cluster
+               has auditing enabled.
 
          * - Select server
            - Select the server in the cluster whose logs you want to retrieve.
