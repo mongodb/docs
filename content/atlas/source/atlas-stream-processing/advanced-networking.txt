@@ -1,0 +1,182 @@
+.. _atlas-sp-advanced-networking:
+
+===============================================
+Advanced Networking for Atlas Stream Processing
+===============================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :keywords: atlas stream processing, private link, privatelink, aws privatelink, azure private link, gcp private service connect, private endpoint, private connection, vpc peering
+   :description: Learn how private connections, private endpoints, and VPC peering work in Atlas Stream Processing, including outbound connections to external systems and inbound client access to workspaces.
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+{+atlas-sp+} workspaces connect to data systems through their
+connection registry. Clients connect to {+spw+}s to create and manage
+stream processors. By default, both connection types travel over the
+public internet using public IP addresses. The following advanced
+networking options route that traffic over private networks instead.
+
+Private Networking Options
+--------------------------
+
+The following table describes the private networking options that
+{+atlas-sp+} supports, the traffic direction that each option
+secures, and where to configure them:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 12 28 38
+
+   * - Option
+     - Direction
+     - What It Connects
+     - Availability
+
+   * - Private Link connection
+     - Outbound
+     - Connection from a {+spw+} to a supported external system
+     - :ref:`Kafka <atlas-sp-pl-kafka-add>`,
+       :ref:`S3 <atlas-sp-pl-s3-add>`,
+       :ref:`Kinesis <atlas-sp-pl-kinesis-add>`,
+       :ref:`AWS Lambda <atlas-sp-pl-aws-lambda-add>`,
+       :ref:`Google Pub/Sub <atlas-sp-pl-gcp-pubsub-add>`, and
+       :ref:`Azure Blob Storage <atlas-sp-pl-azure-blob-add>`
+
+   * - VPC peering
+     - Outbound and Inbound
+     - Connection from a {+spw+} to an {+kafka+} deployment
+     - :ref:`Confluent or self-hosted Kafka
+       <atlas-sp-manage-vpc-peering>` (|aws| only)
+
+   * - Workspace private endpoint
+     - Inbound
+     - Client connection to a {+spw+}
+     - :ref:`AWS only
+       <atlas-sp-manage-workspace-private-endpoint>`
+
+Outbound Connections
+--------------------
+
+Outbound connections originate inside |service| and terminate on the
+external system.
+
+Private Link Connections
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+A Private Link connection routes stream processors from your {+spw+}
+to a supported external system through a private endpoint. You create
+the endpoint in Atlas, then reference it from an entry in your
+{+spw+}'s connection registry. Depending on the external system, you
+might also configure its side of the connection. The endpoint uses
+|aws| Private Link, |azure| Private Link, or {+gcp+} Private Service
+Connect. Multiple {+spw+}s in the project can use the same Private
+Link connection.
+
+You can't create more than one Private Link connection per Confluent
+cluster per |service| project.
+
+.. note::
+
+   {+aws+} Kinesis and |s3|, |azure| Blob Storage, and {+gcp+}
+   Pub/Sub connections require cloud provider access configuration,
+   regardless of network access method. To learn more, see
+   :ref:`atlas-sp-manage-connections-considerations`.
+
+Considerations
+^^^^^^^^^^^^^^
+
+.. include:: /includes/atlas-stream-processing/pl-decommission.rst
+
+VPC Peering
+~~~~~~~~~~~
+
+|vpc| peering creates a private connection between your |service|
+project's |vpc| and your cloud provider's |vpc| for {+kafka+}
+connections. {+atlas-sp+} supports |vpc| peering on |aws| only. With
+outbound peering, your |service| project sends the peering request.
+With inbound peering, your cloud provider |vpc| sends the peering
+request to your |service| project. Multiple {+spw+}s in the project
+can use the same peering connection.
+
+Considerations
+^^^^^^^^^^^^^^
+
+.. include:: /includes/atlas-stream-processing/vpc-peering-considerations.rst
+
+Inbound Connections
+-------------------
+
+Clients connect to your {+spw+} to create and manage stream
+processors.
+
+VPC Peering
+~~~~~~~~~~~
+
+With inbound peering, your cloud provider's |vpc| sends the peering
+request to your |service| project. The resulting connection works the
+same as outbound peering: it's |aws| only, and multiple {+spw+}s in
+the project can use it. To learn how to establish it, see :ref:`Manage
+VPC Peering Connections <atlas-sp-manage-vpc-peering>`.
+
+Considerations
+^^^^^^^^^^^^^^
+
+.. include:: /includes/atlas-stream-processing/vpc-peering-considerations.rst
+
+Workspace Private Endpoints
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A workspace private endpoint connects clients to your {+spw+}. To route
+this traffic over |aws| private networking, create a workspace private
+endpoint.
+
+Considerations
+^^^^^^^^^^^^^^
+
+A workspace private endpoint is region based. It applies to all
+{+spw+}s of a specific region in your |service| project.
+{+atlas-sp+} generates a private, workspace-specific hostname
+for each existing and future {+spw+} and maps it to your |aws| |vpc|
+endpoint. If your {+spw+} has failover enabled, create a workspace
+private endpoint in each failover region. The generated hostname is
+region specific, so after a failover, clients reach your {+spw+} only
+through the endpoint in the failover region.
+If you delete the endpoint, {+atlas-sp+} removes the
+generated hostnames, and clients can't reach your {+spw+}s over the
+private endpoint. Workspace private endpoints support |aws| only.
+
+Get Started
+-----------
+
+- To create a private connection to an external system, follow the
+  procedure for that system: :ref:`Kafka <atlas-sp-pl-kafka-add>`,
+  :ref:`S3 <atlas-sp-pl-s3-add>`, :ref:`Kinesis
+  <atlas-sp-pl-kinesis-add>`, :ref:`Lambda
+  <atlas-sp-pl-aws-lambda-add>`, :ref:`Pub/Sub
+  <atlas-sp-pl-gcp-pubsub-add>`, or :ref:`Blob Storage
+  <atlas-sp-pl-azure-blob-add>`.
+- To peer your |vpc| with |service| for {+kafka+} connections, see
+  :ref:`Manage VPC Peering Connections <atlas-sp-manage-vpc-peering>`.
+- To connect clients to your {+spw+} over private networking, see
+  :ref:`Manage Workspace Private Endpoints
+  <atlas-sp-manage-workspace-private-endpoint>`.
+
+Learn More
+----------
+
+- To learn how private endpoints and network peering work for
+  |service| {+clusters+}, see :ref:`<private-endpoint-overview>` and
+  :ref:`Network Peering <vpc-peering>`.
+- To learn how to manage all connection types in your {+spw+}'s
+  connection registry, see :ref:`Manage Connections
+  <atlas-sp-manage-connections>`.

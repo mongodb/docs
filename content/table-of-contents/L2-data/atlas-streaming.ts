@@ -88,11 +88,6 @@ const tocData: TocItem[] = [
             url: '/docs/atlas/atlas-stream-processing/manage-processing-instance',
           },
           {
-            label: 'Manage Workspace Private Endpoints',
-            contentSite: 'cloud-docs',
-            url: '/docs/atlas/atlas-stream-processing/manage-workspace-private-endpoint',
-          },
-          {
             label: 'Manage Connections',
             contentSite: 'cloud-docs',
             url: '/docs/atlas/atlas-stream-processing/manage-connection-registry',
@@ -112,7 +107,13 @@ const tocData: TocItem[] = [
                 label: 'Advanced Networking',
                 contentSite: 'cloud-docs',
                 collapsible: true,
+                url: '/docs/atlas/atlas-stream-processing/advanced-networking',
                 items: [
+                  {
+                    label: 'Manage Workspace Private Endpoints',
+                    contentSite: 'cloud-docs',
+                    url: '/docs/atlas/atlas-stream-processing/manage-workspace-private-endpoint',
+                  },
                   {
                     label: 'Kafka Private Link',
                     contentSite: 'cloud-docs',
@@ -144,7 +145,7 @@ const tocData: TocItem[] = [
                     url: '/docs/atlas/atlas-stream-processing/azure-blob-private-connection',
                   },
                   {
-                    label: 'Manage VPC Connections',
+                    label: 'Manage VPC Peering Connections',
                     contentSite: 'cloud-docs',
                     url: '/docs/atlas/atlas-stream-processing/manage-vpc-peering-connections',
                   },
