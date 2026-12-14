@@ -1,4 +1,4 @@
-Starting in version 1.2, ``mongosync`` can sync between clusters running 
+Starting in version 1.2, ``mongosync`` can migrate between clusters running 
 some older (pre-6.0) releases of MongoDB Server. This feature requires
 additional preparation and configuration in pre-6.0 releases.
 

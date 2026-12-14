@@ -22,4 +22,4 @@ You can use
 to set ``enableUserWriteBlocking`` to ``"none"``.
 
 You cannot enable dual write-blocking or disable
-write-blocking after the sync starts.
+write-blocking after the migration starts.

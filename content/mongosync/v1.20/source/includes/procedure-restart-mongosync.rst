@@ -101,6 +101,6 @@ Follow these steps to restart your ``mongosync`` migration.
 
       a. Run ``mongosync`` to reconnect to the source and destination clusters.
 
-      #. Use the :ref:`/start <c2c-api-start>` API end point to start syncing.
+      #. Use the :ref:`/start <c2c-api-start>` API end point to start migrating.
 
 .. end-restart-procedure-steps

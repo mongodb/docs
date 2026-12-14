@@ -3,9 +3,9 @@
    To reliably stop writes before you commit the migration, you must:
 
    - Use :writeconcern:`"majority"` write concern for all application
-     writes to the synced collections on the source cluster throughout
+     writes to the migrated collections on the source cluster throughout
      the migration.
-   - Shut down all writers to the synced collections cleanly.
+   - Shut down all writers to the migrated collections cleanly.
 
    Otherwise, writes can be applied after the cutover starts.
 

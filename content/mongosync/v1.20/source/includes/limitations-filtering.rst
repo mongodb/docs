@@ -1,4 +1,4 @@
-- Filtering is not supported with :ref:`reversible sync
+- Filtering is not supported with :ref:`reversible migration
   <c2c-api-reverse>`.
 - The destination cluster must not contain user data prior to starting
   unless you set the :ref:`preExistingDestinationData <c2c-pre-existing-dest-data>`
@@ -11,9 +11,9 @@
 - You can only rename collections in certain situations. For more
   details see: :ref:`c2c-filter-renaming-collections`.
 - If a filter includes a :ref:`view <views-landing-page>` but not the
-  base collection, only the view metadata syncs to the
+  base collection, only the view metadata migrates to the
   destination cluster. To include the view documents, you must
-  also sync the base collection.
+  also migrate the base collection.
 - You cannot specify system collections or system databases in a filter.
 - To use the :pipeline:`$out` aggregation stage or the :dbcommand:`mapReduce`
   command (when set to create or replace a collection) with filtering,

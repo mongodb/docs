@@ -7,7 +7,7 @@
    :stub-columns: 1
    :widths: 15 20 20
 
-   * - Sync Type
+   * - Migration Type
      - Required Source Permissions
      - Required Destination Permissions
 

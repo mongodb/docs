@@ -14,27 +14,27 @@ of the databases:
 .. literalinclude:: /code-examples/includes/example-filter-collection-with-renaming/1.json
    :language: json
 
-With this filter in place, ``mongosync`` syncs:
+With this filter in place, ``mongosync`` migrates:
 
 - The entire ``staff`` database
 - The ``undergrad``, ``graduate``, and ``adjuncts`` collections in the
   ``students`` database
 
-``mongosync`` does not sync any information from the ``prospects``
+``mongosync`` does not migrate any information from the ``prospects``
 database.
 
 Adding a Collection
 ```````````````````
 
-``mongosync`` syncs the entire ``staff`` database. If you add new
-collections to the ``staff`` database, ``mongosync`` syncs them too.
+``mongosync`` migrates the entire ``staff`` database. If you add new
+collections to the ``staff`` database, ``mongosync`` migrates them too.
 
-``mongosync`` does not sync new collections that are added to
+``mongosync`` does not migrate new collections that are added to
 the ``students`` database unless the collection is a part of the filter.
 
-For example, ``mongosync`` does not sync the new collection if you add
+For example, ``mongosync`` does not migrate the new collection if you add
 the ``postdocs`` collection to the ``students`` database. If you add the
-``adjuncts`` collection, ``mongosync`` syncs it since ``adjuncts`` is
+``adjuncts`` collection, ``mongosync`` migrates it since ``adjuncts`` is
 part of the filter.
 
 

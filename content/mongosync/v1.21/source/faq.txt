@@ -20,35 +20,35 @@ This page provides answers to some frequently asked questions we have
 encountered. If you have additional questions please contact MongoDB
 Support.
 
-Can I change the load level while ``mongosync`` is syncing? 
------------------------------------------------------------
+Can I change the load level while ``mongosync`` is migrating? 
+-------------------------------------------------------------
 
 Yes, you can adjust the cluster workload level during a migration by 
 following the steps in :ref:`c2c-reconfigure-mid-migration`. 
 
 .. _c2c-faq-reads-writes-mongosync:
 
-Can I perform reads or writes to my destination cluster while ``mongosync`` is syncing?
----------------------------------------------------------------------------------------
+Can I perform reads or writes to my destination cluster while ``mongosync`` is migrating?
+-----------------------------------------------------------------------------------------
 
 ``mongosync`` :ref:`combines and reorders <c2c-behavior-consistency>` writes 
-from the source to the destination during synchronization, and 
+from the source to the destination during migration, and 
 :ref:`temporarily modifies <c2c-behavior-temporary-changes>` collection 
 characteristics. As a result, ``mongosync`` can't guarantee that the destination 
 matches the source, including a stale version of the source, at any point in 
-time when the sync is running, even if the sync is paused. To safely accept 
+time when the migration is running, even if the migration is paused. To safely accept 
 traffic to the migrated collections on the destination cluster, wait for the migration to 
 :ref:`c2c-api-commit`. To learn more, see :ref:`mongosync-considerations`. 
 
 Performing writes to your migrated collections on the destination cluster during 
-synchronization might cause one or more of the following issues:
+migration might cause one or more of the following issues:
 
 - If :ref:`verification <c2c-embedded-verifier>` is enabled, writes to
   the migrated collections on the destination cluster during
-  synchronization might cause the verification phase to fail.
+  migration might cause the verification phase to fail.
 - If :ref:`verification <c2c-embedded-verifier>` is disabled, writes to
   the migrated collections on the destination cluster during
-  synchronization might cause ``mongosync`` to fail.
+  migration might cause ``mongosync`` to fail.
 - If ``mongosync`` does not fail, writes to the migrated
   collections on the
   destination cluster can conflict with ``mongosync`` writes. These
@@ -64,13 +64,13 @@ Upon commit, it is only safe to write to your migrated collections on the destin
 cluster when ``canWrite`` is ``true``. To check the value of ``canWrite``, run the 
 :ref:`c2c-api-progress` endpoint.
 
-To learn more about permissable reads and writes during synchronization, see 
+To learn more about permissable reads and writes during migration, see 
 :ref:`c2c-reads-and-writes`. 
 
 .. note::
    
    Index builds on the destination cluster are treated as writes 
-   while ``mongosync`` is syncing.
+   while ``mongosync`` is migrating.
 
 Can I use ``mongosync`` for continuous synchronization between two MongoDB clusters?
 ------------------------------------------------------------------------------------
@@ -103,7 +103,7 @@ Use the following methods to mitigate an increase in index size:
 - Restart the migration with the ``buildIndexes`` 
   :ref:`parameter <c2c-api-start-params>` set to ``never``. When the migration 
   finishes, manually build indexes on the destination cluster.
-- After the migration, perform a rolling :ref:`initial sync <replica-set-sync>` 
+- After the migration, perform a rolling :ref:`initial sync <replica-set-sync>`
   on the destination cluster.
 - After the migration, run :ref:`<compact>` on the destination cluster. This 
   rebuilds indexes and releases unneeded disk space to the OS, but may impact
@@ -129,7 +129,7 @@ specifications than the source cluster, including the following properties:
 - Disk I/O 
 
 These hardware specifications ensure that the destination cluster can handle 
-``mongosync`` writes and that the sync can keep up with the source cluster's 
+``mongosync`` writes and that the migration can keep up with the source cluster's 
 workload.
 
 .. include:: /includes/fact-oplog-disk-storage.rst
@@ -194,7 +194,7 @@ The ``mongosync`` binary is stateless. The metadata for restarting is
 stored on the destination cluster.
 
 A ``mongosync`` operation can be resumed if ``mongosync`` becomes
-unavailable during synchronization. When ``mongosync`` becomes
+unavailable during migration. When ``mongosync`` becomes
 available again, restart the ``mongosync`` process with the same
 parameters. ``mongosync`` resumes the operation from where it stopped
 when ``mongosync`` became unavailable.
@@ -207,7 +207,7 @@ Can the source or destination be a replica set with arbiters?
 -------------------------------------------------------------
 
 Yes, the replica set can have arbiters. The source replica set must
-have more than 2 non-arbiter nodes and you must sync from a non-arbiter
+have more than 2 non-arbiter nodes and you must migrate from a non-arbiter
 node. Use the source cluster's connection string to specify a
 :ref:`read preference <mongodb-uri>` for a non-arbiter, data-bearing
 node. 
@@ -215,7 +215,7 @@ node.
 What if I see a Slow Operation Warning?
 ---------------------------------------
 
-Slow operation warnings can occur during the initial sync or the application 
+Slow operation warnings can occur during the initial migration or the application 
 of a change event when there is a slow read operation on the source cluster 
 or a slow write operation on the destination cluster.  The warning may
 indicate network congestion or resource strain on the source or destination
@@ -234,13 +234,13 @@ Should I stop a migration if the logs contain the word "error" or "failure"?
 No, logs that contain the word "error" or "failure" show non-fatal
 errors and do not signal that you need to stop ``mongosync`` early.
 These logs do not indicate that ``mongosync`` is failing or corrupting
-data. If a fatal error occurs, ``mongosync`` stops the sync and writes a
+data. If a fatal error occurs, ``mongosync`` stops the migration and writes a
 fatal log entry. 
 
 What if I see a lot of duplicate key errors in the logs?
 --------------------------------------------------------
 
-Duplicate key errors are a normal part of the sync process. These errors can 
+Duplicate key errors are a normal part of the migration process. These errors can 
 occur if:
 
 - You insert a document on the source cluster after ``mongosync`` starts. 
@@ -262,12 +262,12 @@ database. Then, relaunch ``mongosync`` and start a new migration.
 Does ``mongosync`` Support TTL Indexes?
 ----------------------------------------
 
-{+c2c-product-name+} supports syncing :ref:`index-feature-ttl` from the source
+{+c2c-product-name+} supports migrating :ref:`index-feature-ttl` from the source
 to the destination cluster.
 
 
-Can I customize chunk distributions when syncing into a sharded cluster?
-------------------------------------------------------------------------
+Can I customize chunk distributions when migrating into a sharded cluster?
+--------------------------------------------------------------------------
 
 No, you can't configure ``mongosync`` to customize chunk distributions
 on a destination sharded cluster.  ``mongosync`` samples each collection

@@ -18,7 +18,7 @@
      - If ``true``, indicates that a :ref:`commit <c2c-api-commit>`
        request will succeed. This also means that:
 
-       - The initial sync has completed and is applying change events. 
+       - The initial migration has completed and is applying change events.
        - The embedded verifier is in an appropriate state for commit.
        
        If you set :ref:`buildIndexes
@@ -66,7 +66,7 @@
 
    * - ``info``
      - string
-     - Provides extra information on the synchronization progress.
+     - Provides extra information on the migration progress.
        Possible ``info`` values include:
 
        - ``"collection copy"``
@@ -124,8 +124,8 @@
 
        ``mongosync`` approximates the estimated total number of bytes
        prior to migration and does not update this value during the
-       synchronization process. This value does not reflect changes
-       made to the source cluster during sync and is not an accurate
+       migration process. This value does not reflect changes
+       made to the source cluster during migration and is not an accurate
        indicator of migration progress. 
 
    * - ``collectionCopy``
@@ -157,7 +157,7 @@
 
    * - ``directionMapping``
      - object
-     - Describes the mapping direction for the synchronization, namely
+     - Describes the mapping direction for the migration, namely
        the source and destination clusters.
 
    * - ``directionMapping``

@@ -17,7 +17,7 @@ The embedded verifier has the following limitations:
   ``mongosync`` requires approximately 10 GB of memory, plus an
   additional 500 MB for every 1 million documents.
 
-- The verifier cannot be resumed. If a user stops or pauses sync
+- The verifier cannot be resumed. If a user stops or pauses migration
   and then starts ``mongosync`` again for any reason, the
   verification process restarts from the beginning. This can
   cause verification to fall substantially behind the migration.

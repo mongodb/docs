@@ -1,11 +1,11 @@
 .. _c2c-sharded-clusters:
 
-=====================
-Sync Sharded Clusters
-=====================
+========================
+Migrate Sharded Clusters
+========================
 
 .. meta::
-   :keywords: migrate, migration
+   :keywords: migration
 
 .. default-domain:: mongodb
 
@@ -15,7 +15,7 @@ Sync Sharded Clusters
    :depth: 1
    :class: twocols
 
-There are two ways to synchronize :ref:`sharded clusters
+There are two ways to migrate :ref:`sharded clusters
 <sharded-cluster>`. You can use either one ``mongosync`` or several
 ``mongosync`` instances. For best performance with large or heavily
 loaded clusters, use one ``mongosync`` instance for each shard on the
@@ -40,7 +40,7 @@ When you connect a single ``mongosync`` to a sharded cluster do not use
 the :urioption:`replicaSet` option or the :option:`id <mongosync --id>`
 option.
 
-The rest of this page addresses cluster to cluster synchronization
+The rest of this page addresses cluster to cluster migration
 using multiple ``mongosync`` instances.
 
 .. _c2c-sharded-config:
@@ -68,9 +68,9 @@ To configure multiple ``mongosync`` instances:
 
       .. _c2c-shard-config-verify:
 
-      Starting in ``mongosync`` 1.1, you can sync between clusters with
+      Starting in ``mongosync`` 1.1, you can migrate between clusters with
       different numbers of shards. However, if you want to reverse the
-      sync, the source cluster and destination cluster must have the
+      migration, the source cluster and destination cluster must have the
       same number of shards.
 
    .. step:: Determine the shard IDs
@@ -133,7 +133,7 @@ To configure multiple ``mongosync`` instances:
       - Connects to ``mongos`` instances in the destination cluster.
       - Replicates a single shard from the source cluster, 
         identified by the :option:`--id` option.
-      - Specifies a unique port to use during synchronization.
+      - Specifies a unique port to use during migration.
         Consider designating a range of ports to simplify scripting
         {+c2c-product-name+} operations.
 
@@ -156,17 +156,17 @@ instances.
 Check Progress
 --------------
 
-To review synchronization progress for a particular
+To review migration progress for a particular
 shard, use ``curl`` or another HTTP client to issue the
 :ref:`progress <c2c-api-progress>` command to the ``mongosync``
-instance syncing that shard.
+instance migrating that shard.
 
 .. literalinclude:: /code-examples/topologies/multiple-mongosyncs/6.sh
    :language: shell
 
 This command checks the progress of the ``mongosync`` instance that is
 running on ``mongosync02Host`` and using ``port 27602`` for
-synchronization. To check progress on other shards, update the host and
+migration. To check progress on other shards, update the host and
 port number then repeat the API call to each ``mongosync`` instance.
 
 .. _c2c-sharded-pause:
@@ -175,7 +175,7 @@ Pause a ``mongosync`` Instance
 ------------------------------
 
 The :ref:`pause <c2c-api-pause>` command will temporarily halt the
-synchronization process on a single shard. It does not pause any other
+migration process on a single shard. It does not pause any other
 ``mongosync`` instances that may be running. Use ``curl`` or another
 HTTP client to issue the ``pause`` command to a ``mongosync`` instance.
 
@@ -183,19 +183,19 @@ HTTP client to issue the ``pause`` command to a ``mongosync`` instance.
    :language: shell
 
 This command pauses the ``mongosync`` instance that is running on
-``mongosync01Host`` and using ``port 27601`` for synchronization. To
-pause synchronization on other shards, update the host and port number
+``mongosync01Host`` and using ``port 27601`` for migration. To
+pause migration on other shards, update the host and port number
 then repeat the API call to each ``mongosync`` instance.
 
 .. _c2c-sharded-resume:
 
-Resume Synchronization
-----------------------
+Resume Migration
+----------------
 
 If one or more ``mongosync`` instances are paused, you can use the
-:ref:`resume <c2c-api-resume>` command to resume syncing. Run a
+:ref:`resume <c2c-api-resume>` command to resume migrating. Run a
 separate ``resume`` command against each paused ``mongosync`` instance
-to continue syncing.
+to continue migrating.
 
 Use ``curl`` or another HTTP client to issue the :ref:`resume
 <c2c-api-resume>` command to each ``mongosync`` instance.
@@ -203,17 +203,17 @@ Use ``curl`` or another HTTP client to issue the :ref:`resume
 .. literalinclude:: /code-examples/topologies/multiple-mongosyncs/8.sh
    :language: shell
 
-This command resumes synchronization on the ``mongosync`` instance that
+This command resumes migration on the ``mongosync`` instance that
 is running on ``mongosync01Host`` and using ``port 27601``.  To 
-resume synchronization on other shards, update the host and port number
+resume migration on other shards, update the host and port number
 then repeat the API call to each ``mongosync`` instance.
 
 .. _c2c-sharded-commit:
 
-Commit Synchronization From  Multiple ``mongosync`` Instances
--------------------------------------------------------------
+Commit Migration From  Multiple ``mongosync`` Instances
+-------------------------------------------------------
 
-When you want to complete synchronization, issue the :ref:`progress
+When you want to complete migration, issue the :ref:`progress
 <c2c-api-progress>` command and check the values for ``canCommit``
 and ``lag.overallLagSeconds``.
 
@@ -223,7 +223,7 @@ the ``commit`` command when the :ref:`lag.overallLagSeconds
 
 If the ``lag.overallLagSeconds`` value is small enough, and
 ``canCommit`` is ``true``, issue the :ref:`commit <c2c-api-commit>`
-command to commit synchronization. Repeat the process on all of the
+command to commit the migration. Repeat the process on all of the
 ``mongosync`` instances.
 
 The ``commit`` operation is blocking. The ``commit`` command will not
@@ -233,9 +233,9 @@ instance.
 .. literalinclude:: /code-examples/topologies/multiple-mongosyncs/9.sh
    :language: shell
 
-These commands only check progress and commit synchronization for the
+These commands only check progress and commit migration for the
 ``mongosync`` instance that is running on ``mongosync01Host`` and using
-``port 27601``. To synchronize all of the shards, make additional calls
+``port 27601``. To migrate all of the shards, make additional calls
 to ``progress`` and  ``commit`` on any other ``mongosync`` instances
 that may be running.
 
@@ -246,20 +246,20 @@ Data Verification
 
 .. _c2c-sharded-reverse:
 
-Reverse the Synchronization Direction
--------------------------------------
+Reverse the Migration Direction
+-------------------------------
 
 .. note::
 
-   For an in-depth tutorial on reversing your synchronization direction,
+   For an in-depth tutorial on reversing your migration direction,
    see :ref:`c2c-reverse-process`. 
 
-To reverse synchronization so that the original destination cluster
+To reverse migration so that the original destination cluster
 acts as the source cluster:
 
 - If you have not already done so, issue the :ref:`commit
   <c2c-api-commit>` command to each ``mongosync`` instance and wait
-  until all of the commits to finish. To check if the sync process has been 
+  until all of the commits to finish. To check if the migration process has been 
   committed, issue the :ref:`progress <c2c-api-progress>` command to all 
   ``mongosync`` instances and see if each response's ``state`` field contains 
   the value ``COMMITTED``.
@@ -273,13 +273,13 @@ instance.
 .. literalinclude:: /code-examples/topologies/multiple-mongosyncs/10.sh
    :language: shell
 
-This command reverses synchronization on the ``mongosync``
+This command reverses migration on the ``mongosync``
 instance that is running on ``mongosync01Host`` and using ``port
 27601``. Make additional calls to ``reverse`` on any other
 ``mongosync`` instances that may be running.
 
 .. note::
 
-   Reverse synchronization is only possible if ``reversible`` is
+   Reverse migration is only possible if ``reversible`` is
    set to ``true`` when the :ref:`start API <c2c-api-start>`
    initiates ``mongosync``.

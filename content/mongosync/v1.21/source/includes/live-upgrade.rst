@@ -1,5 +1,5 @@
 Starting in ``mongosync`` 1.7.0, you can upgrade ``mongosync`` without
-restarting data synchronization operations from the beginning.
+restarting data migration operations from the beginning.
 
 .. important::
    

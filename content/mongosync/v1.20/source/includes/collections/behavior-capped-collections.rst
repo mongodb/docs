@@ -9,10 +9,10 @@ collections during a migration.
   ``convertToCapped``, ``mongosync`` exits with an error.
 - :dbcommand:`cloneCollectionAsCapped` is not supported.
 
-Capped collections on the source cluster work normally during sync.
+Capped collections on the source cluster work normally during the migration.
 
 Capped collections on the destination cluster have temporary changes
-during sync:
+during the migration:
 
 - There is no maximum number of documents.
 - The maximum collection size is 1PB.

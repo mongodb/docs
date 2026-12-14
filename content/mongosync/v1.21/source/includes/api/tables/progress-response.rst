@@ -18,7 +18,7 @@
      - If ``true``, indicates that a :ref:`commit <c2c-api-commit>`
        request succeeds. This also means that:
 
-       - The initial sync has completed and is applying change
+       - The initial migration has completed and is applying change
          events.
        - The embedded verifier is in an appropriate state for
          commit.
@@ -75,7 +75,7 @@
 
    * - ``info``
      - string
-     - Provides extra information on the synchronization progress.
+     - Provides extra information on the migration progress.
        Possible ``info`` values include:
 
        - ``"collection copy"``
@@ -85,7 +85,7 @@
 
    * - ``lag``
      - object
-     - Reports synchronization lag broken down by component. The ``lag``
+     - Reports migration lag broken down by component. The ``lag``
        object is ``null`` when ``mongosync`` is in the ``IDLE`` or
        ``PAUSED`` state.
 
@@ -102,7 +102,7 @@
 
    * - ``lag.crudLagSeconds``
      - integer
-     - CRUD component of the synchronization lag in seconds. This field
+     - CRUD component of the migration lag in seconds. This field
        is ``null`` when ``mongosync`` has not yet set the source
        timestamp for CRUD operations.
 
@@ -110,7 +110,7 @@
 
    * - ``lag.ddlLagSeconds``
      - integer
-     - DDL component of the synchronization lag in seconds. This field
+     - DDL component of the migration lag in seconds. This field
        is ``null`` when the DDL applier is disabled (for example, when
        the source server version is earlier than 6.0) or when no DDL
        event has been applied yet.
@@ -198,7 +198,7 @@
 
    * - ``directionMapping``
      - object
-     - Describes the mapping direction for the synchronization, namely
+     - Describes the mapping direction for the migration, namely
        the source and destination clusters.
 
    * - ``directionMapping``
