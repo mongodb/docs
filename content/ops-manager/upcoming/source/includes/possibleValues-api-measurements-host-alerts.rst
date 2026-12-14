@@ -158,8 +158,6 @@ Host Measurements
      - Average execution time in milliseconds per read, write, or
        command operation during a selected time period.
 
-       *Available to hosts running MongoDB 3.4 or later.*
-
    * - - ``RESTARTS_IN_LAST_HOUR``
 
      - Number of times the host restarted within the previous hour.

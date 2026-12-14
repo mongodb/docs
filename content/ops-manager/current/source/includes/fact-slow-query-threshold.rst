@@ -19,9 +19,8 @@ command or the :method:`db.setProfilingLevel() <db.setProfilingLevel>`
         slowms: 200
       })
 
-If you are running MongoDB 3.6 or later, you can customize the
-percentage of slow queries in your logs used by the Performance Advisor
-by specifying the ``sampleRate`` parameter.
+You can customize the percentage of slow queries in your logs used by
+the Performance Advisor by specifying the ``sampleRate`` parameter.
 
 .. example::
 
