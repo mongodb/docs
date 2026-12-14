@@ -596,6 +596,7 @@ const tocData: TocItem[] = [
             label: 'TCMalloc Performance',
             contentSite: 'docs',
             url: '/docs/:version/administration/tcmalloc-performance',
+            versions: { excludes: manualVersions.before('v8.0') },
             collapsible: true,
             items: [
               {
@@ -674,16 +675,19 @@ const tocData: TocItem[] = [
                 label: 'auditConfig',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/cluster-parameters/auditConfig',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'changeStreamOptions',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/cluster-parameters/changeStreamOptions',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'defaultMaxTimeMS',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/cluster-parameters/defaultMaxTimeMS',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'fleDisableSubstringPreviewParameterLimits',
@@ -778,21 +782,25 @@ const tocData: TocItem[] = [
                 label: 'Start with Sharded Clusters',
                 contentSite: 'docs',
                 url: '/docs/:version/core/sharding-start-with-sharding',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'Manage Unsharded Collections',
                 contentSite: 'docs',
                 url: '/docs/:version/core/sharding-manage-unsharded-collections',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'Distribute Collection Data',
                 contentSite: 'docs',
                 url: '/docs/:version/core/sharding-distribute-collection-data',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'Consolidate Collection Data',
                 contentSite: 'docs',
                 url: '/docs/:version/core/sharding-consolidate-collection-data',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
             ],
           },
@@ -839,6 +847,7 @@ const tocData: TocItem[] = [
                   'Convert a Replica Set to a Sharded Cluster with an Embedded Config Server',
                 contentSite: 'docs',
                 url: '/docs/:version/tutorial/convert-replica-set-to-embedded-config-server',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
             ],
           },
@@ -952,6 +961,7 @@ const tocData: TocItem[] = [
                 label: 'CollectionAuxiliaryMetadataMismatch',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/inconsistency-type/CollectionAuxiliaryMetadataMismatch',
+                versions: { excludes: manualVersions.before('v8.3') },
               },
               {
                 label: 'CollectionOptionsMismatch',
@@ -1007,6 +1017,7 @@ const tocData: TocItem[] = [
                 label: 'MissingLocalCollection',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/inconsistency-type/MissingLocalCollection',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'MissingRoutingTable',
@@ -1022,6 +1033,7 @@ const tocData: TocItem[] = [
                 label: 'RangeDeletionMissingShardKeyIndex',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/inconsistency-type/RangeDeletionMissingShardKeyIndex',
+                versions: { excludes: manualVersions.before('v8.3') },
               },
               {
                 label: 'RoutingTableMissingMaxKey',
@@ -1070,11 +1082,13 @@ const tocData: TocItem[] = [
                 label: 'TrackedUnshardedCollectionHasInvalidKey',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/inconsistency-type/TrackedUnshardedCollectionHasInvalidKey',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'TrackedUnshardedCollectionHasMultipleChunks',
                 contentSite: 'docs',
                 url: '/docs/:version/reference/inconsistency-type/TrackedUnshardedCollectionHasMultipleChunks',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
               {
                 label: 'ZonesRangeOverlap',
@@ -1570,6 +1584,7 @@ const tocData: TocItem[] = [
                 label: 'LDAP Alternatives',
                 contentSite: 'docs',
                 url: '/docs/:version/core/LDAP-deprecation',
+                versions: { excludes: manualVersions.before('v8.0') },
               },
             ],
           },

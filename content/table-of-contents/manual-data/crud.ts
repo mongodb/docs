@@ -212,6 +212,7 @@ const tocData: TocItem[] = [
             label: 'Block Slow Queries',
             contentSite: 'docs',
             url: '/docs/:version/tutorial/operation-rejection-filters',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'Troubleshoot Slow Queries',
@@ -229,6 +230,7 @@ const tocData: TocItem[] = [
         label: 'Query Shapes',
         contentSite: 'docs',
         url: '/docs/:version/core/query-shapes',
+        versions: { excludes: manualVersions.before('v8.0') },
       },
       {
         label: 'Cursors',

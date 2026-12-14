@@ -249,6 +249,7 @@ const tocData: TocItem[] = [
             label: 'abortMoveCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/abortMoveCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'abortReshardCollection',
@@ -265,6 +266,7 @@ const tocData: TocItem[] = [
             label: 'abortUnshardCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/abortUnshardCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'addShard',
@@ -393,6 +395,7 @@ const tocData: TocItem[] = [
             label: 'moveCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/moveCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'movePrimary',
@@ -506,6 +509,7 @@ const tocData: TocItem[] = [
             label: 'unshardCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/unshardCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'updateZoneKeyRange',
@@ -570,6 +574,7 @@ const tocData: TocItem[] = [
             label: 'autoCompact',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/autoCompact',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'cloneCollectionAsCapped',
@@ -705,6 +710,7 @@ const tocData: TocItem[] = [
             label: 'removeQuerySettings',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/removeQuerySettings',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'renameCollection',
@@ -750,6 +756,7 @@ const tocData: TocItem[] = [
             label: 'setQuerySettings',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/setQuerySettings',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'setUserWriteBlockMode',
@@ -1746,6 +1753,7 @@ const tocData: TocItem[] = [
             label: 'Mongo.bulkWrite',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/Mongo.bulkWrite',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'Bulk',
@@ -2070,6 +2078,7 @@ const tocData: TocItem[] = [
             label: 'sh.abortMoveCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.abortMoveCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'sh.abortReshardCollection',
@@ -2080,6 +2089,7 @@ const tocData: TocItem[] = [
             label: 'sh.abortUnshardCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.abortUnshardCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'sh.addShard',
@@ -2191,11 +2201,13 @@ const tocData: TocItem[] = [
             label: 'sh.isConfigShardEnabled',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.isConfigShardEnabled',
+            versions: { excludes: manualVersions.before('v8.3') },
           },
           {
             label: 'sh.listShards',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.listShards',
+            versions: { excludes: manualVersions.before('v8.3') },
           },
           {
             label: 'sh.moveChunk',
@@ -2206,6 +2218,7 @@ const tocData: TocItem[] = [
             label: 'sh.moveCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.moveCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'sh.moveRange',
@@ -2246,6 +2259,7 @@ const tocData: TocItem[] = [
             label: 'sh.shardAndDistributeCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.shardAndDistributeCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'sh.shardCollection',
@@ -2297,6 +2311,7 @@ const tocData: TocItem[] = [
             label: 'sh.unshardCollection',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/sh.unshardCollection',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'sh.updateZoneKeyRange',
@@ -2344,6 +2359,7 @@ const tocData: TocItem[] = [
             label: 'BSONRegExp',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/BSONRegExp',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'BulkWriteResult',
@@ -2441,6 +2457,7 @@ const tocData: TocItem[] = [
             label: 'Mongo.getURI',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/Mongo.getURI',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'Mongo.getWriteConcern',
@@ -2526,6 +2543,7 @@ const tocData: TocItem[] = [
             label: 'ClientEncryption.encryptExpression',
             contentSite: 'docs',
             url: '/docs/:version/reference/method/ClientEncryption.encryptExpression',
+            versions: { excludes: manualVersions.before('v8.3') },
           },
           {
             label: 'ClientEncryption.decrypt',
@@ -2622,6 +2640,7 @@ const tocData: TocItem[] = [
             label: 'bulkWrite',
             contentSite: 'docs',
             url: '/docs/:version/reference/command/bulkWrite',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: 'count',
@@ -2765,6 +2784,7 @@ const tocData: TocItem[] = [
             label: '$listClusterCatalog',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/listClusterCatalog',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: '$listLocalSessions',
@@ -2820,6 +2840,7 @@ const tocData: TocItem[] = [
             label: '$querySettings',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/querySettings',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: '$queryStats',
@@ -2838,6 +2859,7 @@ const tocData: TocItem[] = [
             label: '$rankFusion',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/rankFusion',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: '$redact',
@@ -4036,6 +4058,7 @@ const tocData: TocItem[] = [
             label: '$toUUID',
             contentSite: 'docs',
             url: '/docs/:version/reference/operator/aggregation/toUUID',
+            versions: { excludes: manualVersions.before('v8.0') },
           },
           {
             label: '$tsIncrement',
