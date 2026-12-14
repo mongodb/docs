@@ -41,7 +41,7 @@ describe('planSync', () => {
       sourceRoot,
       targetRoot,
       manifest: emptyManifest('es', 'src', null),
-      scope: 'voyageai',
+      scopes: ['voyageai'],
       mode: 'incremental',
     });
     expect(plan.translate.sort()).toEqual([
@@ -65,11 +65,11 @@ describe('planSync', () => {
       provider: 'openai',
       model: 'gpt-5.5',
     };
-    const incremental = planSync({ sourceRoot, targetRoot, manifest, scope: 'voyageai', mode: 'incremental' });
+    const incremental = planSync({ sourceRoot, targetRoot, manifest, scopes: ['voyageai'], mode: 'incremental' });
     expect(incremental.unchanged).toEqual(['content-mdx/voyageai/index.mdx']);
     expect(incremental.translate).toEqual(['content-mdx/voyageai/_references.json']);
 
-    const full = planSync({ sourceRoot, targetRoot, manifest, scope: 'voyageai', mode: 'full' });
+    const full = planSync({ sourceRoot, targetRoot, manifest, scopes: ['voyageai'], mode: 'full' });
     expect(full.translate.sort()).toEqual([
       'content-mdx/voyageai/_references.json',
       'content-mdx/voyageai/index.mdx',
@@ -82,10 +82,73 @@ describe('planSync', () => {
     fs.rmSync(path.join(sourceRoot, 'content-mdx'), { recursive: true });
     const manifest = emptyManifest('es', 'src', null);
     expect(() =>
-      planSync({ sourceRoot, targetRoot, manifest, scope: null, mode: 'incremental' }),
+      planSync({ sourceRoot, targetRoot, manifest, scopes: [], mode: 'incremental' }),
     ).toThrow(/Source path does not exist/);
     expect(() =>
-      planSync({ sourceRoot, targetRoot, manifest, scope: 'voyageai', mode: 'incremental' }),
+      planSync({ sourceRoot, targetRoot, manifest, scopes: ['voyageai'], mode: 'incremental' }),
+    ).toThrow(/Source path does not exist/);
+  });
+
+  it('fails when a scope is in neither the source nor the target', () => {
+    const { sourceRoot, targetRoot } = fixture();
+    const manifest = emptyManifest('es', 'src', null);
+    expect(() =>
+      planSync({ sourceRoot, targetRoot, manifest, scopes: ['voyagai'], mode: 'incremental' }),
+    ).toThrow(/Scope "voyagai" is in neither the source nor the target/);
+    expect(() =>
+      planSync({ sourceRoot, targetRoot, manifest, scopes: ['voyageai', 'voyagai'], mode: 'incremental' }),
+    ).toThrow(/Scope "voyagai"/);
+  });
+
+  it('plans the union of several scopes and removes orphans only inside them', () => {
+    const { sourceRoot, targetRoot } = fixture();
+    fs.mkdirSync(path.join(targetRoot, 'content-mdx/atlas'), { recursive: true });
+    fs.writeFileSync(path.join(targetRoot, 'content-mdx/atlas/untouched.mdx'), '# Not in scope');
+    const plan = planSync({
+      sourceRoot,
+      targetRoot,
+      manifest: emptyManifest('es', 'src', null),
+      scopes: ['voyageai', 'other'],
+      mode: 'incremental',
+    });
+    expect(plan.translate).toEqual([
+      'content-mdx/other/index.mdx',
+      'content-mdx/voyageai/_references.json',
+      'content-mdx/voyageai/index.mdx',
+    ]);
+    expect(plan.remove).toEqual(['content-mdx/voyageai/gone.mdx']);
+  });
+
+  it('plans a file once when scopes overlap', () => {
+    const { sourceRoot, targetRoot } = fixture();
+    const plan = planSync({
+      sourceRoot,
+      targetRoot,
+      manifest: emptyManifest('es', 'src', null),
+      scopes: ['voyageai', 'voyageai/images'],
+      mode: 'incremental',
+    });
+    expect(plan.translate).toEqual([
+      'content-mdx/voyageai/_references.json',
+      'content-mdx/voyageai/index.mdx',
+    ]);
+    expect(plan.copy).toEqual([
+      'content-mdx/voyageai/_site.json',
+      'content-mdx/voyageai/images/a.png',
+    ]);
+  });
+
+  it('refuses to plan when any one scope is missing from the source but present in the target', () => {
+    const { sourceRoot, targetRoot } = fixture();
+    fs.rmSync(path.join(sourceRoot, 'content-mdx/voyageai'), { recursive: true });
+    expect(() =>
+      planSync({
+        sourceRoot,
+        targetRoot,
+        manifest: emptyManifest('es', 'src', null),
+        scopes: ['other', 'voyageai'],
+        mode: 'incremental',
+      }),
     ).toThrow(/Source path does not exist/);
   });
 });

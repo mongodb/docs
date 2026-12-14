@@ -58,6 +58,22 @@ export function validateScope(scope: string): string {
 }
 
 /**
+ * Splits a comma-separated `--scope` value. A blank value means the whole
+ * tree, but a value made only of commas is rejected, since it is more likely a
+ * typo than a request for everything.
+ */
+export function parseScopes(raw: string): string[] {
+  if (raw.trim() === '') return [];
+  const scopes = raw
+    .split(',')
+    .map((scope) => scope.trim())
+    .filter((scope) => scope !== '')
+    .map(validateScope);
+  if (scopes.length === 0) throw new Error(`--scope has no scopes in it; got "${raw}"`);
+  return [...new Set(scopes)];
+}
+
+/**
  * No defaults for `--backend` or `--model`: the model name selects the backend
  * and the backend supplies its default model. A default here overrides that
  * routing, which is how a `claude-*` model ended up on the OpenAI path.
@@ -72,12 +88,11 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
   if (modeRaw !== 'incremental' && modeRaw !== 'full') {
     throw new Error(`--mode must be incremental or full; got "${modeRaw}"`);
   }
-  const scope = validateScope(str(flags, 'scope', 'voyageai'));
   return {
     sourceRoot: str(flags, 'source', ''),
     targetRoot: str(flags, 'target', ''),
     locale: str(flags, 'locale', 'es'),
-    scope: scope === '' ? null : scope,
+    scopes: parseScopes(str(flags, 'scope', 'voyageai')),
     mode: modeRaw,
     ...(backendRaw === undefined ? {} : { backend: backendRaw as BackendName }),
     ...(model === undefined ? {} : { model }),

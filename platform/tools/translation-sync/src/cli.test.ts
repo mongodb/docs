@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, parseArgs, syncOptions, validateScope } from './cli.js';
+import { main, parseArgs, parseScopes, syncOptions, validateScope } from './cli.js';
 import { TOC_PATH } from './toc.js';
 
 describe('parseArgs', () => {
@@ -35,6 +35,33 @@ describe('validateScope', () => {
   });
 });
 
+describe('parseScopes', () => {
+  it('splits a comma-separated list and trims each scope', () => {
+    expect(parseScopes('compass, drivers ,voyageai')).toEqual(['compass', 'drivers', 'voyageai']);
+    expect(parseScopes('manual/manual/administration,manual/v8.3')).toEqual([
+      'manual/manual/administration',
+      'manual/v8.3',
+    ]);
+  });
+
+  it('treats a blank value as the whole tree', () => {
+    expect(parseScopes('')).toEqual([]);
+    expect(parseScopes('  ')).toEqual([]);
+  });
+
+  it('drops duplicates and empty entries', () => {
+    expect(parseScopes('atlas,,atlas, compass,')).toEqual(['atlas', 'compass']);
+  });
+
+  it('rejects a value made only of commas instead of syncing everything', () => {
+    expect(() => parseScopes(',')).toThrow(/no scopes/);
+  });
+
+  it('validates every scope in the list', () => {
+    expect(() => parseScopes('atlas,../secrets')).toThrow(/relative path/);
+  });
+});
+
 describe('syncOptions', () => {
   const base = { source: '/src', target: '/dst' };
 
@@ -60,6 +87,15 @@ describe('syncOptions', () => {
 
   it('keeps an explicit backend', () => {
     expect(syncOptions({ ...base, backend: 'stub' }).backend).toBe('stub');
+  });
+
+  it('defaults the scope to voyageai and parses a list', () => {
+    expect(syncOptions(base).scopes).toEqual(['voyageai']);
+    expect(syncOptions({ ...base, scope: 'compass,drivers' }).scopes).toEqual(['compass', 'drivers']);
+  });
+
+  it('treats an empty scope as the whole tree', () => {
+    expect(syncOptions({ ...base, scope: '' }).scopes).toEqual([]);
   });
 
   it('rejects an unknown backend', () => {

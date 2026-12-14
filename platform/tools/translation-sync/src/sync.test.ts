@@ -35,7 +35,7 @@ const opts = (f: ReturnType<typeof fixture>) => ({
   sourceRoot: f.sourceRoot,
   targetRoot: f.targetRoot,
   locale: 'es',
-  scope: 'voyageai',
+  scopes: ['voyageai'],
   mode: 'incremental' as const,
   backend: BackendName.Stub,
   sourceRepository: '10gen/docs-mdx-en-us',
@@ -173,6 +173,28 @@ describe('runSync', () => {
 
     const after = readManifest(manifestPath, emptyManifest('es', 'x', null));
     expect(after.files['content-mdx/atlas/index.mdx']).toBeDefined();
+  });
+
+  it('syncs several scopes in one run and records each in the manifest', async () => {
+    const f = fixture();
+    fs.mkdirSync(path.join(f.sourceRoot, 'content-mdx/atlas'), { recursive: true });
+    fs.writeFileSync(path.join(f.sourceRoot, 'content-mdx/atlas/index.mdx'), '# Atlas');
+    fs.mkdirSync(path.join(f.sourceRoot, 'content-mdx/search'), { recursive: true });
+    fs.writeFileSync(path.join(f.sourceRoot, 'content-mdx/search/index.mdx'), '# Search');
+
+    const summary = await runSync({ ...opts(f), scopes: ['voyageai', 'atlas'] }, { translateFn: esFn });
+
+    expect(summary.translated.sort()).toEqual([
+      'content-mdx/atlas/index.mdx',
+      'content-mdx/voyageai/_references.json',
+      'content-mdx/voyageai/index.mdx',
+    ]);
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    expect(Object.keys(manifest.files)).not.toContain('content-mdx/search/index.mdx');
+    expect(manifest.files['content-mdx/atlas/index.mdx']).toBeDefined();
   });
 
   it('does not call translateMdxFile when a translateFn is injected', async () => {

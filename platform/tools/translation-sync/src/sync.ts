@@ -51,7 +51,8 @@ export interface SyncOptions {
   sourceRoot: string;
   targetRoot: string;
   locale: string;
-  scope: string | null;
+  /** Directories under content-mdx/ to sync; empty means the whole tree. */
+  scopes: string[];
   mode: 'incremental' | 'full';
   /** Explicit backend. When absent, the model name selects it. */
   backend?: BackendName;
@@ -88,7 +89,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     sourceRoot: options.sourceRoot,
     targetRoot: options.targetRoot,
     manifest,
-    scope: options.scope,
+    scopes: options.scopes,
     mode: options.mode,
   });
 

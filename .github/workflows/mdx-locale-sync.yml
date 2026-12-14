@@ -11,7 +11,7 @@ on:
         type: string
         default: es
       scope:
-        description: 'Content path under content-mdx/ (blank = all)'
+        description: 'Content paths under content-mdx/, comma-separated (blank = all)'
         type: string
         default: voyageai
       mode:
@@ -162,13 +162,28 @@ jobs:
             --source-commit "$SOURCE_COMMIT" \
             ${{ inputs.dry_run == true && '--dry-run' || '' }}
 
+      # Installation tokens expire after an hour, and a long sync outlives the
+      # one minted at the start, so mint a fresh one for the push.
+      - name: Mint push token
+        if: inputs.dry_run != true
+        id: push-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
+          owner: 10gen
+          repositories: ${{ steps.target.outputs.repo_name }}
+
       - name: Commit and push
         if: inputs.dry_run != true
         env:
           LOCALE: ${{ inputs.locale }}
+          TOKEN: ${{ steps.push-token.outputs.token }}
+          TARGET_REPO: ${{ steps.target.outputs.repo }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/target"
+          git remote set-url origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
           git add -A
           if git diff --cached --quiet; then
             echo "Locale mirror already up to date"

@@ -29,10 +29,11 @@ translated; `refs` and the rest of the file are preserved.
 
 In `incremental` mode (the default) only files whose source SHA-256 changed
 since the last run are translated. `--mode full` translates every file in
-scope regardless of hash. `--scope` limits both trees to one directory under
-`content-mdx/` (for example `voyageai` or `atlas`); pass `--scope ""` to sync
-the whole `content-mdx/` tree. A scoped run preserves the manifest entries of
-paths outside its scope.
+scope regardless of hash. `--scope` limits both trees to one or more
+directories under `content-mdx/` (for example `voyageai` or `atlas`). Pass
+several as a comma-separated list (`--scope compass,drivers`), or `--scope ""`
+to sync the whole `content-mdx/` tree. A scoped run preserves the manifest
+entries of paths outside its scope.
 
 ## The manifest
 
@@ -146,7 +147,7 @@ Flags:
 | `--source` | Yes | — | Root of the English source clone (the repo that contains `content-mdx/`). |
 | `--target` | Yes | — | Root of the locale mirror clone. The manifest is written here. |
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
-| `--scope` | No | `voyageai` | Directory under `content-mdx/` to sync, or `""` for the whole tree. The TOC is synced regardless. |
+| `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. The TOC is synced regardless. |
 | `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
 | `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. Pass it explicitly to use `aws-translate` or `stub`, or to force a model onto a different wire path. |
 | `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `aws-translate` and `stub`, which record no model in the manifest. |
