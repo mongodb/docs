@@ -146,12 +146,13 @@ the export destination.
 
 {+service+} can drop log entries in these cases:
 
-- **High log volume.** If your cluster writes logs faster than
-  {+service+} can collect and forward them, {+service+} can drop
-  log entries. Verbose logging, high-throughput workloads, and database
-  auditing on busy clusters make this more likely. To reduce audit log
-  volume, :ref:`configure a custom auditing filter
-  <auditing-custom-filter>`.
+- **High log volume and log rotation.** If your cluster writes logs
+  faster than {+service+} can collect and forward them, {+service+}
+  can drop log entries. If high log volume causes {+service+} to
+  rotate logs before collecting them, those log entries are lost.
+  Verbose logging, high-throughput workloads, and database auditing on
+  busy clusters make this more likely. To reduce audit log volume,
+  :ref:`configure a custom auditing filter <auditing-custom-filter>`.
 
 - **Limited cluster resources.** A cluster that is low on network
   capacity can drop log entries. If you see gaps, consider
@@ -161,9 +162,6 @@ the export destination.
   exceed 1 MB. These log entries aren't available for download or log
   export. This can affect database audit entries for very large
   operations.
-
-- **Log rotation.** If {+service+} rotates logs before collecting
-  them, those log entries are lost.
 
 :ref:`Narrow your audit filter <enable-auditing-atlas>` to audit only
 the users, roles, and actions that you need, or
@@ -178,26 +176,86 @@ captures the events that you need for compliance.
 Monitoring and Alerts
 ~~~~~~~~~~~~~~~~~~~~~
 
-{+service+} provides :ref:`default alerts <default-alert-settings>`
-that automatically send email notifications to :authrole:`Project Owner`
-users when:
+{+service+} logs the following events to the
+:ref:`Project Activity Feed <activity-feed>`. Delivery and DLQ events
+describe log delivery to your external sink. Dropped-record events
+describe log entries that {+service+} drops on a host before export.
 
-- Log export encounters non-retryable errors (logs queued in DLQ).
-- Log export fails after multiple retry attempts (logs queued in DLQ).
-- Log export replay fails to deliver log entries.
+.. list-table::
+   :header-rows: 1
+   :widths: 30 10 20 40
 
-These alerts are informational, which means they appear only in the
-:ref:`Project Activity Feed <activity-feed>` and don't appear on the
+   * - Event
+     - Severity
+     - Alert behavior
+     - Meaning
+
+   * - Log export encounters non-retryable errors
+     - Info
+     - Default alert
+     - {+service+} couldn't deliver logs to the external sink and
+       queued them in the DLQ.
+
+   * - Log export fails after multiple retry attempts
+     - Info
+     - Default alert
+     - {+service+} exhausted its retry attempts and queued the logs in
+       the DLQ.
+
+   * - Log export replay fails to deliver log entries
+     - Info
+     - Default alert
+     - {+service+} couldn't deliver queued logs during automatic
+       replay.
+
+   * - Log export recovered (queued logs ready to resume)
+     - Info
+     - Activity Feed only
+     - Queued logs are ready to resume sending.
+
+   * - Log export recovered (queued logs now being sent)
+     - Info
+     - Activity Feed only
+     - {+service+} started sending queued logs to the external sink.
+
+   * - All queued logs delivered
+     - Info
+     - Activity Feed only
+     - {+service+} delivered all queued logs to the external sink.
+
+   * - Log records are dropping on this host before collection and
+       cannot be recovered or exported.
+     - Warning
+     - Opt-in alert
+     - {+service+} dropped log entries on this host before it could
+       export them.
+
+   * - Log records stopped dropping on this host during log collection.
+     - Info
+     - Opt-in alert
+     - No new entries have been dropped on this host for 15 minutes.
+
+Default alerts send email notifications to :authrole:`Project Owner`
+users. Informational alerts don't appear on the
 :guilabel:`Open Alerts` or :guilabel:`Closed Alerts` tabs of the
-:guilabel:`Project Alerts` page. To learn more about the
-informational alert lifecycle, see :ref:`alerts-workflow`.
+:guilabel:`Project Alerts` page. To receive notifications for opt-in
+alerts, configure them in your project's alert settings. To learn more
+about the informational alert lifecycle, see :ref:`alerts-workflow`.
 
-Additionally, the :ref:`Project Activity Feed <activity-feed>` logs
-the following informational events:
+For the dropped-record alerts, you can filter hosts by
+:guilabel:`Hostname and port`, :guilabel:`Replica set`,
+:guilabel:`Atlas node type`, and host type. Filtering by
+:guilabel:`Hostname` or :guilabel:`Port` alone doesn't work.
 
-- Log export recovered (queued logs ready to resume).
-- Log export recovered (queued logs now being sent).
-- All queued logs delivered.
+The dropped-record events don't cover the following conditions:
+
+- Log entries lost before {+service+} collects them, including entries
+  over 1 MB and entries lost to log rotation during high log volume.
+  These losses don't trigger an event. For more information, see
+  :ref:`Risk of Dropped Log Entries <export-logs-dropped-logs>`.
+- A host that stops reporting while it is dropping records. The
+  stopped event arrives only after the host reports again and doesn't
+  confirm that the host has recovered.
 
 You can customize alert recipients and notification methods in your
 project's alert settings. For details, see

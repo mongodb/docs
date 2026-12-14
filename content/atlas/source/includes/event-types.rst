@@ -1,4 +1,4 @@
-.. Last updated: December 04, 2026 at 04:29 PM EST
+.. Last updated: December 10, 2026 at 10:42 AM EST
 
 .. list-table::
    :header-rows: 1
@@ -3404,6 +3404,12 @@
        Host is exposed to the public Internet
      - yes
 
+   * - ``HOST_EXTERNAL_LOG_SINK_DROPPING_RECORDS``
+     - .. _atlas_event_host_external_log_sink_dropping_records:
+
+       Log records are dropping on this host before collection and cannot be recovered or exported.
+     - yes
+
    * - ``HOST_EXTERNAL_LOG_SINK_EXPORT_DOWN``
      - .. _atlas_event_host_external_log_sink_export_down:
 
@@ -3415,6 +3421,12 @@
 
        Log export has resumed on this host
      - no
+
+   * - ``HOST_EXTERNAL_LOG_SINK_STOPPED_DROPPING_RECORDS``
+     - .. _atlas_event_host_external_log_sink_stopped_dropping_records:
+
+       Log records stopped dropping on this host during log collection.
+     - yes
 
    * - ``HOST_HAS_INDEX_SUGGESTIONS``
      - .. _atlas_event_host_has_index_suggestions:
