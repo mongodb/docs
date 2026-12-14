@@ -44,8 +44,8 @@ General
 
 - The ``state.stateSize`` of a stream processor can't exceed 80% of
   the RAM available for its pod. For example, the maximum size of a
-  stream processor in the ``SP30`` tier, which has 8GB of RAM, is
-  6.4GB. If the ``state.stateSize`` of any of your stream processors
+  stream processor in the ``SP30`` tier, which has 8 GB of RAM, is
+  6.4 GB. If the ``state.stateSize`` of any of your stream processors
   is approaching 80% of its available RAM, consider stopping the
   processor and restarting it on a higher tier. If your stream
   processor already runs at the maximum tier enabled for your
@@ -208,3 +208,49 @@ Workspace Private Endpoints
   <atlas-sp-manage-workspace-private-endpoint>` on |aws| only.
   {+atlas-sp+} doesn't support workspace private endpoints on
   |azure| or |gcp|.
+
+.. _atlas-sp-smv-limitations:
+
+Streaming Materialized Views
+----------------------------
+
+- A :ref:`streaming materialized view <atlas-sp-materialized-views>`
+  supports only {+service+} collections as the source and the sink.
+
+- If the source of a streaming materialized view is a sharded
+  collection, the ``_id`` field must be unique across all of the shards
+  in the cluster. To learn more, see :ref:`Sharded Clusters and Unique
+  Indexes <sharded-clusters-unique-indexes>`.
+
+- A streaming materialized view supports only the :group:`$sum`,
+  :group:`$avg`, and :group:`$count` accumulators in a
+  :pipeline:`$group` stage. {+atlas-sp+} stores the group state in
+  memory. The combined state of all ``$group`` stages can use up to
+  1 GB. The state can't exceed 80% of the memory limit of the
+  processor tier.
+
+- A streaming materialized view requires deterministic expressions in
+  the ``_id`` of a :pipeline:`$group` stage, the input to an
+  accumulator, and the predicate of a :pipeline:`$match` stage.
+  {+atlas-sp+} validates the expressions when you create the processor
+  and treats :pipeline:`$https` and :pipeline:`$externalFunction` as
+  non-deterministic. If your endpoint is deterministic and stable, set
+  ``skipDeterminismValidation`` to ``true`` in the ``materialize``
+  option. If you skip validation, {+atlas-sp+} no longer guarantees
+  that the view is correct.
+
+- A streaming materialized view supports only the ``frozen`` mode of
+  the :pipeline:`$lookup` stage.
+
+- No stage in a streaming materialized view can change the ``_id``
+  field of a document.
+
+- A streaming materialized view doesn't support a dead letter queue.
+  If {+atlas-sp+} can't process an event, the processor fails.
+
+- A streaming materialized view doesn't support regional failover, the
+  :method:`sp.process()` method, or checkpoint options when you start
+  or modify the processor. A modification can change only the tier.
+
+- {+atlas-sp+} doesn't detect writes to the sink collection from other
+  clients. External writes void the correctness guarantees of the view.

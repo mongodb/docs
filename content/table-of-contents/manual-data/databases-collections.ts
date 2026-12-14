@@ -40,6 +40,11 @@ const tocData: TocItem[] = [
     url: '/docs/:version/core/materialized-views',
   },
   {
+    label: 'Streaming Materialized Views',
+    contentSite: 'docs',
+    url: '/docs/atlas/atlas-stream-processing/streaming-materialized-views',
+  },
+  {
     label: 'Capped Collections',
     contentSite: 'docs',
     url: '/docs/:version/core/capped-collections',

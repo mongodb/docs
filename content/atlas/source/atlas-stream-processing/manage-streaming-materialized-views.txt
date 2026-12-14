@@ -1,0 +1,338 @@
+.. _atlas-sp-smv-manage:
+
+===================================
+Manage Streaming Materialized Views
+===================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :keywords: stream processing, materialized view, sp.listStreamProcessors, drop, recover, atlas administration api, code example
+   :description: Learn how to start, stop, drop, list, and recover streaming materialized views in Atlas Stream Processing with mongosh or the Atlas Administration API.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. note:: Private Preview
+
+   Streaming materialized views are available as a Private Preview
+   feature. The feature and the corresponding documentation might
+   change at any time during the Preview period. To learn more, see
+   `Preview Features <https://www.mongodb.com/docs/preview-features/>`__.
+
+This page describes how to create, start, stop, drop, list, and
+recover a streaming materialized view. A streaming materialized view is a type of
+stream processor, so the methods and endpoints for
+:ref:`stream processors <atlas-sp-manage-processor>` also apply. This
+page covers the differences that are specific to streaming materialized
+views.
+
+.. composable-tutorial::
+   :options: interface
+   :defaults: mongosh
+
+   Prerequisites
+   -------------
+
+   To create and manage a streaming materialized view, you must have:
+
+   - A :ref:`{+spw+} <atlas-sp-manage-spi>`
+   - A database user with the :atlasrole:`atlasAdmin` role to create
+     and run stream processors
+   - An |service| {+cluster+} with :ref:`pre- and post-images
+     <change-stream-pre-post-images>` enabled on the source collection
+
+   Your {+spw+} must also have an |service| connection to the cluster
+   that holds the source data. To add a connection, see
+   :ref:`atlas-sp-manage-connections`.
+
+   Considerations
+   --------------
+
+   .. include:: /includes/atlas-stream-processing/manage-processor-name-considerations.rst
+
+   .. _atlas-sp-smv-manage-create:
+
+   Create a Streaming Materialized View
+   ------------------------------------
+
+   You declare the source and sink of a streaming materialized view in
+   the ``materialize`` option. Unlike a regular stream processor, a
+   streaming materialized view doesn't support a dead letter queue or
+   failover.
+
+   .. selected-content::
+      :selections: mongosh
+
+      Use the :method:`sp.createStreamProcessor()` method with the
+      ``materialize`` option to create a streaming materialized view.
+      The method has the following syntax:
+
+      .. code-block:: javascript
+         :copyable: false
+
+         sp.createStreamProcessor(<name>, <pipeline>, <options>)
+
+      For example, to create a streaming materialized view named
+      ``streamingMaterializedView``, run the following command:
+
+      .. code-block:: javascript
+         :copyable: true
+
+         sp.createStreamProcessor(
+           "streamingMaterializedView",
+           [ { $match: { <field>: <value> } } ],
+           {
+             materialize: {
+               source: { connectionName: "<connection-name>", db: "<db>", coll: "<coll>" },
+               sink: { connectionName: "<connection-name>", db: "<db>", coll: "<coll>" }
+             }
+           }
+         )
+
+      To follow a complete tutorial that creates a streaming
+      materialized view, see :ref:`atlas-sp-smv-create`.
+
+   .. selected-content::
+      :selections: atlas-api
+
+      Use the {+atlas-admin-api+}
+      :oas-bump-atlas-op:`Create One Stream Processor
+      <creategroupstreamprocessor>` endpoint. Specify the source and
+      sink in the ``options.materialize`` field of the request body.
+
+   Start a Streaming Materialized View
+   -----------------------------------
+
+   When you start a new view, {+atlas-sp+} loads the existing documents
+   from the source collection and then reads the change stream. The
+   sink collection must be empty.
+
+   Unlike a regular stream processor, you can't start a streaming
+   materialized view from a checkpoint or from a specific point in the
+   source, because {+atlas-sp+} manages replay and recovery for the
+   view. Therefore, you can't set checkpoint options such as
+   ``clearCheckpoints``, ``resumeFromCheckpoint``, ``startAfter``, or
+   ``startAtOperationTime``.
+
+   .. selected-content::
+      :selections: mongosh
+
+      Use the :method:`sp.processor.start()` method to start a
+      streaming materialized view. The method has the following syntax:
+
+      .. code-block:: javascript
+         :copyable: false
+
+         sp.processor.start(<options>)
+
+      For example, to start a streaming materialized view named
+      ``streamingMaterializedView``, run the following command:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            sp.streamingMaterializedView.start()
+
+         .. output::
+            :language: javascript
+
+            { "ok" : 1 }
+
+   .. selected-content::
+      :selections: atlas-api
+
+      Use the {+atlas-admin-api+}
+      :oas-bump-atlas-op:`Start One Stream Processor with Options
+      <startgroupstreamprocessorwith>` endpoint.
+
+   Stop a Streaming Materialized View
+   ----------------------------------
+
+   While the processor is stopped, the view doesn't reflect changes to
+   the source collection.
+
+   .. selected-content::
+      :selections: mongosh
+
+      Use the :method:`sp.processor.stop()` method to stop a streaming
+      materialized view. The method has the following syntax:
+
+      .. code-block:: javascript
+         :copyable: false
+
+         sp.processor.stop(<options>)
+
+      For example, to stop a streaming materialized view named
+      ``streamingMaterializedView``, run the following command:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            sp.streamingMaterializedView.stop()
+
+         .. output::
+            :language: javascript
+
+            { "ok" : 1 }
+
+   .. selected-content::
+      :selections: atlas-api
+
+      Use the {+atlas-admin-api+}
+      :oas-bump-atlas-op:`Stop One Stream Processor
+      <stopgroupstreamprocessor>` endpoint.
+
+   .. _atlas-sp-smv-manage-drop:
+
+   Drop a Streaming Materialized View
+   ----------------------------------
+
+   Dropping a streaming materialized view deletes the stream
+   processor. The source collection and the sink collection remain in
+   place, and you can query or drop the sink collection yourself.
+
+   .. selected-content::
+      :selections: mongosh
+
+      Use the :method:`sp.processor.drop()` method to drop a streaming
+      materialized view. The method has the following syntax:
+
+      .. code-block:: javascript
+         :copyable: false
+
+         sp.processor.drop(<options>)
+
+      For example, to drop a streaming materialized view named
+      ``streamingMaterializedView``, run the following command:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            sp.streamingMaterializedView.drop()
+
+         .. output::
+            :language: javascript
+
+            { "ok" : 1 }
+
+   .. selected-content::
+      :selections: atlas-api
+
+      Use the {+atlas-admin-api+}
+      :oas-bump-atlas-op:`Delete One Stream Processor
+      <deletegroupstreamprocessor>` endpoint.
+
+   List Streaming Materialized Views
+   ---------------------------------
+
+   A streaming materialized view is a type of stream processor, so
+   listing stream processors returns both kinds unless you filter by
+   type.
+
+   .. selected-content::
+      :selections: mongosh
+
+      Use the :method:`sp.listStreamProcessors()` method and pass the
+      ``type`` field in the filter document. Set ``type`` to
+      ``materialize`` to return only streaming materialized views, or
+      to ``stream`` to return only regular stream processors. Any other
+      value returns an error. The method has the following syntax:
+
+      .. code-block:: javascript
+         :copyable: false
+
+         sp.listStreamProcessors(<filter>)
+
+      For example, to return only streaming materialized views, run
+      the following command:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            sp.listStreamProcessors({ type: "materialize" })
+
+         .. output::
+            :language: javascript
+            :visible: false
+
+            [
+              {
+                id: '<id>',
+                name: 'streamingMaterializedView',
+                lastModified: ISODate('2026-11-06T19:21:06.358Z'),
+                state: 'STARTED',
+                tier: 'SP10',
+                effectiveTier: 'SP10',
+                errorMsg: '',
+                pipeline: [...],
+                lastStateChange: ISODate('2026-11-06T19:24:11.674Z'),
+                materialize: {
+                  source: {...},
+                  sink: {...}
+                }
+              }
+            ]
+
+   .. selected-content::
+      :selections: atlas-api
+
+      Use the {+atlas-admin-api+}
+      :oas-bump-atlas-op:`List Stream Processors
+      <getgroupstreamprocessors>` endpoint. Set the ``type`` query
+      parameter to ``MATERIALIZE`` to return only streaming
+      materialized views, or to ``STREAMS`` to return only regular
+      stream processors.
+
+   Recover a Failed Streaming Materialized View
+   --------------------------------------------
+
+   If a streaming materialized view fails and no longer matches its
+   source, recreate the view. To learn what can cause a view to fail,
+   see :ref:`atlas-sp-materialized-views`.
+
+   .. procedure::
+      :style: normal
+
+      .. step:: Drop the stream processor.
+
+         To learn how, see :ref:`atlas-sp-smv-manage-drop`.
+
+      .. step:: Drop the sink collection.
+
+         To learn how, see :ref:`atlas-ui-drop-a-collection`.
+
+      .. step:: Recreate the view.
+
+         To learn how, see :ref:`atlas-sp-smv-manage-create`.
+
+Learn More
+----------
+
+- To learn how streaming materialized views work and which stages they
+  support, see :ref:`atlas-sp-materialized-views`.
+
+- To create a streaming materialized view, see
+  :ref:`atlas-sp-smv-create`.
+
+- To learn about the methods and endpoints that apply to all stream
+  processors, see :ref:`atlas-sp-manage-processor`.

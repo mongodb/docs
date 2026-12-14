@@ -1,0 +1,287 @@
+.. _atlas-sp-smv-create:
+
+===================================
+Create Streaming Materialized Views
+===================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :keywords: stream processing, materialized view, mongosh, sp.createStreamProcessor, code example
+   :description: Create a streaming materialized view in Atlas Stream Processing with mongosh that keeps a sink collection in sync with an aggregation pipeline over a source collection.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. note:: Private Preview
+
+   Streaming materialized views are available as a Private Preview
+   feature. The feature and the corresponding documentation might
+   change at any time during the Preview period. To learn more, see
+   `Preview Features <https://www.mongodb.com/docs/preview-features/>`__.
+
+This tutorial creates a streaming materialized view that maintains a
+count of completed sales by purchase method. The stream processor reads
+the change stream of the ``sample_supplies.sales`` collection and writes
+to the ``sample_supplies.sales_by_channel`` collection. To learn how
+streaming materialized views work and which stages they support, see
+:ref:`atlas-sp-materialized-views`.
+
+Before You Begin
+----------------
+
+Before you begin, you must have a
+:ref:`{+spw+} <atlas-sp-manage-spi>` with an {+service+} connection to
+the cluster that holds the source collection and an {+service+}
+connection to the cluster that holds the sink collection. To add a
+connection, see :ref:`atlas-sp-manage-connections`.
+
+Run the commands in this section against your source. To connect, see
+:ref:`connect-mongo-shell`.
+
+Prepare the Source
+~~~~~~~~~~~~~~~~~~
+
+.. procedure::
+   :style: normal
+
+   .. step:: Load the sample dataset.
+
+      This procedure uses the ``sales`` collection from the
+      :ref:`sample_supplies <sample-supplies>` dataset. To learn how to
+      load sample data, see :ref:`load-sample-data`.
+
+   .. step:: Add a status field to the sales collection.
+
+      Add a ``status`` field so the stream processor can detect
+      completed and returned sales. Run the following command against
+      the source:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            db.sales.updateMany(
+               { status: { $exists: false } },
+               { $set: { status: "completed" } }
+            )
+
+         .. output::
+            :language: javascript
+            :visible: false
+
+            {
+              acknowledged: true,
+              insertedId: null,
+              matchedCount: 5000,
+              modifiedCount: 5000,
+              upsertedCount: 0
+            }
+
+   .. step:: Enable change stream pre- and post-images.
+
+      Enable pre- and post-images on the source collection so that the
+      stream processor can compute the effect of each change. Run the
+      following command against the source:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            db.getSiblingDB("sample_supplies").runCommand({
+               collMod: "sales",
+               changeStreamPreAndPostImages: { enabled: true }
+            })
+
+         .. output::
+            :language: javascript
+            :visible: false
+
+            { ok: 1, ... }
+
+Procedure
+---------
+
+.. procedure::
+   :style: normal
+
+   .. step:: Connect to your {+spw+}.
+
+      Use the connection string that is associated with your {+spw+}
+      to connect with {+mongosh+}.
+
+      a. In the pane for your {+spw+}, click :guilabel:`Connect`.
+
+      #. In the :guilabel:`Connect to your workspace` dialog, select
+         the :guilabel:`Shell` tab.
+
+      #. Copy the connection string displayed in the dialog. It has
+         the following format, where ``<atlas-stream-processing-url>``
+         is the URL of your {+spw+} and ``<username>`` is the username
+         of a database user with the :atlasrole:`atlasAdmin` role:
+
+         .. code-block:: sh
+
+            mongosh "mongodb://<atlas-stream-processing-url>/"
+            --tls --authenticationDatabase admin --username <username>
+            --password <password>
+
+      #. Paste the connection string into your terminal and replace
+         the ``<password>`` placeholder with the credentials for the
+         user. Press Enter to connect to your {+spw+}.
+
+   .. step:: Create the streaming materialized view.
+
+      Use the :method:`sp.createStreamProcessor()` method to create a
+      streaming materialized view named ``sales_by_channel_mv``.
+      Replace ``<source-connection-name>`` and
+      ``<sink-connection-name>`` with the names of your {+service+}
+      connections to the source and sink:
+
+      .. code-block:: javascript
+         :copyable: true
+
+         sp.createStreamProcessor(
+           "sales_by_channel_mv",
+           [
+             { $match: { status: "completed" } },
+             {
+               $group: {
+                 _id: "$purchaseMethod",
+                 active_count: { $sum: 1 }
+               }
+             }
+           ],
+           {
+             materialize: {
+               source: {
+                 connectionName: "<source-connection-name>",
+                 db: "sample_supplies",
+                 coll: "sales"
+               },
+               sink: {
+                 connectionName: "<sink-connection-name>",
+                 db: "sample_supplies",
+                 coll: "sales_by_channel"
+               }
+             }
+           }
+         )
+
+   .. step:: Start the streaming materialized view.
+
+      Use the :method:`sp.processor.start()` method to start
+      ``sales_by_channel_mv``:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input::
+            :language: javascript
+
+            sp.sales_by_channel_mv.start()
+
+         .. output::
+            :language: javascript
+            :visible: false
+
+            { ok: 1 }
+
+      {+atlas-sp+} loads the existing documents from the ``sales``
+      collection and then follows the change stream.
+
+Verify the View Stays Current
+-----------------------------
+
+Run the commands in this section against your clusters. To connect, see
+:ref:`connect-mongo-shell`. Commands that change data run against the
+source. Commands that query the view run against the sink.
+
+To verify the streaming materialized view, run the following command on
+the sink:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input::
+      :language: javascript
+
+      db.sales_by_channel.find()
+
+   .. output::
+      :language: javascript
+      :visible: false
+
+      [
+        { _id: 'Phone', active_count: 596 },
+        { _id: 'In store', active_count: 2819 },
+        { _id: 'Online', active_count: 1585 }
+      ]
+
+The ``sales_by_channel`` collection now contains one document for each
+purchase method.
+
+To confirm that changes to the ``sales`` collection update
+``sales_by_channel``, run the following command against the source to
+insert a new completed online sale:
+
+.. code-block:: javascript
+
+   db.sales.insertOne({
+      saleDate: new Date(),
+      purchaseMethod: "Online",
+      status: "completed",
+      items: [],
+      customer: {},
+      couponUsed: false
+   })
+
+Run the following command against the sink. The processor increments
+the ``Online`` count:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input::
+      :language: javascript
+
+      db.sales_by_channel.find()
+
+   .. output::
+      :language: javascript
+      :emphasize-lines: 4
+
+      [
+        { _id: 'Phone', active_count: 596 },
+        { _id: 'In store', active_count: 2819 },
+        { _id: 'Online', active_count: 1586 }
+      ]
+
+Additional Information
+----------------------
+
+To learn more about the stages and concepts in this guide, see the
+following resources:
+
+- To learn about the sources, sink, and restrictions of a streaming
+  materialized view, see :ref:`atlas-sp-materialized-views`.
+
+- To start, stop, list, and recover a streaming materialized view, see
+  :ref:`atlas-sp-smv-manage`.
+
+- To learn how to create, start, stop, and monitor stream processors,
+  see :ref:`atlas-sp-manage-processor`.
+
+- To learn about the aggregation stages that {+atlas-sp+} supports, see
+  :ref:`atlas-sp-aggregation`.

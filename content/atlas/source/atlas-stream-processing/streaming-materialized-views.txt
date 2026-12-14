@@ -1,50 +1,55 @@
 .. _atlas-sp-materialized-views:
 
-==================================
-Build Streaming Materialized Views
-==================================
+=====================================
+Streaming Materialized Views Overview
+=====================================
 
 .. default-domain:: mongodb
 
 .. meta::
-   :keywords: stream processing, materialized view, aggregation, real time, code example
-   :description: Compare on-demand and streaming materialized views in Atlas Stream Processing, and build a streaming materialized view in the Atlas UI or mongosh that stays continuously current.
+   :keywords: stream processing, materialized view, aggregation, real time, incremental, sink, pipeline, code example
+   :description: Learn how Atlas Stream Processing streaming materialized views keep a collection in sync with an aggregation pipeline, including supported operations and failure conditions.
 
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 1
+   :depth: 2
    :class: singlecol
 
-.. facet::
-   :name: genre
-   :values: tutorial
+.. note:: Private Preview
 
-A streaming materialized view is a collection that an {+atlas-sp+}
-stream processor keeps current. To achieve this, a stream processor
-reads each change to a source collection, computes the effect of that
-change, and applies the result to the view. The view reflects the
-current state of the source data without a manual or scheduled refresh.
+   Streaming materialized views are available as a Private Preview
+   feature. The feature and the corresponding documentation might
+   change at any time during the Preview period. To learn more, see
+   `Preview Features <https://www.mongodb.com/docs/preview-features/>`__.
 
-Streaming materialized views suit workloads that read a computed result
-more often than the source data changes, such as dashboards, running
-totals, and open-item counts. The view updates as data arrives, so
-reads return current results with low latency.
+A streaming materialized view is a collection that {+atlas-sp+} keeps
+in sync with an aggregation pipeline over a source. You define the
+source, the sink, and the pipeline. {+atlas-sp+} applies each insert,
+update, and delete in the source to the view incrementally, without
+recomputing the full result. The view reflects the current state of the
+source data without a manual or scheduled refresh.
 
-Comparison With On-Demand Materialized Views
---------------------------------------------
+A streaming materialized view is a specific type of stream processor,
+and {+service+} bills it as a stream processor. To learn more about
+billing, see :ref:`stream-processing-costs`.
 
-MongoDB supports two approaches to materialized views: 
+Use Cases
+---------
 
-- An :manual:`on-demand materialized view </core/materialized-views/>`
-  stores the result of an aggregation pipeline that you run manually or
-  on a schedule. 
+Use a streaming materialized view when you need a current, precomputed
+result and running the aggregation at query time is too slow or too
+expensive. Common use cases include:
 
-- A streaming materialized view stores the result of a continuously
-  running {+atlas-sp+} stream processor.
+- Live dashboards and operational analytics
+- Running totals and cumulative counts
+- Enriching source data with static reference data
 
-Both approaches store computed results on disk and serve reads directly
-from the view. They differ in how and when the view updates.
+While :manual:`on-demand materialized views
+</core/materialized-views/>` store the result of an aggregation
+pipeline that you run manually or on a schedule, a streaming
+materialized view stores the result of a continuously running stream
+processor. The following table compares the two approaches:
 
 .. list-table::
    :header-rows: 1
@@ -58,10 +63,6 @@ from the view. They differ in how and when the view updates.
      - Manual or scheduled
      - Change-driven, continuous
 
-   * - Latency
-     - Minutes to days
-     - Sub-second to low-second
-
    * - Data freshness
      - Point-in-time snapshot
      - Perpetually synchronized
@@ -74,553 +75,142 @@ from the view. They differ in how and when the view updates.
      - Batch reporting, periodic aggregation
      - Live dashboards, operational analytics
 
-Traits of a Streaming Materialized View Processor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. _atlas-sp-smv-how-it-works:
 
-Maintaining a streaming materialized view is a pattern that you
-assemble from standard {+atlas-sp+} aggregation stages. A stream
-processor that implements this pattern can have the following traits:
+How Streaming Materialized Views Work
+-------------------------------------
 
-- **Reads a change stream source.** The :pipeline:`$source` stage reads
-  from the source collection with ``fullDocument`` and
-  ``fullDocumentBeforeChange`` set to ``required`` so that the pipeline
-  can compare the state of each document before and after a change.
+You define a streaming materialized view with a pipeline of
+transformation stages and a separate declaration of the source and the
+sink. {+atlas-sp+} manages both boundaries to keep the view correct, so
+the pipeline doesn't include a :pipeline:`$source`, :pipeline:`$merge`,
+or :pipeline:`$emit` stage.
 
-- **Computes a signed delta per event.** An :pipeline:`$addFields`
-  stage can use a ``$switch`` expression to assign a positive or
-  negative value to each insert, update, or delete based on how the
-  change affects the computed result.
+When you start a view, {+atlas-sp+} first loads the existing documents
+from the source, then follows new changes as they occur, propagating
+inserts, updates, and deletes to the view.
 
-- **Groups results in a window.** Because a stream processor operates on
-  an unbounded stream, every :pipeline:`$group` stage must run inside a
-  window stage. The windowed ``$group`` sums the deltas for each key
-  over the window interval. The window interval also acts as a refresh
-  interval for the view, so it determines how fresh the view is. The
-  smallest interval you can set is one millisecond.
+{+atlas-sp+} applies each change individually. If one transaction in
+the source modifies multiple documents, the view might briefly reflect
+some of those changes before others.
 
-- **Applies results additively.** The :pipeline:`$merge` stage can use a
-  ``whenMatched`` pipeline that adds each window's result to the running
-  total in the view rather than replacing it.
+After a failure, {+atlas-sp+} might replay changes that it already
+processed. Replayed changes don't affect the view. {+atlas-sp+} stores
+the sequence number of the latest change it writes to the sink in a
+separate internal collection in the reserved
+``__mdb_internal_stream_processing`` database. It updates this value in
+the same atomic operation as each write to the sink. When processing
+resumes, {+atlas-sp+} skips any change with a sequence number at or
+below the stored value. To learn more about internal databases, see
+:ref:`cloud-system-databases`.
 
-- **Ends in a sink stage.** A stream processor pipeline must end in a
-  sink stage. Use :pipeline:`$merge` to write to an {+service+}
-  collection.
+A retry might still write the same change to the sink more than once.
+This doesn't affect the view either, because each write replaces the
+full document for that ``_id`` with the same result.
 
-Only incremental aggregations translate to a streaming materialized
-view. Aggregations that require a full collection scan do not qualify.
+Source
+~~~~~~
 
-Behavior Differences to Consider
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The source is the collection whose changes {+atlas-sp+} applies to the
+view. To learn how to prepare a source, see :ref:`atlas-sp-smv-create`.
 
-A streaming materialized view behaves differently from a batch
-aggregation in ways that affect downstream consumers:
+Sink
+~~~~
 
-- **The view starts from zero.** By default, the processor doesn't read
-  pre-existing documents, so seed the view before you start the
-  processor or enable ``initialSync`` on the :pipeline:`$source` stage.
-
-- **Only source changes drive updates.** If the pipeline uses a
-  :pipeline:`$lookup` stage, later changes to the reference collection
-  do not update documents that the view already wrote.
-
-Create a Streaming Materialized View
-------------------------------------
-
-The following tutorial creates a streaming materialized view that
-maintains a count of completed sales by purchase method. The stream
-processor reads the change stream of the ``sample_supplies.sales``
-collection and writes to the ``sample_supplies.sales_by_channel``
+The sink merges on ``_id`` and holds one document for each unique
+``_id`` value. You can index and query the sink as you would any other
 collection.
 
-.. note::
+.. warning::
 
-   A stream processor can also read from a {+kafka+} topic and write to
-   {+iceberg+} tables on {+aws+} |s3|. To learn more, see
-   :ref:`atlas-sp-agg-source-syntax-kafka` and
-   :ref:`atlas-sp-agg-iceberg`.
+   {+atlas-sp+} doesn't detect or prevent writes that other clients
+   make to the sink. External writes void the correctness guarantees of
+   the view. To protect the view, restrict write privileges on the sink
+   collection.
 
-Prerequisites
-~~~~~~~~~~~~~
+.. _atlas-sp-smv-supported-operations:
 
-Before you create the stream processor, you must have a
-:ref:`{+spw+} <atlas-sp-manage-spi>` with an {+service+} connection to
-the cluster that holds the source data. To add a connection, see
-:ref:`atlas-sp-manage-connections`.
+Supported Pipeline Operations
+-----------------------------
 
-Run the commands in this section against your cluster. To connect, see
-:ref:`connect-mongo-shell`.
+A streaming materialized view supports a subset of the stages and
+operators that {+atlas-sp+} supports. To learn which stages and
+accumulators a streaming materialized view supports, see
+:ref:`atlas-sp-aggregation`.
 
-Complete the following steps to prepare the source collection and seed
-the view:
+Considerations
+~~~~~~~~~~~~~~
 
-.. procedure::
-   :style: normal
+Enrichment Stages
+`````````````````
 
-   .. step:: Load the sample dataset.
+The :pipeline:`$lookup`, :pipeline:`$vectorSearch`,
+:pipeline:`$https`, and :pipeline:`$externalFunction` stages add data
+to each document when {+atlas-sp+} processes it. How a view handles
+later changes to that data depends on the stage.
 
-      This procedure uses the ``sales`` collection from the
-      :ref:`sample_supplies <sample-supplies>` dataset. To learn how to
-      load sample data, see :ref:`load-sample-data`.
+The ``$lookup`` and ``$vectorSearch`` stages require static reference
+data. If the reference collection or vector index changes while the
+view is running, the view fails.
 
-   .. step:: Add a status field to the sales collection.
+The ``$https`` and ``$externalFunction`` stages call the external
+endpoint once for each document. If the endpoint later returns
+different results, documents that the view already contains keep the
+values from when {+atlas-sp+} processed them.
 
-      Add a ``status`` field so the stream processor can detect
-      completed and returned sales. Run the following command against
-      the cluster:
+Deterministic Results
+`````````````````````
 
-      .. io-code-block::
-         :copyable: true
+When you create the processor, {+atlas-sp+} validates that the
+expressions in a ``$group`` stage, an accumulator, and a ``$match``
+stage are deterministic. To learn about the requirements for these
+expressions, see :ref:`atlas-sp-limitations`.
 
-         .. input::
-            :language: javascript
+Failure Conditions
+------------------
 
-            db.sales.updateMany(
-               { status: { $exists: false } },
-               { $set: { status: "completed" } }
-            )
+If {+atlas-sp+} can't keep a streaming materialized view correct, the
+processor fails instead of skipping data. A processor fails in the
+following cases:
 
-         .. output::
-            :language: javascript
-            :visible: false
+- {+atlas-sp+} can't process an event. A streaming materialized view
+  doesn't support a :ref:`dead letter queue <atlas-sp-dlq>`. The error
+  identifies the document and the cause.
 
-            {
-              acknowledged: true,
-              insertedId: null,
-              matchedCount: 5000,
-              modifiedCount: 5000,
-              upsertedCount: 0
-            }
+- A :ref:`pre-image <change-stream-pre-post-images>` expires before the
+  processor reads it. To prevent this, set the ``expireAfterSeconds``
+  field of the :manual:`changeStreamOptions
+  </reference/cluster-parameters/changeStreamOptions/>` cluster
+  parameter to a value longer than the longest period that your
+  processor might be stopped or delayed.
 
-   .. step:: Enable change stream pre- and post-images.
+- The combined group state exceeds the memory limit and the processor
+  can't move to a larger tier. This occurs when the processor is on the
+  largest tier or :ref:`autoscaling <atlas-sp-autoscaling>` is
+  disabled. To reduce the state, use a group key with fewer unique
+  values.
 
-      Enable pre- and post-images on the source collection so that the
-      stream processor can compute the effect of each change. Run the
-      following command against the cluster:
+- The collection in a ``frozen`` ``$lookup`` or ``$vectorSearch`` stage
+  changes.
 
-      .. io-code-block::
-         :copyable: true
+- The sink collection contains documents when you start a new view.
+  To resolve the error, drop the sink collection and restart the
+  stream processor.
 
-         .. input::
-            :language: javascript
+To learn how to recover, see :ref:`atlas-sp-smv-manage`.
 
-            db.getSiblingDB("sample_supplies").runCommand({
-               collMod: "sales",
-               changeStreamPreAndPostImages: { enabled: true }
-            })
+Learn More
+----------
 
-         .. output::
-            :language: javascript
-            :visible: false
+- To create a streaming materialized view, see
+  :ref:`atlas-sp-smv-create`.
 
-            { ok: 1, ... }
+- To start, stop, list, and recover a streaming materialized view, see
+  :ref:`atlas-sp-smv-manage`.
 
-   .. step:: Seed the view with the current result.
+- To learn about the restrictions that apply to streaming materialized
+  views, see :ref:`atlas-sp-limitations`.
 
-      Run the following batch aggregation against the cluster to
-      populate the view with the current counts:
-
-      .. code-block:: javascript
-
-         db.sales.aggregate([
-            { $match: { status: "completed" } },
-            { $group: { _id: "$purchaseMethod", active_count: { $sum: 1 } } },
-            { $merge: {
-               into: "sales_by_channel",
-               whenMatched: "replace",
-               whenNotMatched: "insert"
-            } }
-         ])
-
-      To confirm the seeded counts, query the view. The
-      ``sales_by_channel`` collection contains one document per purchase
-      method:
-
-      .. io-code-block::
-         :copyable: true
-
-         .. input::
-            :language: javascript
-
-            db.sales_by_channel.find()
-
-         .. output::
-            :language: javascript
-            :visible: false
-
-            [
-              { _id: 'Phone', active_count: 596 },
-              { _id: 'Online', active_count: 1585 },
-              { _id: 'In store', active_count: 2819 }
-            ]
-
-      This seed aggregation is itself an :manual:`on-demand
-      materialized view </core/materialized-views/>`. The two view
-      types are complementary: you can initialize an on-demand
-      materialized view with a batch aggregation, then start a stream
-      processor that keeps the same collection current. The on-demand
-      view becomes a streaming materialized view.
-
-      .. note::
-      
-         If your pipeline doesn't use a window stage, you can seed the
-         view with ``initialSync`` instead. In this case, the stream
-         processor first ingests every existing document in the source
-         collection as an insert event, then processes new change
-         events. To learn about the ``$source`` option ``initialSync``,
-         see :ref:`atlas-sp-agg-source-syntax-coll`.
-
-Procedure
-~~~~~~~~~
-
-Select the {+atlas-ui+} or {+mongosh+} to create the stream processor.
-
-.. composable-tutorial::
-   :options: interface
-   :defaults: atlas-ui
-
-   .. selected-content::
-      :selections: atlas-ui
-
-      .. include:: /includes/atlas-stream-processing/create-smv-ui.rst
-
-   .. selected-content::
-      :selections: mongosh
-
-      .. include:: /includes/atlas-stream-processing/create-smv-mongosh.rst
-
-Verify the View Stays Current
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Run the commands in this section against your cluster. To connect, see
-:ref:`connect-mongo-shell`.
-
-After you start the processor, changes to the ``sales`` collection
-update ``sales_by_channel`` within seconds. To confirm this, insert a
-new completed online sale:
-
-.. code-block:: javascript
-
-   db.sales.insertOne({
-      saleDate: new Date(),
-      purchaseMethod: "Online",
-      status: "completed",
-      items: [],
-      customer: {},
-      couponUsed: false
-   })
-
-The processor increments the ``Online`` count and records the window
-boundary in ``lastWindowStart``:
-
-.. io-code-block::
-   :copyable: true
-
-   .. input::
-      :language: javascript
-
-      db.sales_by_channel.find()
-
-   .. output::
-      :language: javascript
-      :emphasize-lines: 5
-
-      [
-        { _id: 'Phone', active_count: 596 },
-        {
-          _id: 'Online',
-          active_count: 1586,
-          lastWindowStart: ISODate('2026-07-23T15:18:01.000Z')
-        },
-        { _id: 'In store', active_count: 2819 }
-      ]
-
-When a customer returns that sale, the ``Online`` count returns to its
-seeded value:
-
-.. code-block:: javascript
-
-   db.sales.updateOne(
-      { purchaseMethod: "Online", status: "completed" },
-      { $set: { status: "returned" } }
-   )
-
-.. io-code-block::
-   :copyable: true
-
-   .. input::
-      :language: javascript
-
-      db.sales_by_channel.find()
-
-   .. output::
-      :language: javascript
-      :emphasize-lines: 5
-
-      [
-        { _id: 'Phone', active_count: 596 },
-        {
-          _id: 'Online',
-          active_count: 1585,
-          lastWindowStart: ISODate('2026-07-23T15:18:13.000Z')
-        },
-        { _id: 'In store', active_count: 2819 }
-      ]
-
-Examples
---------
-
-These examples walk through the `smv example
-<https://github.com/mongodb/ASP_example/tree/main/example_processors/smv>`__
-in the {+atlas-sp+} example repository. It maintains a ``queue_stats``
-collection that holds a running count of open support tickets, with one
-document per priority level. The stream processor reads the
-``support_tickets`` change stream and updates each count as tickets are
-opened, resolved, and deleted.
-
-.. collapsible::
-   :heading: Count open tickets by priority
-   :sub_heading: Compute a signed delta per event and add it to the count for each priority.
-   :expanded: false
-
-   The pipeline adjusts the count for a ticket's priority by ``+1`` when
-   a ticket opens and ``-1`` when a ticket is resolved or deleted. The
-   aggregation has five stages:
-
-   1. The :pipeline:`$source` stage reads the ``support_tickets`` change
-      stream with pre- and post-images.
-
-   #. The :pipeline:`$addFields` stage uses a ``$switch`` on
-      ``operationType`` to compute ``_delta`` and extract ``_priority``
-      as the group key.
-
-   #. The :pipeline:`$match` stage drops events with a delta of zero.
-
-   #. The :pipeline:`$tumblingWindow` stage sums the deltas by priority
-      within each one-second window.
-
-   #. The :pipeline:`$merge` stage adds each window's delta to the
-      running total, using ``lastWindowStart`` as a high-water mark to
-      avoid double-counting on replay.
-
-   .. code-block:: json
-      :copyable: true
-
-      [
-        {
-          "$source": {
-            "connectionName": "<connection-name>",
-            "db": "support",
-            "coll": "support_tickets",
-            "config": {
-              "fullDocument": "required",
-              "fullDocumentBeforeChange": "required"
-            }
-          }
-        },
-        {
-          "$addFields": {
-            "_delta": {
-              "$switch": {
-                "branches": [
-                  {
-                    "case": {
-                      "$and": [
-                        { "$eq": ["$operationType", "insert"] },
-                        { "$eq": ["$fullDocument.status", "open"] }
-                      ]
-                    },
-                    "then": 1
-                  },
-                  {
-                    "case": {
-                      "$and": [
-                        { "$eq": ["$operationType", "update"] },
-                        { "$eq": ["$fullDocumentBeforeChange.status", "open"] },
-                        { "$eq": ["$fullDocument.status", "resolved"] }
-                      ]
-                    },
-                    "then": -1
-                  },
-                  {
-                    "case": {
-                      "$and": [
-                        { "$eq": ["$operationType", "delete"] },
-                        { "$eq": ["$fullDocumentBeforeChange.status", "open"] }
-                      ]
-                    },
-                    "then": -1
-                  }
-                ],
-                "default": 0
-              }
-            },
-            "_priority": {
-              "$ifNull": [
-                "$fullDocument.priority",
-                "$fullDocumentBeforeChange.priority"
-              ]
-            }
-          }
-        },
-        { "$match": { "_delta": { "$ne": 0 } } },
-        {
-          "$tumblingWindow": {
-            "boundary": "processingTime",
-            "interval": { "size": 1, "unit": "second" },
-            "pipeline": [
-              {
-                "$group": {
-                  "_id": "$_priority",
-                  "open_count": { "$sum": "$_delta" },
-                  "windowStart": {
-                    "$first": { "$meta": "stream.window.start" }
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "$merge": {
-            "into": {
-              "connectionName": "<connection-name>",
-              "db": "support",
-              "coll": "queue_stats"
-            },
-            "whenMatched": [
-              {
-                "$set": {
-                  "open_count": {
-                    "$cond": [
-                      { "$gt": ["$$new.windowStart", { "$ifNull": ["$lastWindowStart", { "$toDate": 0 }] }] },
-                      { "$add": ["$open_count", "$$new.open_count"] },
-                      "$open_count"
-                    ]
-                  },
-                  "lastWindowStart": {
-                    "$max": [
-                      { "$ifNull": ["$lastWindowStart", { "$toDate": 0 }] },
-                      "$$new.windowStart"
-                    ]
-                  }
-                }
-              }
-            ],
-            "whenNotMatched": "insert"
-          }
-        }
-      ]
-
-   Each document in the ``queue_stats`` collection resembles the
-   following:
-
-   .. code-block:: javascript
-      :copyable: false
-
-      { _id: "P1", open_count: <num>, lastWindowStart: <timestamp> }
-
-.. collapsible::
-   :heading: Adjust multiple group keys from a single event
-   :sub_heading: Fan a single event out into one adjustment per affected group key.
-   :expanded: false
-
-   When one event must adjust two group keys, replace the scalar
-   ``_delta`` with an ``_adjustments`` array and fan the array out into
-   one document per adjustment. Modify the single-key pipeline as
-   follows:
-
-   1. Replace the :pipeline:`$addFields` stage so that each ``$switch``
-      branch returns an ``_adjustments`` array with one element per
-      affected group key. An escalation returns two elements.
-
-   #. Add an :pipeline:`$unwind` stage and a :pipeline:`$set` stage
-      after ``$addFields``. The ``$unwind`` stage splits each event into
-      one document per adjustment and drops empty arrays, which replaces
-      the ``$match`` stage. The ``$set`` stage promotes the
-      ``_adjustments`` fields to top-level ``_priority`` and ``_delta``
-      so that the remaining stages work unchanged.
-
-   Replace stages 2 and 3 of the single-key pipeline with the following:
-
-   .. code-block:: javascript
-      :copyable: true
-
-      // Stage 2 (replacement): Compute an _adjustments array.
-      {
-        $addFields: {
-          _adjustments: {
-            $switch: {
-              branches: [
-                {
-                  case: { $and: [
-                    { $eq: ["$operationType", "insert"] },
-                    { $eq: ["$fullDocument.status", "open"] }
-                  ]},
-                  then: [{ _priority: "$fullDocument.priority", _delta: 1 }]
-                },
-                {
-                  case: { $and: [
-                    { $eq: ["$operationType", "update"] },
-                    { $eq: ["$fullDocumentBeforeChange.status", "open"] },
-                    { $eq: ["$fullDocument.status", "resolved"] }
-                  ]},
-                  then: [{ _priority: "$fullDocumentBeforeChange.priority",
-                    _delta: -1 }]
-                },
-                {
-                  case: { $and: [
-                    { $eq: ["$operationType", "update"] },
-                    { $eq: ["$fullDocument.status", "open"] },
-                    { $ne: ["$fullDocument.priority",
-                      "$fullDocumentBeforeChange.priority"] }
-                  ]},
-                  then: [
-                    { _priority: "$fullDocumentBeforeChange.priority",
-                      _delta: -1 },
-                    { _priority: "$fullDocument.priority", _delta:  1 }
-                  ]
-                },
-                {
-                  case: { $and: [
-                    { $eq: ["$operationType", "delete"] },
-                    { $eq: ["$fullDocumentBeforeChange.status", "open"] }
-                  ]},
-                  then: [{ _priority: "$fullDocumentBeforeChange.priority",
-                    _delta: -1 }]
-                }
-              ],
-              default: []
-            }
-          }
-        }
-      },
-
-      // Stage 3 (replacement): Fan out into one document per adjustment,
-      // then lift the adjustment fields back to the top level.
-      { $unwind: "$_adjustments" },
-      {
-        $set: {
-          _priority: "$_adjustments._priority",
-          _delta: "$_adjustments._delta"
-        }
-      }
-
-Additional Information
-----------------------
-
-To learn more about the stages and concepts in this guide, see the
-following resources:
-
-- To learn how to create, start, stop, and monitor stream processors,
-  see :ref:`atlas-sp-manage-processor`.
-
-- To learn about the aggregation stages that {+atlas-sp+} supports, see
-  :ref:`atlas-sp-aggregation`.
-
-- To learn about the sources that a stream processor can read, see
-  :ref:`atlas-sp-agg-source`.
-
-- To learn about window stages, see :ref:`atlas-sp-windows`.
-
-- To learn about on-demand materialized views, see
-  :manual:`On-Demand Materialized Views </core/materialized-views/>`.
+- To build a similar view when a streaming materialized view doesn't
+  support a feature that your workload needs, see
+  :ref:`atlas-sp-materialized-views-manual`.

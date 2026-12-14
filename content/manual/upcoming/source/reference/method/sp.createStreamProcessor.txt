@@ -10,7 +10,7 @@ sp.createStreamProcessor() (mongosh method)
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 2
+   :depth: 1
    :class: singlecol
 
 Definition 
@@ -85,7 +85,9 @@ Command Fields
      - Conditional
      - Object assigning a 
        :term:`dead letter queue` for your stream processing workspace.
-       This field is necessary if you define the ``options`` field.
+       If you define the ``options`` field, this field is necessary,
+       unless you set ``options.materialize``. If you create a streaming
+       materialized view, you can't set this field.
 
    * - ``options.dlq.connectionName``
      - string
@@ -119,6 +121,81 @@ Command Fields
 
        .. include:: /includes/fact-asp-stream-processor-tiers.rst
 
+   * - ``options.materialize``
+     - object
+     - Optional
+     - Object that creates the stream processor as a
+       :ref:`streaming materialized view
+       <atlas-sp-materialized-views>`. Declare the source and sink of
+       the view in this object. The ``pipeline`` for a streaming
+       materialized view can't contain a :ref:`$source
+       <atlas-sp-agg-source>`, :ref:`$merge <atlas-sp-agg-merge>`, or
+       :ref:`$emit <atlas-sp-agg-emit>` stage. When you set
+       this field, you can't set ``options.dlq`` or ``failover``.
+
+   * - ``options.materialize.source``
+     - object
+     - Conditional
+     - Object that identifies the collection that the view reads
+       changes from. Required when you set ``options.materialize``.
+
+   * - ``options.materialize.source.connectionName``
+     - string
+     - Conditional
+     - Label that identifies a connection in your connection registry.
+       This connection must reference an Atlas cluster. Required when
+       you set ``options.materialize.source``.
+
+   * - ``options.materialize.source.db``
+     - string
+     - Conditional
+     - Name of a database on the cluster specified in
+       ``options.materialize.source.connectionName``. Required when
+       you set ``options.materialize.source``.
+
+   * - ``options.materialize.source.coll``
+     - string
+     - Conditional
+     - Name of a collection in the database specified in
+       ``options.materialize.source.db``. Required when you set
+       ``options.materialize.source``.
+
+   * - ``options.materialize.sink``
+     - object
+     - Conditional
+     - Object that identifies the collection that the view writes to.
+       Required when you set ``options.materialize``.
+
+   * - ``options.materialize.sink.connectionName``
+     - string
+     - Conditional
+     - Label that identifies a connection in your connection registry.
+       This connection must reference an Atlas cluster. Required when
+       you set ``options.materialize.sink``.
+
+   * - ``options.materialize.sink.db``
+     - string
+     - Conditional
+     - Name of a database on the cluster specified in
+       ``options.materialize.sink.connectionName``. Required when you
+       set ``options.materialize.sink``.
+
+   * - ``options.materialize.sink.coll``
+     - string
+     - Conditional
+     - Name of a collection in the database specified in
+       ``options.materialize.sink.db``. Required when you set
+       ``options.materialize.sink``.
+
+   * - ``options.materialize.skipDeterminismValidation``
+     - boolean
+     - Optional
+     - If ``true``, {+atlas-sp+} skips the check that the expressions
+       in the pipeline are deterministic. If you skip the check,
+       {+atlas-sp+} no longer guarantees that the view is correct. By
+       default, this field is ``false``. To learn more, see
+       :ref:`atlas-sp-limitations`.
+
 Behavior
 ---------------
 
@@ -128,6 +205,19 @@ initialize this stream processor with
 :method:`sp.processor.start()`. If you try to create a stream
 processor with the same name as an existing stream processor,
 ``mongosh`` will return an error.
+
+Streaming Materialized Views
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If you set ``options.materialize``, ``sp.createStreamProcessor()``
+creates a :ref:`streaming materialized view
+<atlas-sp-materialized-views>`, which is a type of stream processor.
+When you set this option, the pipeline can't contain a :ref:`$source
+<atlas-sp-agg-source>`, :ref:`$merge <atlas-sp-agg-merge>`, or
+:ref:`$emit <atlas-sp-agg-emit>` stage, and you can't set
+``options.dlq`` or ``failover``. When you start the view for the first
+time, the sink collection must be empty. To learn more, see
+:ref:`atlas-sp-smv-create`.
 
 Access Control
 ------------------------
@@ -215,5 +305,7 @@ connection.
 Learn More
 ------------------
 
+- :ref:`atlas-sp-materialized-views`
+- :ref:`atlas-sp-smv-create`
 - :atlas:`Stream Aggregation </atlas-sp/stream-aggregation>`
 - :atlas:`Manage Stream Processors </atlas-sp/manage-stream-processor>`

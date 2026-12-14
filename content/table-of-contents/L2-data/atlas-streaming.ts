@@ -28,11 +28,6 @@ const tocData: TocItem[] = [
             url: '/docs/atlas/atlas-stream-processing/tier-guide',
           },
           {
-            label: 'Build Streaming Materialized Views',
-            contentSite: 'cloud-docs',
-            url: '/docs/atlas/atlas-stream-processing/streaming-materialized-views',
-          },
-          {
             label: 'Configure Multi-Collection Initial Sync',
             contentSite: 'cloud-docs',
             url: '/docs/atlas/atlas-stream-processing/multi-collection-initial-sync',
@@ -58,6 +53,29 @@ const tocData: TocItem[] = [
         label: 'Stream Processor Windows',
         contentSite: 'cloud-docs',
         url: '/docs/atlas/atlas-stream-processing/windows',
+      },
+      {
+        label: 'Streaming Materialized Views',
+        contentSite: 'cloud-docs',
+        url: '/docs/atlas/atlas-stream-processing/streaming-materialized-views',
+        collapsible: true,
+        items: [
+          {
+            label: 'Create Streaming Materialized Views',
+            contentSite: 'cloud-docs',
+            url: '/docs/atlas/atlas-stream-processing/create-streaming-materialized-views',
+          },
+          {
+            label: 'Manage Streaming Materialized Views',
+            contentSite: 'cloud-docs',
+            url: '/docs/atlas/atlas-stream-processing/manage-streaming-materialized-views',
+          },
+          {
+            label: 'Build a Streaming Materialized View Manually',
+            contentSite: 'cloud-docs',
+            url: '/docs/atlas/atlas-stream-processing/manual-streaming-materialized-views',
+          },
+        ],
       },
       {
         label: 'Manage Stream Processing',
