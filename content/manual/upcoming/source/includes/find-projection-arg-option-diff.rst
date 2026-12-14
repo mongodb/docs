@@ -6,8 +6,7 @@ You can specify a projection in two ways for
 - Set the ``projection`` field inside the ``options`` document, the
   third argument to the method.
 
-The ``options`` document itself is not the projection. To project
-fields this way, set the ``projection`` field within that document.
+The ``options`` document itself is not the projection.
 
 If you specify a projection in both places, the ``projection``
 parameter takes precedence. To use ``options.projection``, set the
