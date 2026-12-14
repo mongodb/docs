@@ -2,7 +2,7 @@
 .. reference/mongosync.txt
 
 Sets the :ref:`connection URI <mongodb-uri>` for the second cluster.
-The second cluster is the destination cluster in the sync process.
+The second cluster is the destination cluster in the migration process.
 When you call the :ref:`c2c-api-start` API endpoint, you must specify
 ``cluster1`` as the destination.
 

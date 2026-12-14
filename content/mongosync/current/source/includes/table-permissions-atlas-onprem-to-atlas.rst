@@ -6,7 +6,7 @@
    :header-rows: 1
    :widths: 15 20
 
-   * - Sync Type
+   * - Migration Type
      - Required Destination Permissions
 
    * - Default
@@ -23,7 +23,7 @@ For details on Atlas roles, see :ref:`Atlas User Roles
 To update Atlas user permissions, see:
 :atlas:`Manage Access to a Project </access/manage-project-access/>`.
 
-During synchronization, ``mongosync`` uses the
+During migration, ``mongosync`` uses the
 :dbcommand:`setUserWriteBlockMode` command to block writes on the
 destination cluster. The database user that ``mongosync`` uses to
 connect to the destination cluster must have both of the following

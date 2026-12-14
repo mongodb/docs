@@ -169,7 +169,7 @@ const tocData: TocItem[] = [
             url: '/docs/mongosync/:version/reference/mongosync-states',
           },
           {
-            label: 'Filtered Sync',
+            label: 'Filtered Migration',
             contentSite: 'mongosync',
             url: '/docs/mongosync/:version/reference/collection-level-filtering',
             collapsible: true,
@@ -210,7 +210,7 @@ const tocData: TocItem[] = [
             url: '/docs/mongosync/:version/reference/restart-mongosync',
           },
           {
-            label: 'Reverse Sync Direction',
+            label: 'Reverse Migration Direction',
             contentSite: 'mongosync',
             url: '/docs/mongosync/:version/reverse-sync',
           },

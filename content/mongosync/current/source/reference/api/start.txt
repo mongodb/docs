@@ -20,7 +20,7 @@
 Description
 -----------
 
-Starts the synchronization between a source and destination cluster.
+Starts the migration between a source and destination cluster.
 
 Requirements
 ------------
@@ -37,7 +37,7 @@ Permissions
 The user specified in the ``mongosync`` connection string must have the
 required permissions on the source and destination clusters. Refer to
 :ref:`c2c-permissions-and-roles` to ensure that the user has the correct
-permissions to start the synchronization.
+permissions to start the migration.
 
 Multiple ``mongosync`` Instances
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -94,7 +94,7 @@ Request Body Parameters
      - Optional
      - .. _mongosync-build-indexes:
        
-       Configures index builds during sync.
+       Configures index builds during the migration.
 
        Supported Options:
 
@@ -121,7 +121,7 @@ Request Body Parameters
          indexes that are created during migration.
          
        - ``excludeHashed`` causes ``mongosync`` to skip building hashed indexes
-         during sync. This can `improve performance <https://www.mongodb.com/docs/manual/tutorial/drop-a-hashed-shard-key-index/>`__
+         during migration. This can `improve performance <https://www.mongodb.com/docs/manual/tutorial/drop-a-hashed-shard-key-index/>`__
          for large collections.
 
        - ``excludeHashedAfterCopy`` causes ``mongosync`` to build non-hashed indexes 
@@ -135,7 +135,7 @@ Request Body Parameters
          .. include:: /includes/fact-parameter-supported-6.0.rst
 
        - ``never`` causes ``mongosync`` to skip building unnecessary indexes
-         during sync. This can improve migration performance, especially with
+         during the migration. This can improve migration performance, especially with
          index heavy workloads.
 
          .. include:: /includes/fact-verifier-buildIndexes
@@ -182,7 +182,7 @@ Request Body Parameters
    * - ``includeNamespaces``
      - array
      - Optional
-     - Filters the databases or collections to include in sync. 
+     - Filters the databases or collections to include in the migration. 
 
        .. include:: /includes/api/facts/namespace-explanation.rst
 
@@ -191,7 +191,7 @@ Request Body Parameters
    * - ``excludeNamespaces``
      - array
      - Optional
-     - Filters the databases or collections to exclude from sync.
+     - Filters the databases or collections to exclude from the migration.
 
        .. include:: /includes/api/facts/namespace-explanation.rst
 
@@ -285,21 +285,21 @@ Request Body Parameters
             preview. Please see https://www.mongodb.com/docs/cluster-to-cluster-sync/current/reference/api/start/ 
             for important requirements and limitations.
 
-       See :ref:`Filtered Sync Limitations <c2c-filtering-limitations>`.
+       See :ref:`Filtered Migration Limitations <c2c-filtering-limitations>`.
 
    * - ``reversible``
      - boolean
      - Optional
-     - If set to ``true``, enables the sync operation to be
+     - If set to ``true``, enables the migration operation to be
        reversed.
 
        This option is not supported for the following configurations:
 
-       * Sync from a replica set to a sharded cluster
+       * Migrating from a replica set to a sharded cluster
 
-       * Sync sharded clusters that have different numbers of shards
+       * Migrating sharded clusters that have different numbers of shards
 
-       * Reversible sync when ``buildIndexes`` is set to ``never``.
+       * Reversible migration when ``buildIndexes`` is set to ``never``.
 
        :gold:`IMPORTANT:` Setting reversible to ``true`` is only supported 
        for source clusters running MongoDB 6.0 or later.
@@ -311,8 +311,8 @@ Request Body Parameters
    * - ``sharding``
      - document
      - Optional
-     - Configures sync between a replica set and sharded cluster.
-       Sync from a replica set to a sharded cluster requires this
+     - Configures migration between a replica set and sharded cluster.
+       Migrating from a replica set to a sharded cluster requires this
        option.
 
        For more information, see :ref:`c2c-api-start-sharding`. 
@@ -373,11 +373,11 @@ Sharding Parameters
 
 .. versionadded:: 1.1
 
-To sync from a replica set to a sharded cluster, set the 
+To migrate from a replica set to a sharded cluster, set the 
 ``sharding`` option to shard collections on the destination cluster.
 
 ``mongosync`` throws an error if the ``sharding`` option is not set when
-syncing from a replica set to a sharded cluster. ``mongosync`` also
+migrating from a replica set to a sharded cluster. ``mongosync`` also
 throws an error if the ``sharding`` option is set with any other
 configuration.
 
@@ -396,7 +396,7 @@ The ``sharding`` option has the following parameters:
      - boolean
      - .. _mongosync-create-supporting-indexes-param:
 
-       Optional. Sets whether sync creates a supporting index
+       Optional. Sets whether the migration creates a supporting index
        for the shard key, if none exists. The default is ``false``.
        
        .. |build-index-param| replace:: ``"afterDataCopy"`` or ``"excludeHashedAfterCopy"``
@@ -415,9 +415,9 @@ The ``sharding`` option has the following parameters:
    * - ``shardingEntries``
      - array of documents
      - Required. Sets the namespace and key of collections to shard
-       during sync.
+       during the migration.
 
-       Collections not included in this array sync to unsharded 
+       Collections not included in this array migrate to unsharded 
        collections on the destination cluster. If set with an empty
        array, no collections are sharded.
 
@@ -452,8 +452,8 @@ Response
 Examples
 --------
 
-Start a Sync Job
-~~~~~~~~~~~~~~~~
+Start a Migration Job
+~~~~~~~~~~~~~~~~~~~~~
 
 .. include:: /includes/intro-start-api-example-intro.rst
 
@@ -468,13 +468,13 @@ Response:
    :language: json
    :copyable: false
 
-Start a Reversible Sync Job
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Start a Reversible Migration Job
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. include:: /includes/intro-start-api-example-intro.rst
 
-The ``reversible`` field allows the sync to be reversed. To reverse
-the sync direction, see: :ref:`reverse <c2c-api-reverse>`.
+The ``reversible`` field allows the migration to be reversed. To reverse
+the migration direction, see: :ref:`reverse <c2c-api-reverse>`.
 
 Request:
 
@@ -488,12 +488,12 @@ Response:
    :copyable: false
 
 
-Start a Filtered Sync Job
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Start a Filtered Migration Job
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. include:: /includes/example-filter-collection.rst
 
-The ``includeNamespaces`` option creates a filter. To filter the sync,
+The ``includeNamespaces`` option creates a filter. To filter the migration,
 see: :ref:`c2c-filtered-sync`
 
 Request:
@@ -507,10 +507,10 @@ Response:
    :language: json
    :copyable: false
 
-Start Sync from Replica Set to Sharded Cluster
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Start a Migration from Replica Set to Sharded Cluster
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The following example starts a sync job between the source replica set ``cluster0`` and the
+The following example starts a migration job between the source replica set ``cluster0`` and the
 destination sharded cluster ``cluster1``. The ``key`` array in this example defines the shard key
 ``{"location": 1, "region": 1 }``.
 
@@ -547,7 +547,7 @@ Response:
 You should verify that a migration was successful before
 transferring your application load to the destination cluster.
 If you need to disable the verifier for any reason, use an
-alternative :ref:`method <c2c-verification>` to verify sync.
+alternative :ref:`method <c2c-verification>` to verify migration.
 
 Behavior
 --------
@@ -583,7 +583,7 @@ If the ``start`` request is successful, ``mongosync`` enters the
 Shard Replica Sets 
 ~~~~~~~~~~~~~~~~~~
 
-Sync from a replica set to a sharded cluster requires the 
+Migrating from a replica set to a sharded cluster requires the 
 ``sharding`` option. This option configures how ``mongosync`` shards
 collections.
 
@@ -598,12 +598,12 @@ For more information, see :ref:`Sharded Cluster Behavior
 Supporting Indexes
 ~~~~~~~~~~~~~~~~~~
 
-``mongosync`` syncs indexes from the source cluster to the destination
-cluster. When syncing from a replica set to a sharded cluster,
+``mongosync`` migrates indexes from the source cluster to the destination
+cluster. When migrating from a replica set to a sharded cluster,
 ``mongosync`` may require an additional index to support the shard key,
 which may not exist on the source cluster.
 
-``mongosync`` can create supporting indexes for sharded collections during sync.
+``mongosync`` can create supporting indexes for sharded collections during the migration.
 This is done by setting the ``sharding.createSupportingIndexes`` option.
 
 When ``sharding.createSupportingIndexes`` is ``false`` (the default): 
@@ -628,7 +628,7 @@ When ``sharding.createSupportingIndexes`` is ``false`` (the default):
 When ``sharding.createSupportingIndexes`` is ``true``: 
 
 * If the supporting indexes exist on the source cluster, ``mongosync`` 
-  syncs the indexes to the destination cluster and uses them 
+  migrates the indexes to the destination cluster and uses them 
   as shard keys. 
 
 * If the supporting indexes don't exist, ``mongosync`` creates them on the
@@ -639,11 +639,11 @@ collections.
 
 .. _rename-during-sync:
 
-Rename During Sync
-~~~~~~~~~~~~~~~~~~
+Rename During Migration
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Collections listed in the ``sharding.shardingEntries`` array 
-when synced from a replica set to a sharded cluster 
+when migrated from a replica set to a sharded cluster 
 become sharded collections on the destination cluster.
 
 Renaming a collection (such as with the :dbcommand:`renameCollection` command)
@@ -652,7 +652,7 @@ to copy the collection can block the collection from sharding on the destination
 
 .. note:: 
 
-   Renaming collections to use a different database while syncing from a
+   Renaming collections to use a different database while migrating from a
    replica set to a sharded cluster is not supported.
     
 

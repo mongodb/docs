@@ -2,7 +2,7 @@
 .. reference/mongosync.txt
 
 Sets the :ref:`connection URI <mongodb-uri>` for the first cluster.
-The first cluster is the source cluster in the sync process. When you
+The first cluster is the source cluster in the migration process. When you
 call the :ref:`c2c-api-start` API endpoint, you must specify
 ``cluster0`` as the source.
 

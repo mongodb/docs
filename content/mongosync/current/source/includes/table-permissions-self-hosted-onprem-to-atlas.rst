@@ -6,7 +6,7 @@
    :header-rows: 1
    :widths: 20 40
 
-   * - Sync Type
+   * - Migration Type
      - Required Source Permissions
 
    * - Default

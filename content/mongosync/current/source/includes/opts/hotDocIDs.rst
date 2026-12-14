@@ -45,7 +45,7 @@ correct supplied identifiers, see :ref:`mongosync-restart-migration`.
 .. note::
 
    ``mongosync`` does not retain hot documents on a
-   :ref:`reverse <c2c-api-reverse>` sync. If replication lag occurs
-   due to hot documents during a reverse sync, restart the
+   :ref:`reverse <c2c-api-reverse>` migration. If replication lag occurs
+   due to hot documents during a reverse migration, restart the
    ``mongosync`` process and specify the hot document identifiers
    for the reverse direction. Do not restart the migration from scratch.

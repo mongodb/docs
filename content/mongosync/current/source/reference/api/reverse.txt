@@ -18,31 +18,31 @@
 Description
 -----------
 
-Reverses the direction of a committed sync operation.
+Reverses the direction of a committed migration operation.
 
 For example:
 
-- You have a ``COMMITTED`` sync operation.
+- You have a ``COMMITTED`` migration operation.
 
 - ``cluster0`` is the source and ``cluster1`` is the destination.
 
-- After the sync operation is ``COMMITTED``, new writes occur only on
+- After the migration operation is ``COMMITTED``, new writes occur only on
   the destination cluster. The source cluster will not accept new
   writes.
 
-In this scenario, you can use the ``reverse`` endpoint to sync
+In this scenario, you can use the ``reverse`` endpoint to migrate
 writes from ``cluster1`` to ``cluster0``, including any writes
 that occurred on ``cluster1`` after ``mongosync`` reached
 ``canWrite=true``.  To check the ``canWrite`` status during
-sync, use the :ref:`/progress <c2c-api-progress>` endpoint.
+migration, use the :ref:`/progress <c2c-api-progress>` endpoint.
 
-To complete a reverse sync, call the :ref:`/commit
-<c2c-api-commit>` endpoint to complete the reverse sync process.
+To complete a reverse migration, call the :ref:`/commit
+<c2c-api-commit>` endpoint to complete the reverse migration process.
 
 .. warning::
 
    Do not use the original source cluster until you commit the reverse
-   sync. If you call the ``reverse`` endpoint without
+   migration. If you call the ``reverse`` endpoint without
    :ref:`/commit <c2c-api-commit>`, the original source cluster remains
    in an unusable, intermediate state.
 
@@ -54,11 +54,11 @@ Requirements
 
 To use the ``reverse`` endpoint:
 
-- ``mongosync`` must be configured when the initial sync begins. The
+- ``mongosync`` must be configured when the initial migration begins. The
   call to the :ref:`/start <c2c-api-start>` API endpoint must set the
   ``reversible`` option to ``true``.
 
-You cannot update this option after the sync starts. 
+You cannot update this option after the migration starts. 
 
 - ``mongosync`` must be in the ``COMMITTED`` state.
 - The destination cluster oplog must not roll over between 
@@ -175,7 +175,7 @@ Response
 Example
 -------
 
-The following example reverses the direction of a committed sync operation.
+The following example reverses the direction of a committed migration operation.
 
 Request
 ~~~~~~~
@@ -196,19 +196,19 @@ Behavior
 The ``reverse`` endpoint starts the ``REVERSING`` state. ``mongosync`` swaps the 
 source and destination clusters and resumes applying change events.
 
-If the ``reverse`` sync is successful, ``mongosync`` enters the
-``RUNNING`` state. The synchronization continues in the reverse
-direction from the original sync job. You do not need to restart the
-entire sync process to copy the original data.
+If the ``reverse`` migration is successful, ``mongosync`` enters the
+``RUNNING`` state. The migration continues in the reverse
+direction from the original migration job. You do not need to restart the
+entire migration process to copy the original data.
 
-After you call the ``reverse`` endpoint, commit the sync to finalize
-the reverse data migration. Committing a reverse sync works the same
-way as committing the initial sync.
+After you call the ``reverse`` endpoint, commit the migration to finalize
+the reverse data migration. Committing a reverse migration works the same
+way as committing the initial migration.
 
 .. procedure::
    :style: normal
 
-   .. step:: Confirm that the reverse sync is ready to commit.
+   .. step:: Confirm that the reverse migration is ready to commit.
 
       Call the :ref:`/progress <c2c-api-progress>` endpoint and
       confirm the following values:
@@ -224,7 +224,7 @@ way as committing the initial sync.
       ``COMMITTED`` state. For the full procedure, see
       :ref:`c2c-cutover-process`.
 
-To view the mapping direction for the synchronization of the source and
+To view the mapping direction for the migration of the source and
 destination clusters, use the :ref:`progress <c2c-api-progress>`
 endpoint and check the ``directionMapping`` object.
 
@@ -232,8 +232,8 @@ endpoint and check the ``directionMapping`` object.
 
    ``mongosync`` does not retain hot documents specified with the
    :option:`--hotDocIDs` option or :setting:`hotDocIDs` setting on a
-   ``reverse`` sync. If replication lag occurs due to hot documents
-   during a ``reverse`` sync, restart the ``mongosync`` process and
+   reverse migration. If replication lag occurs due to hot documents
+   during a reverse migration, restart the ``mongosync`` process and
    specify the hot document identifiers for the reverse direction.
    Specified hot document identifiers take effect only after you
    stop and restart ``mongosync``. Do not restart the migration from
@@ -256,5 +256,5 @@ Limitations
 
 The ``reverse`` endpoint does not support:
 
-- :ref:`filtered sync <c2c-filtered-sync>`.
+- :ref:`filtered migration <c2c-filtered-sync>`.
 - migrations from source clusters running MongoDB versions earlier than 6.0.

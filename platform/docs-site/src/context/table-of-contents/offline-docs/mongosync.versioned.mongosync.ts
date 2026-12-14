@@ -173,7 +173,7 @@ export const toc: L1TocItem[] = [
                 url: '/docs/mongosync/:version/reference/mongosync-states',
               },
               {
-                label: 'Filtered Sync',
+                label: 'Filtered Migration',
                 contentSite: 'mongosync',
                 collapsible: true,
                 url: '/docs/mongosync/:version/reference/collection-level-filtering',
@@ -214,7 +214,7 @@ export const toc: L1TocItem[] = [
                 url: '/docs/mongosync/:version/reference/restart-mongosync',
               },
               {
-                label: 'Reverse Sync Direction',
+                label: 'Reverse Migration Direction',
                 contentSite: 'mongosync',
                 url: '/docs/mongosync/:version/reverse-sync',
               },

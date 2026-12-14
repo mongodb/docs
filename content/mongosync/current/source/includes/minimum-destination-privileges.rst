@@ -3,7 +3,7 @@
    :stub-columns: 1
    :widths: 10 20
 
-   * - Sync Type
+   * - Migration Type
      - Minimum Destination Privileges
 
    * - Default
