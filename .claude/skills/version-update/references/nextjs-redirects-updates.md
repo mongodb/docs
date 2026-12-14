@@ -211,15 +211,19 @@ URL base: `/docs/atlas/operator/`. File: `platform/docs-nextjs/src/redirects/atl
 
 ## MongoDB Controllers for Kubernetes (MCK)
 
-URL base: `/docs/kubernetes/`. File: `platform/docs-nextjs/src/redirects/kubernetes-redirects.json`.
+URL base: `/docs/kubernetes/`. File: `platform/docs-site/src/redirects/kubernetes-redirects.json`
 
-**Verified** against the live `kubernetes-redirects.json` and the current `netlify.toml`, which the JSON mirrors 1:1. MCK follows the same self-serve model as Entity Framework and Mongosync: a version with its own `content/kubernetes/vX.Y/` directory has no entry in the file — confirmed for every one of `v1.1`–`v1.9`. There is no live "current version" alias entry of the kind Atlas CLI or the standard drivers use; `current`/`upcoming` resolve without a JSON redirect. Only page-specific overrides scoped to individual old versions, the `master` → `upcoming` and `stable` → `current` aliases, and the trailing catch-all exist in the file — none of these change on a routine flip.
+MCK follows the same self-serve model as Entity Framework and Mongosync: a version with its own `content/kubernetes/vX.Y/` directory needs no catch-all entry for the directory itself. There is no live "current version" alias entry of the kind Atlas CLI or the standard drivers use; `current`/`upcoming` resolve without a JSON redirect. The `master` → `upcoming` and `stable` → `current` aliases and the trailing catch-all are static and unrelated to the flip.
+
+**However**, legacy-slug redirects tied to a historical page rename are *not* static. `current`'s legacy-slug entry is static by name, not by content, so archiving `current` into a new `vX.Y` does not carry it along automatically — the archived version silently loses the redirect unless you add it.
 
 ### Minor or major release
 
-1. The newly archived version (old `current`) and the new current both serve from their own directories: no JSON entries needed for the flip itself.
+1. The newly archived version (old `current`) and the new current both serve from their own directories: no JSON entries needed for the directory flip itself.
 
-2. If a version's content directory is later removed from the repo entirely (full EOL), add an explicit 301 entry redirecting it to `current`, matching the Entity Framework and Mongosync pattern:
+2. **Grep the file for every pattern scoped to `current` or `upcoming`** (not just the obvious page you touched) and check whether an equivalent entry exists for the version being archived. If `current` has a legacy-slug redirect for a page and the archived directory still has the destination page under its new name, add the same pair for the newly archived version. Do not assume "none of these change" — verify.
+
+3. If a version's content directory is later removed from the repo entirely (full EOL), add an explicit 301 entry redirecting it to `current`, matching the Entity Framework and Mongosync pattern:
 
    ```json
    {
@@ -231,7 +235,7 @@ URL base: `/docs/kubernetes/`. File: `platform/docs-nextjs/src/redirects/kuberne
 
    Confirm no directory-backed version has a stray entry before and after editing.
 
-3. Page-specific overrides scoped to individual old versions (e.g. the `fts-vs-deployment`/`tutorial/*` entries under `v1.1`–`v1.3`) are static and unrelated to the flip — do not touch them here.
+4. Page-specific overrides scoped to individual old versions (e.g. the `fts-vs-deployment`/`tutorial/*` entries under `v1.1`–`v1.3`) are static and unrelated to the flip — do not touch them here.
 
 ---
 
