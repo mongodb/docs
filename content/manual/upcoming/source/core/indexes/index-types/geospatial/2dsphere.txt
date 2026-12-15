@@ -104,6 +104,70 @@ Compound 2dsphere Indexes
 
 .. include:: /includes/fact-2dsphereIndexVersion-4.rst
 
+.. _2dsphere-index-granularity:
+
+Index Granularity Options
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A 2dsphere index divides the sphere that represents Earth into a
+hierarchy of cells. Each cell subdivides into four smaller cells at
+the next level down, for 30 levels in total. Each successive level
+represents a smaller cell size and a finer granularity.
+
+Two index options define the range of levels that the index uses:
+
+- ``finestIndexedLevel``: the smallest, most precise cell size
+
+- ``coarsestIndexedLevel``: the largest, least precise cell size
+
+Both options accept an integer from ``0`` to ``30``. The value of
+``finestIndexedLevel`` must be greater than or equal to the value of
+``coarsestIndexedLevel``.
+
+MongoDB sets both levels for you. The default levels are tuned for
+building-sized and state-sized regions, and they vary by the
+:ref:`2dsphere index version <2dsphere-index-versions>` of the index.
+
+.. note::
+
+   In 2dsphere index versions 3 and later, these levels only apply to
+   shapes that are not points. MongoDB always indexes points at the
+   finest level.
+
+A finer granularity can improve accuracy and performance for precise
+queries over short distances, but it also increases index size and
+memory use at runtime. A coarser granularity has the opposite effect.
+
+Do not set ``finestIndexedLevel`` and ``coarsestIndexedLevel``
+manually unless you have measured a case where the defaults do not
+suit your data, since MongoDB selects a granularity for each indexed
+shape. To set the range, specify both options with the
+:dbcommand:`createIndexes` command:
+
+.. literalinclude:: /code-examples/tested/command-line/mongosh/indexes/2dsphere/create-granularity-index/create-index.snippet.create-2dsphere-granularity-index.js
+   :language: javascript
+   :category: usage example
+
+The following command confirms that the index was created with the
+specified granularity range:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /code-examples/tested/command-line/mongosh/indexes/2dsphere/create-granularity-index/get-indexes.js
+      :language: javascript
+      :category: usage example
+
+   .. output:: /code-examples/tested/command-line/mongosh/indexes/2dsphere/create-granularity-index/output.sh
+      :language: javascript
+
+.. important::
+
+   The :method:`db.collection.createIndex()` and
+   :method:`db.collection.createIndexes()` shell methods do not apply
+   these options. To set the index granularity range, use the
+   :dbcommand:`createIndexes` command.
+
 Learn More
 ----------
 
