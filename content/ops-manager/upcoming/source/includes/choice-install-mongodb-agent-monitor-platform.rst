@@ -58,7 +58,7 @@ Select your operating system and architecture to install the
 
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
-      For RHEL (7.x, 8.x, or 9.x) or CentOS (7.x or 8.x),
+      For RHEL (7.x, 8.x, or 9.x),
       SUSE12, SUSE15, or Amazon Linux 2, using an ``rpm``
       package:
 
@@ -67,7 +67,7 @@ Select your operating system and architecture to install the
    .. selected-content::
       :selections: rhel, None, intel, v7, tar, None, None, None, None
 
-      For RHEL (7.x, 8.x, or 9.x) or CentOS (7.x or 8.x),
+      For RHEL (7.x, 8.x, or 9.x),
       SUSE12, SUSE15, or Amazon Linux 2, using a ``tar``
       archive:
 

@@ -40,7 +40,7 @@ to enable monitoring on an application database.
 
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
-      Running RHEL / CentOS 6.x using an ``rpm`` package:
+      Running RHEL 6.x using an ``rpm`` package:
 
       .. include:: /includes/steps/monitor-appdb-on-x86-64-rpm.rst
 
@@ -49,7 +49,7 @@ to enable monitoring on an application database.
 
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
-      For RHEL (7.x, 8.x, or 9.x) or CentOS (7.x or 8.x),
+      For RHEL (7.x, 8.x, or 9.x),
       SUSE12, SUSE15, or Amazon Linux 2, using an ``rpm``
       package:
 
@@ -58,7 +58,7 @@ to enable monitoring on an application database.
    .. selected-content::
       :selections: rhel, None, intel, v7, tar, None, None
 
-      For RHEL (7.x, 8.x, or 9.x) or CentOS (7.x or 8.x),
+      For RHEL (7.x, 8.x, or 9.x),
       SUSE12, SUSE15, or Amazon Linux 2, using a ``tar``
       archive:
 

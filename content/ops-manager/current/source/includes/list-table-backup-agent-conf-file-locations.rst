@@ -8,7 +8,7 @@
  
      - Config File Path
  
-   * - RHEL, CentOS, Amazon Linux and Ubuntu
+   * - RHEL, Amazon Linux and Ubuntu
  
      - package manager
  

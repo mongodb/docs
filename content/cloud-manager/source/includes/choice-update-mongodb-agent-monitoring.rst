@@ -26,7 +26,7 @@ host running your legacy Monitoring Agent.
       :selections: rhel, None, x86, v6, None
 
       Use this procedure to update to the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 6.x using an ``rpm`` package:
+      architecture running RHEL 6.x using an ``rpm`` package:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-x86-64-rpm.rst
 
@@ -34,7 +34,7 @@ host running your legacy Monitoring Agent.
       :selections: rhel, None, x86, v7-rpm, None
 
       Use this procedure to update to the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 7.x, SUSE12, SUSE15, or
+      architecture running RHEL 7.x, SUSE12, SUSE15, or
       Amazon Linux 2 using an ``rpm`` package:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-x86-64.rhel7-rpm.rst
@@ -43,7 +43,7 @@ host running your legacy Monitoring Agent.
       :selections: rhel, None, x86, v7-tar, None
 
       Use this procedure to update to the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 7.x, SUSE12, SUSE15, or
+      architecture running RHEL 7.x, SUSE12, SUSE15, or
       Amazon Linux 2 using a ``tar`` archive:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-rhel7-x86-64-tar.rst
@@ -71,7 +71,7 @@ host running your legacy Monitoring Agent.
 
       Use this procedure to update to the {+mdbagent+} on zSeries
       architecture (managing MongoDB 4.0 or later deployments)
-      running RHEL / CentOS 7.x/8.x using the ``rpm`` package
+      running RHEL 7.x/8.x using the ``rpm`` package
       manager:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-s390x.rhel7-rpm.rst

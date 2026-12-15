@@ -120,7 +120,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 7.x or Amazon Linux 2
+      architecture running RHEL 7.x or Amazon Linux 2
       using an ``rpm`` package:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-x86-64.rhel7-rpm.rst
@@ -129,7 +129,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, x86, v7-tar, None, None, None
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 7.x or Amazon Linux 2
+      architecture running RHEL 7.x or Amazon Linux 2
       using a ``tar`` archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel7-x86-64-tar.rst
@@ -140,7 +140,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 8.x using an ``rpm``
+      architecture running RHEL 8.x using an ``rpm``
       package:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-x86-64.rhel8-rpm.rst
@@ -149,7 +149,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, x86, v8-tar, None, None, None
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 8.x using a ``tar``
+      architecture running RHEL 8.x using a ``tar``
       archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel8-x86-64-tar.rst
@@ -160,7 +160,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 9.x using an ``rpm``
+      architecture running RHEL 9.x using an ``rpm``
       package:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-x86-64.rhel9-rpm.rst
@@ -169,7 +169,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, x86, v9-tar, None, None, None
 
       Use this procedure to install the {+mdbagent+} on x86_64
-      architecture running RHEL / CentOS 9.x using a ``tar``
+      architecture running RHEL 9.x using a ``tar``
       archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel9-x86-64-tar.rst
@@ -236,7 +236,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 7.x or Amazon Linux 2
+      architecture running RHEL 7.x or Amazon Linux 2
       using the ``rpm`` package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-arm64.amzn2-rpm.rst
@@ -245,7 +245,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, arm64, None, amzn2-tar, None, None
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 7.x or Amazon Linux 2
+      architecture running RHEL 7.x or Amazon Linux 2
       using a ``tar`` archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-amzn2-arm64-tar.rst
@@ -256,7 +256,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 8.x using the ``rpm``
+      architecture running RHEL 8.x using the ``rpm``
       package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-arm64.rhel8-rpm.rst
@@ -265,7 +265,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, arm64, None, rhel8-tar, None, None
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 8.x using a ``tar``
+      architecture running RHEL 8.x using a ``tar``
       archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel8-arm64-tar.rst
@@ -276,7 +276,7 @@ host where you are installing the {+mdbagent+}.
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 9.x using the ``rpm``
+      architecture running RHEL 9.x using the ``rpm``
       package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-arm64.rhel9-rpm.rst
@@ -285,7 +285,7 @@ host where you are installing the {+mdbagent+}.
       :selections: rhel, None, None, None, arm64, None, rhel9-tar, None, None
 
       Use this procedure to install the {+mdbagent+} on ARM64
-      architecture running RHEL / CentOS 9.x using a ``tar``
+      architecture running RHEL 9.x using a ``tar``
       archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel9-arm64-tar.rst
@@ -355,7 +355,7 @@ host where you are installing the {+mdbagent+}.
 
       Use this procedure to install the {+mdbagent+} on zSeries
       architecture (managing MongoDB 4.0 or later deployments)
-      running RHEL / CentOS 7.x using the ``rpm`` package manager:
+      running RHEL 7.x using the ``rpm`` package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-s390x.rhel7-rpm.rst
 
@@ -364,7 +364,7 @@ host where you are installing the {+mdbagent+}.
 
       Use this procedure to install the {+mdbagent+} on zSeries
       architecture (managing MongoDB 5.0 or later deployments)
-      running RHEL / CentOS 8.x using the ``rpm`` package manager:
+      running RHEL 8.x using the ``rpm`` package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-s390x.rhel8-rpm.rst
 
@@ -373,7 +373,7 @@ host where you are installing the {+mdbagent+}.
 
       Use this procedure to install the {+mdbagent+} on zSeries
       architecture (managing MongoDB 7.0.20 or later deployments)
-      running RHEL / CentOS 9.x using the ``rpm`` package manager:
+      running RHEL 9.x using the ``rpm`` package manager:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-s390x.rhel9-rpm.rst
 
