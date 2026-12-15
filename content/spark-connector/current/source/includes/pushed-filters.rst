@@ -4,7 +4,7 @@ pipeline </core/aggregation-pipeline/>` to filter the data in
 MongoDB before sending it to Spark. This improves Spark performance 
 by retrieving and processing only the data you need.
 
-MongoDB Spark Connector turns the following filters into 
+The {+connector-short+} turns the following filters into 
 aggregation pipeline stages:
 
 - And

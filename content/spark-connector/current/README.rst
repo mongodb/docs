@@ -1,8 +1,9 @@
 =====================================
-MongoDB Spark Connector Documentation
+MongoDB Connector for Spark Documentation
 =====================================
 
-This repository contains documentation for the MongoDB Spark Connector.
+This repository contains documentation for the MongoDB
+Connector for Spark.
 
 Branch Organization
 -------------------
