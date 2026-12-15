@@ -1,0 +1,298 @@
+.. _agent-engine-per-invocation-builds:
+
+==================================
+Build an Agent on Every Invocation
+==================================
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. meta::
+   :description: Learn how to opt in to building an agent on every invocation on the Atlas Agent Engine, including model registration order and resume limits for Google ADK and LangGraph.
+   :keywords: per-execution, load_strategy, loadStrategy, builder, resume, durable workflow, adk, langgraph, code example
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+By default, the LangGraph adapters build your agent once and reuse it.
+In contrast, the Python Google Agent Development Kit (ADK) adapter builds
+the agent on every execution. In this guide, you can learn how to opt in
+to building the agent on every invocation. Then, the agent can change
+based on that invocation's input and context. For example, you can use a
+different model for one caller, add a subgraph for one request, or
+specialize the agent for each tenant.
+
+You can opt in to per-invocation builds depending on the language of your
+application:
+
+- **Python:** Set ``load_strategy="per-execution"`` on the
+  ``@app.entrypoint`` decorator.
+- **TypeScript:** Set ``loadStrategy: "per-execution"`` in the options
+  that you pass to the ``app.entrypoint()`` method.
+
+The following adapters support per-invocation builds:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Adapter
+     - Reference
+
+   * - Python LangGraph
+     - :ref:`entrypoint
+       <python-packages-agent-engine-sdk-langgraph-docs-api-agent_engine_sdk_langgraph.runtime.app.entrypoint>`
+
+   * - Python Google ADK
+     - :ref:`Python ADK adapter
+       <python-packages-agent-engine-sdk-adk>`
+
+   * - TypeScript LangGraph
+     - :ref:`entrypoint()
+       <typescript-packages-agent-engine-sdk-langgraph-docs-api-entrypoint>`
+
+.. _agent-engine-per-invocation-opt-in:
+
+Opt In to Per-Invocation Builds
+-------------------------------
+
+The following example uses the ``@app.entrypoint`` decorator with the
+``load_strategy="per-execution"`` argument to build a Python LangGraph
+agent on every invocation.
+
+.. code-block:: python
+
+   @app.entrypoint(load_strategy="per-execution")
+   async def build(input: AgentInput, ctx: RequestContext) -> CompiledStateGraph:
+       llm = app.llm(ChatOpenAI(model="gpt-5.4"), llm_id="primary")  # register first
+       tier = await fetch_tier(ctx.user_id)  # then read context
+       tools = PREMIUM if tier == "premium" else FREE
+       return compile_graph(tools, llm)
+
+The ``build()`` function receives the invocation's input and context as
+``(input, ctx)``. It registers the model with the ``app.llm()`` method
+before it reads the ``ctx.user_id`` value. Replace the ``fetch_tier()``
+and ``compile_graph()`` functions and the ``PREMIUM`` and ``FREE``
+values with your own code.
+
+The Python ADK adapter already builds the agent on every execution, so
+opting in changes what the builder can see. In the ADK SDK, a builder
+for a global agent takes no arguments. A builder for a per-execution
+agent receives the invocation's ``(input, ctx)`` values, which lets the
+build vary for each invocation.
+
+To learn more about the ``entrypoint`` decorator and its arguments in
+either language, see the references in the preceding table.
+
+.. _agent-engine-per-invocation-behavior:
+
+Per-Invocation Build Behavior
+-----------------------------
+
+When you opt in to per-invocation builds, consider the following guidelines.
+
+Build Lifecycle
+~~~~~~~~~~~~~~~
+
+Warm-up is a startup phase that prepares an agent before it handles
+real executions. An agent that uses per-invocation builds isn't built
+during warm-up. The first execution builds the agent, so builder work
+happens on the first request instead of at startup. Because of this,
+don't put startup work in the builder that needs to finish before
+traffic starts.
+
+The following table describes how each adapter handles warm-up, and how that
+applies to agents that use per-invocation builds. No adapter provides a
+dependable pre-traffic startup hook.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Adapter
+     - Warm-Up Behavior
+
+   * - Python LangGraph
+     - Pre-builds a global graph before the first execution on a best-effort
+       basis. If the build fails, the platform logs a warning and builds the
+       graph on the first execution. Warm-up doesn't build an agent that uses
+       per-invocation builds.
+
+   * - TypeScript LangGraph
+     - Doesn't build during warm-up. The endpoint returns a ``204``
+       status code and doesn't build an agent until the first
+       execution.
+
+   * - Python ADK
+     - Builds the agent on every execution, even for a global agent.
+       The adapter doesn't cache the build.
+
+After the first execution, the builder runs on every invocation,
+including a resume.
+
+Requirements for a Valid Build
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Tool Pod fills its per-pod LLM registry from a discovery build that
+has no invocation context. The registry keeps only what the builder
+registered before the build stopped. If your builder reads the context
+first, the discovery build fails and the pod can't resolve the model for
+any invocation. Always register your model before you read the context.
+
+The discovery build must also register every LLM ID that an invocation
+might use, and every later build must register the same set of IDs. If
+a build registers a different set from the discovery build, the
+platform rejects it. Otherwise, an invocation could request a model
+that the pod never registered, and the turn would fail partway
+through. To use a different model for each caller, register every model
+that you might use. Then, have the graph select the registered ID that
+suits the caller, such as by tier or tenant.
+
+Resume and Replay
+~~~~~~~~~~~~~~~~~
+
+The builder receives the invocation's ``(input, ctx)`` values. On a
+resume, the platform re-dispatches the original execution's input, so
+the ``input`` value is the same as it was on the suspended turn. The
+reviewer's decision arrives on the context as a ``ctx.resume_data`` value
+in Python and a ``ctx.resumeData`` value in TypeScript. The
+``ctx.resume`` value is a Boolean that marks the invocation as a resume.
+It doesn't contain the reviewer's decision.
+
+A builder that depends only on the input rebuilds the same agent on the resume.
+The rebuilt agent changes only when the builder depends on something outside the
+input, such as a rollout flag or a configuration lookup that might return
+different values. To ensure agent consistency, keep those dependencies stable
+between the suspend and the resume. To learn more about suspension and resume,
+see :ref:`agent-engine-hitl-lifecycle`.
+
+What the builder returns also contributes to the execution's recorded
+state. In durable-workflow mode, the Orchestration Engine (OE) records the
+result of each operation. On a resume, the platform replays those
+recorded results instead of repeating the operations, and it checks that
+each replayed operation matches its recorded identity and input. This
+process is called **durable replay**.
+
+A model call's input is the request that produced it. The platform
+compares that request, which includes the instructions and tool schemas
+from your agent's build. A rebuild with a different configuration can
+therefore change a recorded input. To learn what each framework does
+when that happens, see the
+:ref:`Limitations <agent-engine-per-invocation-limitations>` section.
+
+.. _agent-engine-per-invocation-limitations:
+
+Limitations
+-----------
+
+Consider the following limitations before you opt in to per-invocation builds.
+
+ADK Limitations
+~~~~~~~~~~~~~~~
+
+The following limitations apply when you build a Google ADK agent on
+every invocation.
+
+ADK Requires Durable Workflow Mode
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+To deploy an ADK agent, set the ``features.durable_workflow`` field to ``true``
+in the ``agent.yaml`` file. If you omit this field or set it to ``false``, the
+first invocation fails with the error ``Google ADK requires an OE-issued durable
+workflow attempt``. ADK has no non-durable mode to fall back to, because the OE
+supplies the state that ADK needs across invocations. To learn more about ADK
+agents, see :ref:`agent-engine-build-adk-agent`.
+
+ADK Resume Fails When the Rebuilt Agent Differs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+If the rebuilt ADK agent differs in a way that changes a recorded operation, the
+resume fails with the error ``workflow is nondeterministic: activity ...
+changed``. The check only covers operations that are already recorded.
+
+For example, the OE refuses a changed instruction if the agent that carries it
+has already made a recorded request. The OE doesn't refuse a change to an agent
+that hasn't run yet. That agent runs for the first time with the new instruction
+after the resume.
+
+Varying the agent for each caller doesn't cause resume failures. The
+platform re-dispatches the caller's input unchanged, so a deterministic
+selection rebuilds the same agent. Resume failures occur when
+configuration changes between the two attempts of one execution.
+Examples include a rollout flag or a lookup that returns a different
+value the second time.
+
+LangGraph Limitations
+~~~~~~~~~~~~~~~~~~~~~
+
+The following limitations apply when you build a LangGraph agent or a
+deep agent on every invocation.
+
+Changed LangGraph Topologies Can Fail to Resume
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+LangGraph doesn't compare the graph object itself, so a rebuilt graph
+can resume over the recorded state instead of failing at once.
+However, the resume might not succeed. During replay, the OE fails the
+resume as nondeterministic and throws an error when either of the
+following conditions isn't met:
+
+- **Stable activity identity at every recorded position.** A model call
+  or tool call is a recorded activity with its own name and input. The
+  OE refuses an activity request whose identity or input differs from
+  the recorded activity and throws the error ``workflow is
+  nondeterministic: activity ... changed``.
+- **Compatible committed state at every finalized step.** The OE
+  refuses a replayed step whose committed application state differs from
+  the recorded state. This applies even if a new or changed node makes
+  no recorded call.
+
+A topology change is supported only when it preserves both conditions. To learn
+more about activity identity, see
+:ref:`python-packages-agent-engine-sdk-langgraph-docs-durable-activity-identity`.
+
+Deep Agents Register Orchestrators Differently
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``app.deep_agent(llm)`` method in Python and the
+``App.deepAgent(llm)`` method in TypeScript register the orchestrator
+under the default LLM ID. Both methods accept a model that you already
+registered.
+
+In a per-invocation builder, register the orchestrator model with the
+``app.llm()`` method before you read the context. Then, pass that model
+to the deep agent method. The platform rejects the build if you register
+the default LLM ID a second time, such as by calling the ``app.llm()``
+method again without an ``llm_id`` value.
+
+To learn more, see :ref:`agent-engine-app-deep-agent`.
+
+Per-Invocation Work Runs on Every Turn
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The builder runs on every invocation, including resumes. Any work that
+the builder performs, such as network calls or data lookups, runs again
+on each turn.
+
+When Not to Opt In
+------------------
+
+A per-invocation build rebuilds the agent on every turn. If your agent doesn't
+vary between invocations, don't opt in.
+
+Learn More
+----------
+
+To learn more about the adapters covered in this guide, see the following SDK
+package references:
+
+- :ref:`Python LangGraph SDK package reference
+  <python-packages-agent-engine-sdk-langgraph>`
+- :ref:`Python ADK SDK package reference
+  <python-packages-agent-engine-sdk-adk>`
+- :ref:`TypeScript LangGraph SDK package reference
+  <typescript-packages-agent-engine-sdk-langgraph>`

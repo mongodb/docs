@@ -58,6 +58,11 @@ export const toc: L1TocItem[] = [
             contentSite: 'agentengine',
             url: '/docs/agentengine/build/build-adk-agent',
           },
+          {
+            label: 'Build an Agent on Every Invocation',
+            contentSite: 'agentengine',
+            url: '/docs/agentengine/build/per-invocation-builds',
+          },
         ],
       },
       {
