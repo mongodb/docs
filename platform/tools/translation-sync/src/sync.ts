@@ -53,6 +53,8 @@ export interface SyncOptions {
   locale: string;
   /** Directories under content-mdx/ to sync; empty means the whole tree. */
   scopes: string[];
+  /** Directory names to skip directly under a docset, such as `upcoming`. */
+  exclude: string[];
   mode: 'incremental' | 'full';
   /** Explicit backend. When absent, the model name selects it. */
   backend?: BackendName;
@@ -90,6 +92,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     targetRoot: options.targetRoot,
     manifest,
     scopes: options.scopes,
+    exclude: options.exclude,
     mode: options.mode,
   });
 
@@ -179,6 +182,10 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     summary.removed.push(rel);
   }
 
+  // `exclude` deliberately does not reach the TOC. It is one file for the whole
+  // site and almost every entry is shared with a version we do translate, so
+  // the few entries that exist only for an excluded path are translated too.
+  // A locale site that serves those paths would link to pages the mirror lacks.
   const tocTranslateFn =
     deps.tocTranslateFn ?? (backend ? makeTocTranslateFn(backend, options.locale) : tocTranslateFnFrom(translateFn));
   try {

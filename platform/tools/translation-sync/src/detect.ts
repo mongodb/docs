@@ -7,8 +7,14 @@ export function isTranslatable(relPath: string): boolean {
   return relPath.endsWith('.mdx') || path.posix.basename(relPath) === '_references.json';
 }
 
-function listFiles(root: string): string[] {
+function listFiles(root: string, shallow = false): string[] {
   if (!fs.existsSync(root)) return [];
+  if (shallow) {
+    return fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(root, entry.name));
+  }
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -21,6 +27,11 @@ function listFiles(root: string): string[] {
   return out;
 }
 
+/** `dir/*` names only the files directly in `dir`; any other scope is the whole directory. */
+export function parseScope(scope: string): { dir: string; shallow: boolean } {
+  return scope.endsWith('/*') ? { dir: scope.slice(0, -2), shallow: true } : { dir: scope, shallow: false };
+}
+
 function scopeRoot(root: string, scope: string): string {
   return scope ? path.join(root, 'content-mdx', scope) : path.join(root, 'content-mdx');
 }
@@ -29,15 +40,26 @@ function toRel(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
+/** True for a file under content-mdx/<docset>/<name>/ where `name` is excluded. */
+function isExcluded(rel: string, exclude: string[]): boolean {
+  const parts = rel.split('/');
+  return parts.length > 3 && exclude.includes(parts[2]!);
+}
+
 export function planSync(input: {
   sourceRoot: string;
   targetRoot: string;
   manifest: Manifest;
   /** Empty means the whole content-mdx/ tree. */
   scopes: string[];
+  /**
+   * Directory names to skip directly under a docset, such as `upcoming`. They
+   * are skipped on both sides, so nothing under them is planned or removed.
+   */
+  exclude?: string[];
   mode: 'incremental' | 'full';
 }): FilePlan {
-  const { sourceRoot, targetRoot, manifest, scopes, mode } = input;
+  const { sourceRoot, targetRoot, manifest, scopes, mode, exclude = [] } = input;
   const roots = scopes.length > 0 ? scopes : [''];
 
   // An empty source tree (a clone that lacks content-mdx/, or a scope that no
@@ -45,9 +67,16 @@ export function planSync(input: {
   // to plan rather than wipe the mirror. A scope missing from both sides would
   // plan nothing and still pass, which is almost always a typo.
   for (const scope of roots) {
-    const sourceBase = scopeRoot(sourceRoot, scope);
+    const { dir } = parseScope(scope);
+    const excluded = dir.split('/')[1];
+    if (excluded !== undefined && exclude.includes(excluded)) {
+      throw new Error(
+        `Scope "${scope}" is under "${excluded}", which --exclude skips. Pass --exclude "" to include it.`,
+      );
+    }
+    const sourceBase = scopeRoot(sourceRoot, dir);
     if (fs.existsSync(sourceBase)) continue;
-    if (fs.existsSync(scopeRoot(targetRoot, scope))) {
+    if (fs.existsSync(scopeRoot(targetRoot, dir))) {
       throw new Error(
         `Source path does not exist but the target does: ${sourceBase}. ` +
           'Refusing to plan removals; check --source and --scope.',
@@ -63,11 +92,14 @@ export function planSync(input: {
   const sourceFiles = new Map<string, string>();
   const targetRels = new Set<string>();
   for (const scope of roots) {
-    for (const file of listFiles(scopeRoot(sourceRoot, scope))) {
-      sourceFiles.set(toRel(sourceRoot, file), file);
+    const { dir, shallow } = parseScope(scope);
+    for (const file of listFiles(scopeRoot(sourceRoot, dir), shallow)) {
+      const rel = toRel(sourceRoot, file);
+      if (!isExcluded(rel, exclude)) sourceFiles.set(rel, file);
     }
-    for (const file of listFiles(scopeRoot(targetRoot, scope))) {
-      targetRels.add(toRel(targetRoot, file));
+    for (const file of listFiles(scopeRoot(targetRoot, dir), shallow)) {
+      const rel = toRel(targetRoot, file);
+      if (!isExcluded(rel, exclude)) targetRels.add(rel);
     }
   }
 

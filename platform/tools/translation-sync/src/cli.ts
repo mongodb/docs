@@ -2,6 +2,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isBackendName, BACKEND_NAMES, type BackendName } from '@mongodb-docs/translation-service';
 import { resolveTarget } from './locale-targets.js';
+import {
+  MANIFEST_FILENAME,
+  emptyManifest,
+  mergeManifests,
+  readManifest,
+  readManifestStrict,
+  writeManifest,
+} from './manifest.js';
 import { runSync, type SyncOptions } from './sync.js';
 
 export interface ParsedArgs {
@@ -54,7 +62,15 @@ export function validateScope(scope: string): string {
   if (isAbsolute || escapes) {
     throw new Error(`--scope must be a relative path under content-mdx/ without ".."; got "${scope}"`);
   }
-  return scope;
+  if (scope === '') return scope;
+  // `./a`, `a//b` and `a/` name the same directory, and the excluded-directory
+  // check reads the string itself, so settle on one spelling here.
+  const normalized = path.posix.normalize(scope.replace(/\\/g, '/')).replace(/\/$/, '');
+  if (normalized === '.') throw new Error(`--scope "${scope}" is the whole tree; pass --scope "" for that`);
+  if (normalized.includes('*') && !/^[^*]+\/\*$/.test(normalized)) {
+    throw new Error(`--scope only supports a trailing "/*" (the files directly in a directory); got "${scope}"`);
+  }
+  return normalized;
 }
 
 /**
@@ -71,6 +87,24 @@ export function parseScopes(raw: string): string[] {
     .map(validateScope);
   if (scopes.length === 0) throw new Error(`--scope has no scopes in it; got "${raw}"`);
   return [...new Set(scopes)];
+}
+
+/**
+ * Splits a comma-separated `--exclude` value into directory names. A name with
+ * a path separator is rejected because the match is on one directory name, so
+ * `manual/upcoming` would silently match nothing.
+ */
+export function parseExclude(raw: string): string[] {
+  const names = raw
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+  for (const name of names) {
+    if (/[\\/]/.test(name) || name === '.' || name === '..') {
+      throw new Error(`--exclude takes directory names, not paths; got "${name}"`);
+    }
+  }
+  return [...new Set(names)];
 }
 
 /**
@@ -93,6 +127,7 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
     targetRoot: str(flags, 'target', ''),
     locale: str(flags, 'locale', 'es'),
     scopes: parseScopes(str(flags, 'scope', 'voyageai')),
+    exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
     mode: modeRaw,
     ...(backendRaw === undefined ? {} : { backend: backendRaw as BackendName }),
     ...(model === undefined ? {} : { model }),
@@ -139,7 +174,32 @@ export async function main(argv: string[]): Promise<number> {
     }
     return summary.failures.length > 0 ? 1 : 0;
   }
-  process.stderr.write(`Unknown command: "${command}". Commands: sync, resolve-target\n`);
+  if (command === 'merge-manifest') {
+    const target = str(flags, 'target', '');
+    const locale = str(flags, 'locale', '');
+    const shardFiles = str(flags, 'shards', '')
+      .split(',')
+      .map((file) => file.trim())
+      .filter((file) => file !== '');
+    if (!target || !locale || shardFiles.length === 0) {
+      throw new Error('--target, --locale and --shards (comma-separated manifest files) are required');
+    }
+    const shards = shardFiles.map((file) => readManifestStrict(file));
+    const first = shards[0]!;
+    const manifestPath = path.join(target, MANIFEST_FILENAME);
+    const base = readManifest(manifestPath, emptyManifest(locale, first.sourceRepository, first.sourceCommit));
+    if (base.targetLocale !== locale) {
+      throw new Error(`The manifest in ${target} is for locale "${base.targetLocale}", not "${locale}"`);
+    }
+    const { manifest, stats } = mergeManifests(base, shards, shardFiles);
+    writeManifest(manifestPath, manifest);
+    process.stdout.write(
+      `merged shards=${shards.length} added=${stats.added} changed=${stats.changed} ` +
+        `removed=${stats.removed}\n`,
+    );
+    return 0;
+  }
+  process.stderr.write(`Unknown command: "${command}". Commands: sync, merge-manifest, resolve-target\n`);
   return 2;
 }
 

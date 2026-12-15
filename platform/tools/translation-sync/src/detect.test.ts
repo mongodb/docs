@@ -151,4 +151,123 @@ describe('planSync', () => {
       }),
     ).toThrow(/Source path does not exist/);
   });
+
+  describe('dir/* scopes', () => {
+    function withSubdirs() {
+      const f = fixture();
+      const write = (root: string, rel: string, body: string) => {
+        const p = path.join(root, rel);
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, body);
+      };
+      write(f.sourceRoot, 'content-mdx/voyageai/guide/page.mdx', '# Page');
+      write(f.targetRoot, 'content-mdx/voyageai/guide/old.mdx', '# Viejo');
+      return f;
+    }
+    const plan = (f: ReturnType<typeof fixture>, scopes: string[]) =>
+      planSync({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        manifest: emptyManifest('es', 'src', null),
+        scopes,
+        mode: 'incremental',
+      });
+
+    it('plans only the files directly in the directory', () => {
+      const result = plan(withSubdirs(), ['voyageai/*']);
+      expect(result.translate).toEqual(['content-mdx/voyageai/_references.json', 'content-mdx/voyageai/index.mdx']);
+      expect(result.copy).toEqual(['content-mdx/voyageai/_site.json']);
+    });
+
+    it('removes only orphans directly in the directory', () => {
+      const result = plan(withSubdirs(), ['voyageai/*']);
+      expect(result.remove).toEqual(['content-mdx/voyageai/gone.mdx']);
+    });
+
+    it('covers a directory exactly once together with its subdirectories', () => {
+      const f = withSubdirs();
+      const whole = plan(f, ['voyageai']);
+      const split = plan(f, ['voyageai/*', 'voyageai/guide', 'voyageai/images']);
+      for (const bucket of ['translate', 'copy', 'remove', 'unchanged'] as const) {
+        expect(split[bucket]).toEqual(whole[bucket]);
+      }
+    });
+
+    it('refuses a directory that is in neither tree, or that the source lost', () => {
+      const f = withSubdirs();
+      expect(() => plan(f, ['nothere/*'])).toThrow(/in neither the source nor the target/);
+      fs.rmSync(path.join(f.sourceRoot, 'content-mdx/voyageai'), { recursive: true });
+      expect(() => plan(f, ['voyageai/*'])).toThrow(/Source path does not exist but the target does/);
+    });
+
+    it('refuses a directory inside an excluded one', () => {
+      expect(() =>
+        planSync({
+          sourceRoot: withSubdirs().sourceRoot,
+          targetRoot: withSubdirs().targetRoot,
+          manifest: emptyManifest('es', 'src', null),
+          scopes: ['voyageai/upcoming/*'],
+          exclude: ['upcoming'],
+          mode: 'incremental',
+        }),
+      ).toThrow(/is under "upcoming"/);
+    });
+  });
+
+  describe('exclude', () => {
+    function withUpcoming() {
+      const f = fixture();
+      const write = (root: string, rel: string, body: string) => {
+        const p = path.join(root, rel);
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, body);
+      };
+      write(f.sourceRoot, 'content-mdx/voyageai/upcoming/next.mdx', '# Next');
+      write(f.sourceRoot, 'content-mdx/voyageai/upcoming/images/b.png', 'PNG');
+      write(f.sourceRoot, 'content-mdx/voyageai/guide/upcoming/nested.mdx', '# Nested');
+      write(f.targetRoot, 'content-mdx/voyageai/upcoming/old.mdx', '# Viejo');
+      return f;
+    }
+    const plan = (f: ReturnType<typeof fixture>, scopes: string[], exclude: string[]) =>
+      planSync({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        manifest: emptyManifest('es', 'src', null),
+        scopes,
+        exclude,
+        mode: 'incremental',
+      });
+
+    it('skips an excluded directory on both sides, so it is neither planned nor removed', () => {
+      const result = plan(withUpcoming(), ['voyageai'], ['upcoming']);
+      const all = [...result.translate, ...result.copy, ...result.remove, ...result.unchanged];
+      expect(all.filter((rel) => rel.includes('/upcoming/') && !rel.includes('/guide/'))).toEqual([]);
+      expect(result.remove).toEqual(['content-mdx/voyageai/gone.mdx']);
+    });
+
+    it('plans the directory when nothing is excluded', () => {
+      const result = plan(withUpcoming(), ['voyageai'], []);
+      expect(result.translate).toContain('content-mdx/voyageai/upcoming/next.mdx');
+      expect(result.copy).toContain('content-mdx/voyageai/upcoming/images/b.png');
+      expect(result.remove).toContain('content-mdx/voyageai/upcoming/old.mdx');
+    });
+
+    it('matches only a directory directly under a docset', () => {
+      const result = plan(withUpcoming(), ['voyageai'], ['upcoming']);
+      expect(result.translate).toContain('content-mdx/voyageai/guide/upcoming/nested.mdx');
+    });
+
+    it('skips the directory when the scope is the whole tree', () => {
+      const result = plan(withUpcoming(), [], ['upcoming']);
+      expect(result.translate).not.toContain('content-mdx/voyageai/upcoming/next.mdx');
+      expect(result.translate).toContain('content-mdx/other/index.mdx');
+    });
+
+    it('refuses a scope inside an excluded directory instead of planning nothing', () => {
+      expect(() => plan(withUpcoming(), ['voyageai/upcoming'], ['upcoming'])).toThrow(
+        /Scope "voyageai\/upcoming" is under "upcoming".*--exclude ""/,
+      );
+      expect(() => plan(withUpcoming(), ['voyageai/upcoming/images'], ['upcoming'])).toThrow(/is under "upcoming"/);
+    });
+  });
 });

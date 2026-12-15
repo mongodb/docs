@@ -32,8 +32,20 @@ since the last run are translated. `--mode full` translates every file in
 scope regardless of hash. `--scope` limits both trees to one or more
 directories under `content-mdx/` (for example `voyageai` or `atlas`). Pass
 several as a comma-separated list (`--scope compass,drivers`), or `--scope ""`
-to sync the whole `content-mdx/` tree. A scoped run preserves the manifest
+to sync the whole `content-mdx/` tree. A scope ending in `/*`, such as
+`--scope manual/manual/*`, means only the files directly in that directory and
+not its subdirectories, so a directory that has been split into its
+subdirectories can still cover the files that sit loose in it
+(`search/*,search/query,search/indexes`). Only a trailing `/*` is supported. A scoped run preserves the manifest
 entries of paths outside its scope.
+
+`--exclude` skips directories by name when they sit directly under a docset
+(`content-mdx/<docset>/<name>/`). It defaults to `upcoming`, so unreleased
+versions are never translated. Excluded paths are left out of both trees, so
+nothing under them is translated, copied or removed, and files already in the
+target stay as they are. A scope inside an excluded directory, such as
+`--scope manual/upcoming`, is an error. Pass `--exclude ""` to include
+everything.
 
 ## The manifest
 
@@ -147,13 +159,42 @@ Flags:
 | `--source` | Yes | — | Root of the English source clone (the repo that contains `content-mdx/`). |
 | `--target` | Yes | — | Root of the locale mirror clone. The manifest is written here. |
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
-| `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. The TOC is synced regardless. |
+| `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. `dir/*` means only the files directly in `dir`. The TOC is synced regardless. |
+| `--exclude` | No | `upcoming` | Comma-separated directory names to skip directly under a docset, on both trees. `""` excludes nothing. |
 | `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
 | `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. Pass it explicitly to use `aws-translate` or `stub`, or to force a model onto a different wire path. |
 | `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `aws-translate` and `stub`, which record no model in the manifest. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |
 | `--source-commit` | No | — | Source commit recorded in the manifest. The workflow sets this to the source clone's `HEAD`. |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
+
+### merge-manifest
+
+```
+pnpm exec tsx src/cli.ts merge-manifest --target /tmp/target --locale es --shards a/translation-manifest.json,b/translation-manifest.json
+```
+
+Folds the manifests of parallel `sync` runs into the target's
+`translation-manifest.json`. Each shard started from the same target, so what
+a shard did is its difference from the target manifest: an entry that is new or
+different was translated, and a key it no longer has was removed. Entries from
+other shards are kept. The target's manifest must therefore be the one the
+shards started from: a key it gained after they cloned it would look removed
+and be dropped.
+
+Shards must cover different files. If two of them changed or removed the same
+key, the command fails and names both shard files, and writes nothing. It also
+stops if a shard file is not a manifest (the error names the file), if the
+shards were synced from different source repositories or commits, or if a
+shard or the target's manifest is for a different locale than `--locale`. A
+target with no manifest yet starts from an empty one. The summary line is
+`merged shards=… added=… changed=… removed=…`.
+
+| Flag | Required | Description |
+|---|---|---|
+| `--target` | Yes | Root of the locale mirror clone whose manifest is updated. |
+| `--locale` | Yes | The locale being merged. Checked against the shards and the target manifest, so shards for one locale cannot be merged into another's mirror. |
+| `--shards` | Yes | Comma-separated shard manifest files, in the order their files are applied. |
 
 ### resolve-target
 

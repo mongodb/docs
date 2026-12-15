@@ -36,6 +36,7 @@ const opts = (f: ReturnType<typeof fixture>) => ({
   targetRoot: f.targetRoot,
   locale: 'es',
   scopes: ['voyageai'],
+  exclude: [] as string[],
   mode: 'incremental' as const,
   backend: BackendName.Stub,
   sourceRepository: '10gen/docs-mdx-en-us',
@@ -195,6 +196,48 @@ describe('runSync', () => {
     );
     expect(Object.keys(manifest.files)).not.toContain('content-mdx/search/index.mdx');
     expect(manifest.files['content-mdx/atlas/index.mdx']).toBeDefined();
+  });
+
+  it('syncs only the files directly in a directory for a dir/* scope', async () => {
+    const f = fixture();
+    fs.mkdirSync(path.join(f.sourceRoot, 'content-mdx/voyageai/guide'), { recursive: true });
+    fs.writeFileSync(path.join(f.sourceRoot, 'content-mdx/voyageai/guide/page.mdx'), '# Page');
+
+    const summary = await runSync({ ...opts(f), scopes: ['voyageai/*'] }, { translateFn: esFn });
+
+    expect(summary.translated.sort()).toEqual([
+      'content-mdx/voyageai/_references.json',
+      'content-mdx/voyageai/index.mdx',
+    ]);
+    expect(summary.copied).toEqual(['content-mdx/voyageai/_site.json']);
+    expect(fs.existsSync(path.join(f.targetRoot, 'content-mdx/voyageai/images/a.png'))).toBe(false);
+    expect(fs.existsSync(path.join(f.targetRoot, 'content-mdx/voyageai/guide/page.mdx'))).toBe(false);
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    expect(Object.keys(manifest.files)).not.toContain('content-mdx/voyageai/guide/page.mdx');
+  });
+
+  it('leaves an excluded directory out of the run and out of the manifest', async () => {
+    const f = fixture();
+    const write = (root: string, rel: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    write(f.sourceRoot, 'content-mdx/voyageai/upcoming/next.mdx', '# Next');
+    write(f.targetRoot, 'content-mdx/voyageai/upcoming/old.mdx', '# Viejo');
+
+    const summary = await runSync({ ...opts(f), exclude: ['upcoming'] }, { translateFn: esFn });
+
+    expect(summary.translated).not.toContain('content-mdx/voyageai/upcoming/next.mdx');
+    expect(fs.existsSync(path.join(f.targetRoot, 'content-mdx/voyageai/upcoming/next.mdx'))).toBe(false);
+    expect(fs.existsSync(path.join(f.targetRoot, 'content-mdx/voyageai/upcoming/old.mdx'))).toBe(true);
+    const manifest = readManifest(
+      path.join(f.targetRoot, 'translation-manifest.json'),
+      emptyManifest('es', 'x', null),
+    );
+    expect(Object.keys(manifest.files).filter((rel) => rel.includes('/upcoming/'))).toEqual([]);
   });
 
   it('does not call translateMdxFile when a translateFn is injected', async () => {

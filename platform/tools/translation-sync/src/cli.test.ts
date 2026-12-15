@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, parseArgs, parseScopes, syncOptions, validateScope } from './cli.js';
+import { main, parseArgs, parseExclude, parseScopes, syncOptions, validateScope } from './cli.js';
 import { TOC_PATH } from './toc.js';
 
 describe('parseArgs', () => {
@@ -24,6 +24,30 @@ describe('validateScope', () => {
     expect(validateScope('voyageai')).toBe('voyageai');
     expect(validateScope('nested/path')).toBe('nested/path');
     expect(validateScope('')).toBe('');
+  });
+
+  it('settles on one spelling, so an excluded scope cannot slip past by its spelling', () => {
+    expect(validateScope('./manual/upcoming')).toBe('manual/upcoming');
+    expect(validateScope('manual//v8.0/')).toBe('manual/v8.0');
+    expect(validateScope('manual/./v8.0')).toBe('manual/v8.0');
+    expect(validateScope('manual\\v8.0')).toBe('manual/v8.0');
+  });
+
+  it('accepts a trailing /* for the files directly in a directory', () => {
+    expect(validateScope('search/*')).toBe('search/*');
+    expect(validateScope('manual/manual/*')).toBe('manual/manual/*');
+    expect(validateScope('./search//*')).toBe('search/*');
+  });
+
+  it('rejects a wildcard anywhere else', () => {
+    for (const bad of ['*', 'a*', 'a/*/b', 'search/**', '*/query', './*']) {
+      expect(() => validateScope(bad)).toThrow(/only supports a trailing "\/\*"/);
+    }
+  });
+
+  it('rejects a scope that is the whole tree under another spelling', () => {
+    expect(() => validateScope('.')).toThrow(/whole tree/);
+    expect(() => validateScope('./')).toThrow(/whole tree/);
   });
 
   it('rejects traversal and absolute scopes', () => {
@@ -53,6 +77,14 @@ describe('parseScopes', () => {
     expect(parseScopes('atlas,,atlas, compass,')).toEqual(['atlas', 'compass']);
   });
 
+  it('keeps a dir/* scope next to its subdirectories', () => {
+    expect(parseScopes('search/*, search/query,search/*')).toEqual(['search/*', 'search/query']);
+  });
+
+  it('drops a duplicate that is spelled differently', () => {
+    expect(parseScopes('atlas,./atlas/')).toEqual(['atlas']);
+  });
+
   it('rejects a value made only of commas instead of syncing everything', () => {
     expect(() => parseScopes(',')).toThrow(/no scopes/);
   });
@@ -62,8 +94,30 @@ describe('parseScopes', () => {
   });
 });
 
+describe('parseExclude', () => {
+  it('splits a comma-separated list and trims each name', () => {
+    expect(parseExclude('upcoming, drafts ,upcoming')).toEqual(['upcoming', 'drafts']);
+  });
+
+  it('treats a blank value as excluding nothing', () => {
+    expect(parseExclude('')).toEqual([]);
+    expect(parseExclude(' , ')).toEqual([]);
+  });
+
+  it('rejects a path, since only a directory name can match', () => {
+    expect(() => parseExclude('manual/upcoming')).toThrow(/directory names, not paths/);
+    expect(() => parseExclude('..')).toThrow(/directory names, not paths/);
+  });
+});
+
 describe('syncOptions', () => {
   const base = { source: '/src', target: '/dst' };
+
+  it('excludes upcoming by default, and an empty value excludes nothing', () => {
+    expect(syncOptions(base).exclude).toEqual(['upcoming']);
+    expect(syncOptions({ ...base, exclude: '' }).exclude).toEqual([]);
+    expect(syncOptions({ ...base, exclude: 'upcoming,drafts' }).exclude).toEqual(['upcoming', 'drafts']);
+  });
 
   it('leaves the backend undefined so the model selects it', () => {
     expect(syncOptions({ ...base, model: 'claude-sonnet-5-5' }).backend).toBeUndefined();
@@ -154,10 +208,132 @@ describe('main sync', () => {
     expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
   });
 
+  it('skips upcoming by default and syncs it when --exclude is empty', async () => {
+    const run = async (extra: string[]) => {
+      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-'));
+      const source = path.join(base, 'source');
+      const target = path.join(base, 'target');
+      fs.mkdirSync(path.join(source, 'content-mdx/voyageai/upcoming'), { recursive: true });
+      fs.writeFileSync(path.join(source, 'content-mdx/voyageai/index.mdx'), '# Hello');
+      fs.writeFileSync(path.join(source, 'content-mdx/voyageai/upcoming/next.mdx'), '# Next');
+      const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+      vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      try {
+        await main(['sync', '--source', source, '--target', target, '--backend', 'stub', ...extra]);
+        return stdout.mock.calls.map(([chunk]) => String(chunk)).join('');
+      } finally {
+        vi.restoreAllMocks();
+      }
+    };
+    expect(await run([])).toMatch(/^translated=1 /m);
+    expect(await run(['--exclude', ''])).toMatch(/^translated=2 /m);
+  });
+
   it('counts a TOC failure in the content summary, prints a TOC FAIL line, and exits 1', async () => {
     const { code, stdout, stderr } = await runCli('{}');
     expect(code).toBe(1);
     expect(stdout).toMatch(/^translated=1 copied=1 removed=1 failed=1$/m);
     expect(stderr).toBe(`FAIL ${TOC_PATH}: ${TOC_PATH} must be a JSON array of TOC items\n`);
+  });
+});
+
+describe('main merge-manifest', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const entry = (sha: string) => ({
+    sourceSha256: sha,
+    translatedAt: '2026-12-14T00:00:00Z',
+    provider: 'stub',
+    model: null,
+  });
+  const manifest = (files: Record<string, ReturnType<typeof entry>>) => ({
+    sourceRepository: '10gen/docs-mdx-en-us',
+    sourceCommit: 'abc',
+    targetLocale: 'es',
+    files,
+  });
+
+  function setup(base: object | null, shards: object[]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-'));
+    const target = path.join(dir, 'target');
+    fs.mkdirSync(target);
+    if (base) fs.writeFileSync(path.join(target, 'translation-manifest.json'), JSON.stringify(base));
+    const shardFiles = shards.map((shard, i) => {
+      const file = path.join(dir, `shard-${i}.json`);
+      fs.writeFileSync(file, JSON.stringify(shard));
+      return file;
+    });
+    return { target, shardFiles };
+  }
+
+  async function run(args: string[]) {
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const code = await main(['merge-manifest', ...args]);
+    return { code, stdout: stdout.mock.calls.map(([chunk]) => String(chunk)).join('') };
+  }
+
+  it('folds the shard manifests into the target manifest and prints a summary', async () => {
+    const { target, shardFiles } = setup(manifest({ 'content-mdx/c/i.mdx': entry('c1') }), [
+      manifest({ 'content-mdx/c/i.mdx': entry('c1'), 'content-mdx/a/i.mdx': entry('a1') }),
+      manifest({ 'content-mdx/c/i.mdx': entry('c1'), 'content-mdx/b/i.mdx': entry('b1') }),
+    ]);
+    const { code, stdout } = await run(['--target', target, '--locale', 'es', '--shards', shardFiles.join(',')]);
+    expect(code).toBe(0);
+    expect(stdout).toBe('merged shards=2 added=2 changed=0 removed=0\n');
+    const merged = JSON.parse(fs.readFileSync(path.join(target, 'translation-manifest.json'), 'utf8'));
+    expect(Object.keys(merged.files).sort()).toEqual([
+      'content-mdx/a/i.mdx',
+      'content-mdx/b/i.mdx',
+      'content-mdx/c/i.mdx',
+    ]);
+  });
+
+  it('creates the target manifest when the locale repo has none yet', async () => {
+    const { target, shardFiles } = setup(null, [manifest({ 'content-mdx/a/i.mdx': entry('a1') })]);
+    await run(['--target', target, '--locale', 'es', '--shards', shardFiles[0]!]);
+    const merged = JSON.parse(fs.readFileSync(path.join(target, 'translation-manifest.json'), 'utf8'));
+    expect(merged.targetLocale).toBe('es');
+    expect(Object.keys(merged.files)).toEqual(['content-mdx/a/i.mdx']);
+  });
+
+  it('requires --target, --locale and --shards', async () => {
+    const message = /--target, --locale and --shards/;
+    await expect(main(['merge-manifest', '--target', '/x', '--locale', 'es'])).rejects.toThrow(message);
+    await expect(main(['merge-manifest', '--locale', 'es', '--shards', 'a.json'])).rejects.toThrow(message);
+    await expect(main(['merge-manifest', '--target', '/x', '--shards', 'a.json'])).rejects.toThrow(message);
+  });
+
+  it('rejects shards for another locale than the one it was asked to merge into', async () => {
+    const { target, shardFiles } = setup(null, [manifest({ 'content-mdx/a/i.mdx': entry('a1') })]);
+    await expect(
+      main(['merge-manifest', '--target', target, '--locale', 'ko-kr', '--shards', shardFiles[0]!]),
+    ).rejects.toThrow(/is for locale "es", but the target is "ko-kr"/);
+  });
+
+  it('rejects a target manifest for another locale', async () => {
+    const { target, shardFiles } = setup({ ...manifest({}), targetLocale: 'ja-jp' }, [manifest({})]);
+    await expect(
+      main(['merge-manifest', '--target', target, '--locale', 'es', '--shards', shardFiles[0]!]),
+    ).rejects.toThrow(/is for locale "ja-jp", not "es"/);
+  });
+
+  it('names the shard file that is not a manifest', async () => {
+    const { target, shardFiles } = setup(null, [{ not: 'a manifest' }]);
+    await expect(
+      main(['merge-manifest', '--target', target, '--locale', 'es', '--shards', shardFiles[0]!]),
+    ).rejects.toThrow(`${shardFiles[0]} is not a translation manifest`);
+  });
+
+  it('fails, naming both shard files, when two shards changed the same key', async () => {
+    const { target, shardFiles } = setup(null, [
+      manifest({ 'content-mdx/a/i.mdx': entry('first') }),
+      manifest({ 'content-mdx/a/i.mdx': entry('second') }),
+    ]);
+    await expect(
+      main(['merge-manifest', '--target', target, '--locale', 'es', '--shards', shardFiles.join(',')]),
+    ).rejects.toThrow(`${shardFiles[0]} and ${shardFiles[1]} both changed content-mdx/a/i.mdx`);
+    expect(fs.existsSync(path.join(target, 'translation-manifest.json'))).toBe(false);
   });
 });
