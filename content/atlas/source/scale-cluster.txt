@@ -1,6 +1,6 @@
 .. meta::
    :keywords: atlas ui, atlas cli
-   :description: Modify an Atlas Core cluster by changing the cluster type, tier, cloud provider, region, or cluster generation. Review performance, backup, and availability considerations.
+   :description: Modify an Atlas Core cluster by changing its tier, provider, region, or generation. Review migration, availability, performance, and backup considerations.
 
 .. _scale-cluster:
 .. _modify-cluster:
@@ -115,11 +115,9 @@ You can change the following options of your {+atlas-core-cluster+}:
 
      - Change the cluster tier.
 
-     - If your cluster uses :ref:`NVMe storage <nvme-storage>`,
-       |service| must perform an
-       :manual:`initial sync </core/replica-set-sync>`.
-
-       .. include:: /includes/fact-nvme-fcbis.rst
+     - Changing the tier of a cluster with |nvme| storage replaces its
+       data-bearing nodes. See :ref:`NVMe Storage for Atlas Clusters
+       <nvme-storage>` for the sync methods that |service| uses.
 
    * - :ref:`Cluster Generation <change-aws-gen2-cluster-generation>`
 
@@ -212,19 +210,23 @@ Considerations
 Migration, Availability, and Performance Impact
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Making changes to an {+atlas-core-cluster+} often requires migrating
-to new servers and storage volumes. The time required for an
-:term:`initial sync` and resynchronizing data across storage volumes
-increases linearly with the amount of data in the cluster.
+Some changes to an {+atlas-core-cluster+} replace replica set nodes or
+storage volumes. A new node might use a MongoDB :term:`initial sync` to
+copy data from another replica set member. MongoDB initial sync can be
+:ref:`logical <replica-set-initial-sync-logical>` or :ref:`file copy
+based <replica-set-initial-sync-file-copy-based>`. For eligible changes,
+|service| can also use :ref:`{+cis+} <cloud-based-initial-sync>` to
+provision a node.
 
-.. include:: /includes/fact-nvme-fcbis.rst
-
-The following migrations require an :term:`initial sync`:
-
-- Scaling up from a {+Free-cluster+} (formerly known as ``M0``) or a {+Flex-cluster+} to a higher cluster tier.
+The following migrations require a MongoDB initial sync:
 
 - Changes from general to :ref:`NVMe storage volumes <nvme-storage>` and
-  from NVMe to general storage.
+  from NVMe to general storage. For new NVMe nodes, |service| uses
+  :ref:`file copy based initial sync
+  <replica-set-initial-sync-file-copy-based>` when the MongoDB version
+  and encryption settings support it. For new nodes with general
+  storage, |service| uses :ref:`logical initial sync
+  <replica-set-initial-sync-logical>`.
 
 - Scaling up or scaling down from one |nvme| cluster tier to another,
   initiated either manually or through auto-scaling. |nvme| {+clusters+}
@@ -250,10 +252,10 @@ To maximize availability:
 write errors during the election of a new primary. On average, an
 election can take five seconds.
 
-Migration can affect performance if your primary is already reaching
-operational capacity. Each newly migrated replica set node must
-perform an :term:`initial sync` from the primary, adding to the
-operational load. Migrations can also affect performance if you set
+Migration can affect performance if a sync source is already reaching
+operational capacity. During a MongoDB initial sync, a new node reads
+data from a replica set member, adding to its operational load.
+Migrations can also affect performance if you set
 :manual:`read preferences </core/read-preference>` to read from
 secondaries. The replica set is down one secondary during the
 migration.

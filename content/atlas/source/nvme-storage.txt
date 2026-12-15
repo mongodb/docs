@@ -12,7 +12,7 @@ NVMe Storage for Atlas Clusters
 
 .. meta::
    :keywords: atlas ui, ssd, azure, aws
-   :description: Learn about NVMe storage for MongoDB Atlas clusters, including supported cluster tiers and Azure regions, availability zones, and how locally attached SSDs affect cluster operations.
+   :description: Learn which Atlas cluster tiers and Azure regions support NVMe storage, how availability zones affect it, and what to expect when scaling NVMe clusters.
 
 .. contents:: On this page
    :local:
@@ -196,14 +196,16 @@ volume with high throughput and |iops| to facilitate backup.
 
 You can't :ref:`pause <pause-cluster>` an |nvme| {+cluster+}.
 
-On {+atlas-core-cluster+}s, scaling of {+clusters+} (including
-:ref:`auto-scaling <cluster-autoscaling>`) that use the local |nvme| SSD
-storage option requires an :term:`initial sync`, and always uses
-:manual:`a File Copy Based Initial Sync
-</core/replica-set-sync/#file-copy-based-initial-sync>` to sync all the
-nodes of an NVME cluster whenever an initial sync is required.
-|service| |nvme| {+clusters+} auto-scale to the next higher tier when 90%
-of the storage space is full. An :term:`initial sync` takes longer to
-complete compared to subsequent syncs, and reduces the performance of
-the :term:`primary` from which the data is read.
+Scaling {+atlas-core-cluster+}s that use local |nvme| SSD storage,
+including :ref:`auto-scaling <cluster-autoscaling>`, replaces their
+data-bearing nodes. To populate new |nvme| nodes, |service| uses
+:ref:`file copy based initial sync
+<replica-set-initial-sync-file-copy-based>` when the MongoDB version and
+encryption settings support it. Otherwise, the nodes use :ref:`logical
+initial sync <replica-set-initial-sync-logical>`. Changing from |nvme|
+to general storage also uses logical initial sync on the new nodes.
 
+|service| |nvme| {+clusters+} auto-scale to the next higher tier when
+90% of the storage space is full. Initial sync can take longer than
+subsequent syncs and add load to the replica set member that
+supplies the data.
