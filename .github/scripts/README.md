@@ -109,3 +109,11 @@ The locale repo must already exist, and the `mongodb-server-docs-sync-bot`
 App must be installed on it — the workflow mints one token scoped to both
 the source and target repos. The `AI_GATEWAY_API_KEY` secret must be set in
 the `Copy To Public` environment.
+
+## `cve_release_notes.py`
+
+Opens draft PRs that add CVE admonitions to driver release notes. Security's ScriptRunner listener appends `*CVE ID:*` values to DOCSP tickets and links them `documents` -> fix ticket. The script reads each fix ticket's project (mapped to a docset in `.github/cve-release-notes-config.yml`) and `fixVersions`, skips CVEs that the CVE Services API hasn't published and fixVersions that Jira doesn't mark released, and opens one draft PR per docset. Runs on weekdays via `cve-release-notes.yml`, or on demand:
+
+    gh workflow run cve-release-notes.yml -f issue_keys="DOCSP-66405" -f dry_run=true
+
+Locally: `python .github/scripts/cve_release_notes.py --issue DOCSP-66405 --dry-run` (needs `JIRA_BASE_URL` and `JIRA_API_TOKEN`). Re-runs are idempotent; new CVEs are committed onto an open PR, and a PR closed without merging is left alone. Products marked `manual` in the config (JVM, PHPC, Laravel, Django/PyMongoArrow, Spark) get a Jira comment and a Slack post asking a writer to document them by hand, once per ticket, as do tickets whose release-notes file the script couldn't edit (for example, no section for the version). Before creating a stub section, the script checks open PRs for one that adds the same section label; if one does, it skips the stub and flags the ticket instead. JVM CVEs (`JAVA`, `JAVARS`, which include Kotlin and Scala fixes) stay manual because their admonition belongs in `10gen/docs-shared`, and the workflow's `GITHUB_TOKEN` can't push to another repo; automating them needs a token with push access to docs-shared. Dispatch with `-f jira_comments=false` to open PRs without commenting on the tickets. Tickets with an unpublished CVE get one Jira comment saying the automation is waiting. The script finds its PRs by the `cve-release-notes` label. When the `DRIVERS_DOCS_SLACK_WEBHOOK` secret is set, each new PR, each open PR that gains CVEs, each manual ticket, and each failed run is posted to #drivers-docs.
