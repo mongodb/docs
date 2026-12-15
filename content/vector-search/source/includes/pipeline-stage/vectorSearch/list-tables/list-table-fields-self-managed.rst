@@ -10,9 +10,7 @@
    * - ``exact``
      - Boolean
      - Optional 
-     - This is required if ``numCandidates`` is omitted. 
-
-       Flag that specifies whether to run |enn| or |ann| search. Value
+     - Flag that specifies whether to run |enn| or |ann| search. Value
        can be one of the following: 
 
        - ``false`` - to run |ann| search 
@@ -87,12 +85,14 @@
 
    * - ``numCandidates``
      - Int 
-     - Conditional 
-     - This field is required if ``exact`` is ``false`` or omitted.
-        
-       Number of nearest neighbors to use during the search. Value must 
+     - Optional
+     - Number of nearest neighbors to use during the search. Value must
        be less than or equal to (``<=``) ``10000``. You can't specify a
        number less than the number of documents to return (``limit``).
+
+       If you omit this field for an |ann| search, {+avs+} computes a
+       value based on the ``limit`` value and the configured
+       quantization.
 
        .. include:: /includes/pipeline-stage/vectorSearch/facts/fact-avs-numcandidates-tuning.rst
 

@@ -46,9 +46,9 @@
        be less than or equal to (``<=``) ``10000``. You can't specify a
        number less than the number of documents to return (``limit``).
 
-       On |service| clusters, if you omit this field for an |ann|
-       search, |fts| computes a value based on the ``limit`` value and
-       the configured quantization.
+       If you omit this field for an |ann| search, |fts| computes a
+       value based on the ``limit`` value and the configured
+       quantization.
 
        If you specify ``numCandidates``, experiment with the value
        until you achieve the recall and performance you want. To learn
