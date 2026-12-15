@@ -144,6 +144,20 @@ The following table describes the parameters of the ``AutoEncryptionOpts`` class
      - A list of string arguments to use when spawning the ``mongocryptd`` process,
        if using ``mongocryptd`` for encryption.
 
+   * - ``key_expiration_ms``
+
+     - ``Integer``
+
+     - No
+
+     - The duration, in milliseconds, that the driver caches a
+       data encryption key (DEK) before retrieving it again from
+       the {+key-vault-long+}. Defaults to ``60000``. Set to
+       ``0`` to cache DEKs indefinitely.
+
+       Increasing cache duration reduces the number of requests
+       to your KMS.
+
 .. note:: API Documentation
 
    For more information on these automatic encryption options, see the 

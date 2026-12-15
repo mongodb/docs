@@ -101,9 +101,23 @@ The following table describes the structure of an ``AutoEncryptionOptions`` obje
 
      - The TLS options to use when connecting to the KMS provider.
 
+   * - ``keyExpirationMS``
+
+     - ``Number``
+
+     - No
+
+     - The duration, in milliseconds, that the driver caches a
+       data encryption key (DEK) before retrieving it again from
+       the {+key-vault-long+}. Defaults to ``60000``. Set to
+       ``0`` to cache DEKs indefinitely.
+
+       Increasing cache duration reduces the number of requests
+       to your KMS.
+
 .. note:: API Documentation
 
    For more information on these automatic encryption options, see the 
    API documentation for the
-   `AutoEncryptionOptions <https://mongodb.github.io/node-mongodb-native/7.7/interfaces/AutoEncryptionOptions.html>`__
+   `AutoEncryptionOptions <https://mongodb.github.io/node-mongodb-native/7.9/interfaces/AutoEncryptionOptions.html>`__
    interface.

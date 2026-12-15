@@ -101,6 +101,20 @@ The following table describes the options in an ``AutoEncryptionOptions`` object
 
      - The TLS options to use when connecting to the KMS provider.
 
+   * - ``KeyExpiration``
+
+     - ``*time.Duration``
+
+     - No
+
+     - The duration that the driver caches a data encryption key
+       (DEK) before retrieving it again from the
+       {+key-vault-long+}. Defaults to 60 seconds. Set to ``0``
+       to cache DEKs indefinitely.
+
+       Increasing cache duration reduces the number of requests
+       to your KMS.
+
 .. note:: API Documentation
 
    For more information on these automatic encryption options, see the 

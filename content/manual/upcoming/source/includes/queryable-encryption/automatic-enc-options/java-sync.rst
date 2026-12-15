@@ -106,10 +106,25 @@ builder:
 
      - No
 
-     - The SSL context to use for authentication. 
+     - The SSL context to use for authentication.
+
+   * - ``keyExpiration``
+
+     - ``Long``
+
+     - No
+
+     - The duration that the driver caches a data encryption key
+       (DEK) before retrieving it again from the
+       {+key-vault-long+}, passed to the ``keyExpiration``
+       method with a ``TimeUnit``. Defaults to 60
+       seconds. Set to ``0`` to cache DEKs indefinitely.
+
+       Increasing cache duration reduces the number of requests
+       to your KMS.
 
 .. note:: API Documentation
 
    For more information on these automatic encryption options, see the 
-   API documentation for the `AutoEncryptionSettings.Builder <https://mongodb.github.io/mongo-java-driver/5.4/apidocs/mongodb-driver-core/com/mongodb/AutoEncryptionSettings.Builder.html>`__
+   API documentation for the `AutoEncryptionSettings.Builder <https://mongodb.github.io/mongo-java-driver/5.14/apidocs/driver-core/com/mongodb/AutoEncryptionSettings.Builder.html>`__
    class.
