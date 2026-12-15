@@ -6,30 +6,31 @@ a. Connect to your {+spw+}.
    If you are still connected to your {+spw+} from the previous
    step, skip to substep b.
 
-   Use the connection string associated with your {+spw+}
-   to connect using {+mongosh+}.
+   Use the command provided for your {+spw+} to connect using
+   {+mongosh+}.
 
    i. In the pane for your {+spw+}, click :guilabel:`Connect`.
 
    #. In the :guilabel:`Connect to your workspace` dialog, 
       select the :guilabel:`Shell` tab.
 
-   #. Copy the connection string displayed in the dialog. It has
-      the following format, where
-      ``<atlas-stream-processing-url>`` is the URL of your {+spw+}
-      and ``<username>`` is the username of a database user with
-      the :atlasrole:`atlasAdmin` role:
+   #. Copy the command from the dialog. It includes your {+spw+}
+      URL, the username of a database user with the
+      :atlasrole:`atlasAdmin` role, and a ``--password`` option.
+      Remove that option and its value from your copy. Do not
+      include your password in the command. Your edited command
+      should have the following form, using the URL and username
+      supplied by the dialog:
 
       .. code-block:: sh
+         :copyable: false
 
-         mongosh "mongodb://<atlas-stream-processing-url>/" 
-         --tls --authenticationDatabase admin --username <username>  
-         --password <password>   
+         mongosh "mongodb://<atlas-stream-processing-url>/" \
+           --tls --authenticationDatabase admin \
+           --username <username>
 
-   #. Paste the connection string into your terminal. The dialog
-      fills in the {+spw+} URL and username automatically.
-      Replace the ``<password>`` placeholder with your database
-      user credentials, then press Enter to connect to your {+spw+}.
+   #. Run your edited command. Enter your password when {+mongosh+}
+      prompts you.
 
 #. Configure a :pipeline:`$source` stage.
 
