@@ -106,12 +106,10 @@ function mergeResults(results: TranslationBatchResult[]): TranslationBatchResult
   if (results.length === 1) return results[0]!;
   const answered = results.find((r) => r.meta.model !== "unknown") ?? results[0]!;
   const usages = results.flatMap((r) => (r.meta.usage ? [r.meta.usage] : []));
-  const applied = results.flatMap((r) => r.meta.terminologyApplied ?? []);
   return {
     items: results.flatMap((r) => r.items),
     meta: {
       ...answered.meta,
-      ...(results.some((r) => r.meta.terminologyApplied) ? { terminologyApplied: applied } : {}),
       usage: usages.length > 0 ? sumUsage(usages) : undefined,
     },
   };

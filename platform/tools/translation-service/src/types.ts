@@ -71,11 +71,11 @@ export interface ResolvedRequest {
   backend_preferences: BackendPreferences;
 }
 
-/** Token/character counts the provider reported for one completed call. */
+/** Token counts the provider reported for one completed call. */
 export interface Usage {
-  /** Billed input tokens, or characters for character-billed providers. */
+  /** Billed input tokens. */
   input: number;
-  /** Billed output tokens, or characters for character-billed providers. */
+  /** Billed output tokens. */
   output: number;
   /** Long-lived prompt-cache read tokens, when the provider reports them. */
   cache_read?: number | undefined;
@@ -100,12 +100,6 @@ export interface TranslateResponse {
     content_type: ContentType;
     partial_failure: boolean;
     request_id: string;
-    /** Custom terminology applied by the backend, when one was configured. */
-    terminology?: string | undefined;
-    /** Glossary terms AWS enforced on this request's strings, deduplicated; may be empty. */
-    terminology_applied?:
-      | Array<{ source_text: string; target_text: string }>
-      | undefined;
     /** Provider-reported usage for the completed call, when the backend reports it. */
     usage?: Usage | undefined;
   };
@@ -166,10 +160,6 @@ export interface TranslationBatchResult {
   meta: {
     provider: string;
     model: string;
-    terminology?: string | undefined;
-    terminologyApplied?:
-      | Array<{ sourceText: string; targetText: string }>
-      | undefined;
     /** Provider-reported usage for the completed call, when the backend reports it. */
     usage?: Usage | undefined;
   };

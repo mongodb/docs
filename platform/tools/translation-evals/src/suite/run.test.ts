@@ -522,7 +522,7 @@ describe('runSuite production baseline', () => {
     const shellEnv = {
       ...TEST_ENV,
       JUDGE_MODEL: 'shell-judge',
-      TRANSLATOR_BACKEND: 'aws-translate',
+      TRANSLATOR_BACKEND: 'stub',
       TRANSLATOR_MODEL: 'shell-model',
       EVAL_EXPERIMENT_NAME: 'shell-name',
     };

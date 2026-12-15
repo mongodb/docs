@@ -134,24 +134,6 @@ if [ "$do_eval" = 1 ]; then
     cp tools/translation-evals/.env.example tools/translation-evals/.env
     echo "==> eval: created tools/translation-evals/.env from .env.example"
   fi
-  echo "==> eval: AWS Translate credentials"
-  eval_profile=content-translation-service
-  if ! aws sts get-caller-identity --profile "$eval_profile" >/dev/null 2>&1; then
-    echo "    SSO session expired — logging in..."
-    aws sso login --profile "$eval_profile"
-  fi
-  envf=tools/translation-evals/.env
-  if [ -f "$envf" ]; then
-    # The copied .env often lacks a trailing newline; appending would glue the
-    # new key onto the last comment line.
-    if [ -n "$(tail -c 1 "$envf")" ]; then printf '\n' >> "$envf"; fi
-    grep -q '^AWS_PROFILE=' "$envf" || printf 'AWS_PROFILE=%s\n' "$eval_profile" >> "$envf"
-    if aws translate get-terminology --name aws-translate-glossary --profile "$eval_profile" >/dev/null 2>&1; then
-      grep -q '^AWS_TRANSLATE_TERMINOLOGY_NAME=' "$envf" || printf 'AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary\n' >> "$envf"
-    else
-      echo "    aws-translate-glossary not found; leaving AWS_TRANSLATE_TERMINOLOGY_NAME unset" >&2
-    fi
-  fi
   echo "==> eval: docs-site prefix map"
   pnpm --filter docs-site build:prefix-map
   echo "==> eval: translation-mdx-adapter build"

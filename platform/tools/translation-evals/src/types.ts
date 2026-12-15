@@ -41,10 +41,6 @@ export interface RunManifest {
   translator?: {
     provider: string;
     model: string | null;
-    /** The custom terminology configured for this run, or null when none was. */
-    terminology?: string | null;
-    /** Term pairs the backend reported enforcing, deduplicated across locales. */
-    appliedTerms?: string[];
     /** Provider-reported usage totals across the translate stage's calls. */
     usage?: UsageTotals;
   };

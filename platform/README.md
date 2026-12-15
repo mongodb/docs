@@ -132,7 +132,7 @@ pnpm pwt manual-work my-branch --content manual/manual
 pnpm pwt evals-run my-branch --content manual/manual --eval
 ```
 
-Prerequisites: the `codeartifact-docs-platform` AWS profile from the steps above, Node 24, and a `docs-site/.env` in your main checkout. `--eval` also needs the `content-translation-service` AWS profile.
+Prerequisites: the `codeartifact-docs-platform` AWS profile from the steps above, Node 24, and a `docs-site/.env` in your main checkout.
 
 What gets added to the worktree (paths are relative to `platform-<suffix>/platform/` unless noted):
 
@@ -145,7 +145,6 @@ What gets added to the worktree (paths are relative to `platform-<suffix>/platfo
 | `content-mdx/<project>` | `--content` | `platform-<suffix>/content-mdx/<project>` |
 | docs-site prefix maps | `--content` or `--eval` | `docs-site/src/generated/` |
 | Eval `.env` from `.env.example`, if none exists | `--eval` | `tools/translation-evals/.env` |
-| `AWS_PROFILE=content-translation-service`, and `AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary` if that terminology exists in AWS | `--eval` | Appended to the eval `.env` |
 | `translation-mdx-adapter` build, Playwright chromium | `--eval` | `tools/translation-mdx-adapter/dist/`, Playwright's browser cache |
 
 Known limits:

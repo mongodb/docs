@@ -3,8 +3,6 @@
  */
 export * from "./types.js";
 export * from "./glossary.js";
-export * from "./terminology.js";
-export * from "./terminology-sync.js";
 export * from "./term-sheet.js";
 export * from "./term-variations.js";
 export * from "./excerpt.js";
@@ -33,9 +31,4 @@ export * from "./backends/llm/anthropic/config.js";
 export * from "./backends/llm/anthropic/request.js";
 export * from "./backends/llm/anthropic/response.js";
 export * from "./backends/llm/anthropic/backend.js";
-export * from "./backends/aws-translate/config.js";
-export * from "./backends/aws-translate/locales.js";
-export * from "./backends/aws-translate/markup.js";
-export * from "./backends/aws-translate/client.js";
-export * from "./backends/aws-translate/backend.js";
 export * from "./backends/registry.js";

@@ -9,7 +9,7 @@ describe('formatSummary', () => {
     const its: Iteration[] = [
       { id: 'anthropic:m#1', backend: 'anthropic' as BackendName, model: 'm', repeat: 1 },
       { id: 'anthropic:m#2', backend: 'anthropic' as BackendName, model: 'm', repeat: 2 },
-      { id: 'aws-translate:#1', backend: 'aws-translate' as BackendName, repeat: 1 },
+      { id: 'stub:#1', backend: 'stub' as BackendName, repeat: 1 },
     ];
     const state = {
       name: 'b',
@@ -18,8 +18,8 @@ describe('formatSummary', () => {
       iterations: {
         'anthropic:m#1': { id: 'anthropic:m#1', status: 'completed', fingerprint: 'f', runId: 'r' },
         'anthropic:m#2': { id: 'anthropic:m#2', status: 'partial', fingerprint: 'f', runId: 'r' },
-        'aws-translate:#1': {
-          id: 'aws-translate:#1',
+        'stub:#1': {
+          id: 'stub:#1',
           status: 'failed',
           fingerprint: 'f',
           runId: 'r',
@@ -28,7 +28,7 @@ describe('formatSummary', () => {
     } as BatchState;
     const out = formatSummary(its, state);
     expect(out).toContain('anthropic:m  completed=1 partial=1 failed=0');
-    expect(out).toContain('aws-translate:  completed=0 partial=0 failed=1');
+    expect(out).toContain('stub:  completed=0 partial=0 failed=1');
   });
 });
 

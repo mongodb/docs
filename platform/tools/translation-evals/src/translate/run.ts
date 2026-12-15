@@ -120,7 +120,7 @@ export async function translateRun(
     currentLocale = locale;
     const localeUsageStart = usageMeter.totals();
     // A caller-supplied translateFn reports no meta, so the record honestly
-    // shows the terminology as unobserved rather than defaulting it.
+    // shows usage as unobserved rather than defaulting it.
     const fn = translateFn ?? makeTranslateFn(cfg, locale, undefined, onMeta, onWarnings);
     const files: Record<string, string> = {};
     const failures: TranslateFailure[] = [];
@@ -197,7 +197,7 @@ export async function translateRun(
   const record = mergeTranslatorMeta(
     provider,
     // A backend with no model records none, rather than the configured LLM
-    // model name — otherwise an AWS Translate run reads as a gpt-* run.
+    // model name — otherwise a stub run reads as a gpt-* run.
     backendHasModel(provider) ? (cfg.translatorModel ?? null) : null,
     metas,
   );

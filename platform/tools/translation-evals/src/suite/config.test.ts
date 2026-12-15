@@ -13,7 +13,7 @@ judge: claude-opus-5-5
 repeats: 3
 translators:
   - { backend: anthropic, model: claude-sonnet-5-5 }
-  - { backend: aws-translate }
+  - { backend: stub }
 `;
 
 describe('parseSuiteConfig', () => {
@@ -25,7 +25,7 @@ describe('parseSuiteConfig', () => {
     expect(cfg.repeats).toBe(3);
     expect(cfg.translators).toEqual([
       { backend: 'anthropic', model: 'claude-sonnet-5-5' },
-      { backend: 'aws-translate' },
+      { backend: 'stub' },
     ]);
   });
 
@@ -44,8 +44,8 @@ describe('parseSuiteConfig', () => {
   });
 
   it('rejects an unknown backend and lists the valid values', () => {
-    expect(() => parseSuiteConfig(VALID.replace('aws-translate', 'grove'))).toThrow(
-      /must be one of: openai, anthropic, aws-translate, stub/,
+    expect(() => parseSuiteConfig(VALID.replace('stub', 'grove'))).toThrow(
+      /must be one of: openai, anthropic, stub/,
     );
   });
 

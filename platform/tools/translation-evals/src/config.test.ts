@@ -31,8 +31,8 @@ describe('loadConfig', () => {
   });
 
   it('reads TRANSLATOR_BACKEND into a BackendName', () => {
-    const cfg = loadConfig({ TRANSLATOR_BACKEND: 'aws-translate' });
-    expect(cfg.translatorBackend).toBe('aws-translate');
+    const cfg = loadConfig({ TRANSLATOR_BACKEND: 'stub' });
+    expect(cfg.translatorBackend).toBe('stub');
   });
 
   it('treats a blank TRANSLATOR_BACKEND as unset', () => {
@@ -42,7 +42,7 @@ describe('loadConfig', () => {
 
   it('rejects an unknown TRANSLATOR_BACKEND and lists the valid values', () => {
     expect(() => loadConfig({ TRANSLATOR_BACKEND: 'grove' })).toThrow(
-      /TRANSLATOR_BACKEND must be one of: openai, anthropic, aws-translate, stub/,
+      /TRANSLATOR_BACKEND must be one of: openai, anthropic, stub/,
     );
   });
 

@@ -172,17 +172,14 @@ describe('translateRun', () => {
 
   it('records the configured translator on the manifest', async () => {
     const { cfg } = setup();
-    cfg.translatorBackend = BackendName.AwsTranslate;
+    cfg.translatorBackend = BackendName.Stub;
     cfg.translatorModel = undefined;
     await translateRun(cfg, 'atlas', 'r', ['es'], echo);
-    // A caller-supplied translateFn reports no meta, so the terminology reads
-    // as unobserved (null / empty) rather than defaulting to a guess, and no
-    // usage calls were observed.
+    // A caller-supplied translateFn reports no meta, so no usage calls were
+    // observed.
     expect(readManifest(cfg, 'atlas', 'r').translator).toEqual({
-      provider: 'aws-translate',
+      provider: 'stub',
       model: null,
-      terminology: null,
-      appliedTerms: [],
       usage: {
         input: 0, output: 0, cache_read: 0, cache_write: 0,
         attempts: 0, calls: 0, calls_with_usage: 0,

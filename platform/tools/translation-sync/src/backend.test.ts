@@ -40,7 +40,6 @@ describe('resolveModel', () => {
 
   it('is null for backends that take no model', () => {
     expect(resolveModel(BackendName.Stub, 'gpt-5.5', {})).toBeNull();
-    expect(resolveModel(BackendName.AwsTranslate, undefined, {})).toBeNull();
   });
 });
 

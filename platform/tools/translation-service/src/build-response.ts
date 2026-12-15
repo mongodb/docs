@@ -23,10 +23,6 @@ export interface BuildResponseArgs {
   backendMeta: {
     provider: string;
     model: string;
-    terminology?: string | undefined;
-    terminologyApplied?:
-      | Array<{ sourceText: string; targetText: string }>
-      | undefined;
     usage?: Usage | undefined;
   };
   requestId?: string | undefined;
@@ -103,17 +99,6 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
       content_type: request.content_type,
       partial_failure: Object.keys(errors).length > 0,
       request_id: args.requestId ?? `req_${randomUUID()}`,
-      ...(backendMeta.terminology !== undefined
-        ? { terminology: backendMeta.terminology }
-        : {}),
-      ...(backendMeta.terminologyApplied !== undefined
-        ? {
-            terminology_applied: backendMeta.terminologyApplied.map((term) => ({
-              source_text: term.sourceText,
-              target_text: term.targetText,
-            })),
-          }
-        : {}),
       ...(backendMeta.usage !== undefined ? { usage: backendMeta.usage } : {}),
     },
   };

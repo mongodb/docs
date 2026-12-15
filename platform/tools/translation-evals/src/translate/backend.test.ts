@@ -88,7 +88,7 @@ describe('resolveBackendName', () => {
 
   it('lets an explicit backend override the model family', () => {
     expect(resolveBackendName('claude-sonnet-5-5', BackendName.OpenAI)).toBe('openai');
-    expect(resolveBackendName('gpt-5.5', BackendName.AwsTranslate)).toBe('aws-translate');
+    expect(resolveBackendName('gpt-5.5', BackendName.Stub)).toBe('stub');
   });
 });
 
@@ -96,20 +96,13 @@ describe('backendHasModel', () => {
   it('is true only for the backends that translate with a named model', () => {
     expect(backendHasModel(BackendName.OpenAI)).toBe(true);
     expect(backendHasModel(BackendName.Anthropic)).toBe(true);
-    // AWS Translate and the stub have no model, so a run must not be named
-    // after TRANSLATOR_MODEL when one of these ran.
-    expect(backendHasModel(BackendName.AwsTranslate)).toBe(false);
+    // The stub has no model, so a run must not be named after
+    // TRANSLATOR_MODEL when it ran.
     expect(backendHasModel(BackendName.Stub)).toBe(false);
   });
 });
 
 describe('selectBackend with an explicit backend', () => {
-  it('builds the aws-translate backend', () => {
-    // The AWS config resolver reads no credentials and no gateway key, so
-    // this needs neither; the SDK resolves creds lazily at call time.
-    expect(selectBackend(undefined, BackendName.AwsTranslate).name).toBe('aws-translate');
-  });
-
   it('builds the stub backend', () => {
     expect(selectBackend(undefined, BackendName.Stub).name).toBe('stub');
   });

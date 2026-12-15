@@ -68,8 +68,8 @@ describe('buildExperimentName', () => {
   });
 
   it('omits the model when the backend has none', () => {
-    expect(buildExperimentName({ ...base, provider: 'aws-translate', translatorModel: undefined })).toBe(
-      'aws-translate--2026-10-28-7d42d0',
+    expect(buildExperimentName({ ...base, provider: 'stub', translatorModel: undefined })).toBe(
+      'stub--2026-10-28-7d42d0',
     );
   });
 
@@ -80,8 +80,8 @@ describe('buildExperimentName', () => {
   });
 
   it('uses a non-blank override verbatim', () => {
-    expect(buildExperimentName({ ...base, override: 'aws-translate (glossary on)' })).toBe(
-      'aws-translate (glossary on)',
+    expect(buildExperimentName({ ...base, override: 'my custom name' })).toBe(
+      'my custom name',
     );
   });
 

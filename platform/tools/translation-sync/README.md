@@ -80,8 +80,7 @@ non-dry-run sync:
 `files` is the incremental-sync index: one entry per translated file, keyed by
 path relative to the target root, holding the source file's SHA-256, the
 translation time, the backend and model used, and the usage the provider
-reported for that file's calls — tokens for the LLM backends, characters for
-AWS Translate, absent when nothing reported. The next run reads this file to
+reported for that file's calls — tokens, absent when nothing reported. The next run reads this file to
 decide what is unchanged; a scoped run keeps the entries of content outside
 its scope. The sync's stdout also prints run-wide usage totals
 (`usage: calls=… input=… output=…`), covering the TOC pass as well.
@@ -162,8 +161,8 @@ Flags:
 | `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. `dir/*` means only the files directly in `dir`. The TOC is synced regardless. |
 | `--exclude` | No | `upcoming` | Comma-separated directory names to skip directly under a docset, on both trees. `""` excludes nothing. |
 | `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
-| `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, `aws-translate`, or `stub`. Pass it explicitly to use `aws-translate` or `stub`, or to force a model onto a different wire path. |
-| `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `aws-translate` and `stub`, which record no model in the manifest. |
+| `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, or `stub`. Pass it explicitly to use `stub`, or to force a model onto a different wire path. |
+| `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `stub`, which records no model in the manifest. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |
 | `--source-commit` | No | — | Source commit recorded in the manifest. The workflow sets this to the source clone's `HEAD`. |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
@@ -255,7 +254,7 @@ uses a token, and locally your own Git credentials work.
 ## Related packages
 
 - `platform/tools/translation-service/`: the translation service and its
-  OpenAI, Anthropic, AWS Translate, and stub backends. `--model` selects
+  OpenAI, Anthropic, and stub backends. `--model` selects
   between the LLM backends; `--backend` overrides that or picks a non-LLM
   backend.
 - `platform/tools/translation-mdx-adapter/`: flattens MDX into the strings

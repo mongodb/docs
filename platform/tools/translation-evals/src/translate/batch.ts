@@ -34,8 +34,8 @@ export function makeTranslateFn(
       },
       { backend },
     );
-    // Reported before the failure check, so the run's configured terminology
-    // stays auditable even when some keys failed.
+    // Reported before the failure check, so usage stays auditable even when
+    // some keys failed.
     onMeta?.(res.meta);
     if (res.warnings !== undefined) onWarnings?.(res.warnings, res.meta);
     const failed = Object.entries(res.errors);

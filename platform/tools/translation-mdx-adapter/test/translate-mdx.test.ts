@@ -63,8 +63,8 @@ describe('translateMdx', () => {
   });
 
   it('re-translates with the wrapped text split out when a pair cannot be rebuilt', async () => {
-    // A backend that reorders an open/close pair (AWS Translate does this when
-    // Spanish word order moves the wrapped phrase) leaves the rebuild unable
+    // A backend that reorders an open/close pair (as can happen when Spanish
+    // word order moves the wrapped phrase) leaves the rebuild unable
     // to pair the tokens. The fallback re-sends the file with the wrapped text
     // as its own entry, where there is no pair to invert.
     const { open, close } = wrapTokens(0);

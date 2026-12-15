@@ -13,7 +13,7 @@ const cfg: SuiteConfig = {
   productionBaseline: false,
   translators: [
     { backend: 'anthropic' as BackendName, model: 'claude-sonnet-5-5' },
-    { backend: 'aws-translate' as BackendName },
+    { backend: 'stub' as BackendName },
   ],
 };
 
@@ -22,8 +22,8 @@ describe('expandPlan', () => {
     expect(expandPlan(cfg).map((i) => i.id)).toEqual([
       'anthropic:claude-sonnet-5-5#1',
       'anthropic:claude-sonnet-5-5#2',
-      'aws-translate:#1',
-      'aws-translate:#2',
+      'stub:#1',
+      'stub:#2',
     ]);
   });
 
@@ -35,6 +35,6 @@ describe('expandPlan', () => {
 
 describe('iterationId', () => {
   it('renders an absent model as an empty segment', () => {
-    expect(iterationId({ backend: 'aws-translate' as BackendName }, 1)).toBe('aws-translate:#1');
+    expect(iterationId({ backend: 'stub' as BackendName }, 1)).toBe('stub:#1');
   });
 });

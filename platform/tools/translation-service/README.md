@@ -32,13 +32,9 @@ counts from the provider's `usage` block — `input`, `output`, and
 `cache_read`/`cache_write` when the provider reports prompt caching — plus
 `attempts` (2) when a timeout caused one retry, since that call billed the
 provider twice even though the reported counts cover only the successful
-attempt. The AWS Translate backend reports character counts
-(`input`/`output`), counted locally from the exact strings sent and
-returned, because Amazon Translate bills characters and reports none.
-`StubBackend` reports rough token estimates (~4 chars/token). When a
+attempt. `StubBackend` reports rough token estimates (~4 chars/token). When a
 backend cannot report usage it leaves `meta.usage` absent rather than
-guessing: token counts mean the provider's units, character counts mean
-characters, and a caller can tell which by `meta.provider`.
+guessing.
 
 ## A note on `content_type`
 
@@ -105,7 +101,7 @@ payload values) throw `RequestValidationError`, which carries every
 `src/index.ts` re-exports every module, so pipeline internals
 (`validateRequest`, `normalize`, `protectSegments`, `validateOutput`,
 `buildResponse`), the protection helpers, the `OpenAiBackend`,
-`AnthropicBackend`, and `AwsTranslateBackend` classes and their helpers, the
+and `AnthropicBackend` classes and their helpers, the
 prompt builders (`buildLanguageRules`, `buildUserPrompt`, `GLOSSARY_RULES`),
 the per-language rules (`locale-prompts.ts`), and all wire types
 are importable. Only `translate()`, the backends, and the error classes are
@@ -191,66 +187,19 @@ The Anthropic backend requests structured output via
 an older model and a request fails with HTTP 400, check that the model
 supports structured outputs.
 
-`AwsTranslateBackend` (`src/backends/aws-translate/backend.ts`) calls
-Amazon Translate's `TranslateText` API, a machine-translation baseline
-for comparing against the LLM backends. It reports
-`meta.provider: "aws-translate"` and `meta.model: "translate-text"`.
-Create one from the environment with `createAwsTranslateBackend()`:
-
-```ts
-import { translate, createAwsTranslateBackend } from "./src/index.js";
-
-const response = await translate(request, {
-  backend: createAwsTranslateBackend(),
-});
-```
-
-It differs from `OpenAiBackend` in a few ways:
-
-- Credentials come from the AWS SDK default provider chain (for
-  example `AWS_PROFILE` with SSO), not from a backend-specific variable.
-  The identity needs `translate:TranslateText`. Optional overrides are
-  `AWS_TRANSLATE_REGION` (falls back to `AWS_REGION`, then `us-east-1`),
-  `AWS_TRANSLATE_TIMEOUT_MS`, and `AWS_TRANSLATE_CONCURRENCY` (default 5).
-- `TranslateText` takes one string per call, so a batch becomes one
-  call per key, at most `AWS_TRANSLATE_CONCURRENCY` at a time.
-- There is no prompt, so `__PROTn__` tokens are wrapped in
-  `<span translate="no">` elements and the text is HTML-escaped before
-  sending, then unwrapped and unescaped afterward
-  (`src/backends/aws-translate/markup.ts`).
-- Service locale tags are mapped to AWS language codes
-  (`src/backends/aws-translate/locales.ts`): for example `pt-br` becomes
-  `pt` and `zh-cn` becomes `zh`.
-
-Failures tied to a single string become per-key errors:
-`TRANSLATION_FAILED` for text over the 10,000-byte limit,
-`BACKEND_TIMEOUT` for a timed-out call, and `INVALID_OUTPUT` when the
-translation contains markup the source didn't have. An unsupported
-locale fails every key with `UNSUPPORTED_LOCALE`. Failures that would
-affect every string, such as missing credentials or throttling that
-persists after the SDK's retries, stop the batch and throw `BackendError`.
-For debugging, error messages include the text sent to and returned by
-AWS (truncated to 300 characters), the HTTP status, and the AWS request
-id when AWS provides one.
-
-AWS may store text submitted to Amazon Translate to improve its models
-unless your AWS account has opted out. See
-[Amazon Translate guidelines and quotas](https://docs.aws.amazon.com/translate/latest/dg/what-is-limits.html).
-
 ### Choosing a backend
 
 To let configuration pick the provider instead of importing a specific
 factory, use the registry (`src/backends/registry.ts`).
 `createBackend(name)` takes a `BackendName` enum member
-(`BackendName.OpenAI`, `BackendName.Anthropic`, `BackendName.AwsTranslate`,
-`BackendName.Stub`).
+(`BackendName.OpenAI`, `BackendName.Anthropic`, `BackendName.Stub`).
 When the name comes from untyped input such as a CLI flag, check it with
 `isBackendName()` first; `BACKEND_NAMES` lists the valid string values
-(`openai`, `anthropic`, `aws-translate`, `stub`) for error messages. The
+(`openai`, `anthropic`, `stub`) for error messages. The
 OpenAI and Anthropic backends read the shared `AI_GATEWAY_API_KEY`, or
 `GROVE_API_KEY` for the legacy gateway, plus the optional `OPENAI_*` and
 `ANTHROPIC_*` endpoint, model, timeout, and `ANTHROPIC_MAX_TOKENS`
-overrides; `AwsTranslateBackend` reads `AWS_TRANSLATE_*`.
+overrides.
 Each backend's `name` always matches its enum value, so `meta.provider`
 reports what the caller selected.
 
@@ -258,7 +207,7 @@ reports what the caller selected.
 import { translate, createBackend, BackendName } from "./src/index.js";
 
 const response = await translate(request, {
-  backend: createBackend(BackendName.AwsTranslate),
+  backend: createBackend(BackendName.Anthropic),
 });
 ```
 
@@ -289,7 +238,6 @@ It is intentionally kept out of jest so CI stays offline.
 cp .env.example .env              # then edit .env and set AI_GATEWAY_API_KEY
 pnpm e2e                          # builds dist/, loads .env, calls OpenAI for real
 pnpm e2e --backend anthropic      # calls the Anthropic Messages path for real
-pnpm e2e --backend aws-translate  # calls AWS Translate with your AWS credentials
 pnpm e2e --backend stub           # offline check of the script and pipeline
 ```
 
@@ -303,98 +251,5 @@ tokens. It exits non-zero if any check fails, so it doubles as a smoke
 test. Your key comes from `.env` (gitignored); `AI_GATEWAY_API_KEY` is the
 shared key for the `openai` and `anthropic` backends — or set
 `GROVE_API_KEY` instead to exercise the legacy gateway. The script reads
-the same `OPENAI_*`, `ANTHROPIC_*`, and `AWS_TRANSLATE_*` variables as
-`createOpenAiBackend()`, `createAnthropicBackend()`, and
-`createAwsTranslateBackend()`.
-
-### AWS credentials for the AWS Translate backend
-
-The AWS Translate backend signs in through MongoDB's AWS SSO (IAM
-Identity Center), using an AWS CLI profile. You need the AWS CLI v2 and
-access to the AWS account set up for this service, with a role that
-allows `translate:TranslateText`. If the account doesn't appear when you
-sign in, ask whoever manages AWS access to assign it to you.
-
-1. Create the profile. Any profile name works; these steps use
-   `content-translation-service`:
-
-   ```sh
-   aws configure sso --profile content-translation-service
-   ```
-
-   Answer the prompts:
-
-   - **SSO session name:** `mongodb`. If you already have this session
-     (for example, from the CodeArtifact setup), the CLI reuses it and
-     skips the next two prompts.
-   - **SSO start URL:** `https://mongodbcorp.awsapps.com/start`
-   - **SSO region:** `us-east-1`
-   - **SSO registration scopes:** accept the default
-     (`sso:account:access`).
-
-   A browser window opens for you to sign in. Then pick the account set
-   up for AWS Translate and its role. For the remaining prompts, use
-   `us-east-1` as the default client region and accept the default
-   output format.
-
-2. Sign in and confirm the profile works:
-
-   ```sh
-   aws sso login --profile content-translation-service
-   aws sts get-caller-identity --profile content-translation-service
-   ```
-
-3. In `.env`, set the profile:
-
-   ```sh
-   AWS_PROFILE=content-translation-service
-   ```
-
-4. Run the e2e test:
-
-   ```sh
-   pnpm e2e --backend aws-translate
-   ```
-
-SSO sessions expire. If the e2e output shows `CredentialsProviderError`
-or an expired-token error on every key, run `aws sso login --profile
-content-translation-service` again. An `AccessDeniedException` means the
-role you picked doesn't allow `translate:TranslateText`.
-
-### Custom terminology (glossary → AWS Translate)
-
-The aws-translate backend can apply the glossary's translatable terms
-through an AWS Translate custom terminology. Two pieces:
-
-1. Sync the terminology (creates or overwrites `aws-translate-glossary`
-   in the configured account/region):
-
-   ```sh
-   pnpm sync-terminology --dry-run   # print the generated CSV, no AWS calls
-   pnpm sync-terminology             # requires AWS credentials (SSO profile)
-   ```
-
-   The script converts `src/glossary.json` to AWS's CSV format (`en,es`
-   header, one row per term), skips terms it cannot represent (missing
-   translation, over 200 bytes, case-variant duplicates; multi-sense
-   terms keep their first sense), and stores the CSV's identity hash in
-   the terminology Description. Re-running with an unchanged glossary is
-   a no-op; after an overwrite, AWS documents up to 10 minutes before
-   translations see the new terminology. If AWS skips any terms at
-   import, the script prints the per-term warnings file and exits
-   non-zero.
-
-2. Enable it per environment in `.env`:
-
-   ```sh
-   AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary
-   ```
-
-   Every TranslateText request then carries
-   `TerminologyNames: ["aws-translate-glossary"]`, and the response meta
-   reports `terminology` (the configured name) plus `terminology_applied`
-   — the deduplicated list of terms AWS actually enforced on that
-   request's strings, possibly empty. Set this only when translating
-   into the terminology's target language — AWS does not document what
-   happens when the terminology does not cover the request's language
-   pair. Term application is not guaranteed: AWS decides per context.
+the same `OPENAI_*` and `ANTHROPIC_*` variables as
+`createOpenAiBackend()` and `createAnthropicBackend()`.

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@jest/globals";
-import { AwsTranslateBackend } from "../../src/backends/aws-translate/backend.js";
 import { AnthropicBackend } from "../../src/backends/llm/anthropic/backend.js";
 import { OpenAiBackend } from "../../src/backends/llm/openai/backend.js";
 import {
@@ -25,9 +24,6 @@ describe("createBackend", () => {
     expect(createBackend(BackendName.Anthropic, env)).toBeInstanceOf(
       AnthropicBackend,
     );
-    expect(createBackend(BackendName.AwsTranslate, env)).toBeInstanceOf(
-      AwsTranslateBackend,
-    );
     expect(createBackend(BackendName.Stub, env)).toBeInstanceOf(StubBackend);
   });
 
@@ -36,17 +32,12 @@ describe("createBackend", () => {
     expect(() => createBackend(BackendName.Anthropic, {})).toThrow(
       /AI_GATEWAY_API_KEY/,
     );
-    expect(() =>
-      createBackend(BackendName.AwsTranslate, {
-        AWS_TRANSLATE_CONCURRENCY: "0",
-      }),
-    ).toThrow(/AWS_TRANSLATE_CONCURRENCY/);
   });
 });
 
 describe("BACKEND_NAMES", () => {
   it("lists every enum value", () => {
-    expect(BACKEND_NAMES).toEqual(["openai", "anthropic", "aws-translate", "stub"]);
+    expect(BACKEND_NAMES).toEqual(["openai", "anthropic", "stub"]);
   });
 });
 
@@ -54,14 +45,13 @@ describe("isBackendName", () => {
   it("accepts registered names", () => {
     expect(isBackendName("openai")).toBe(true);
     expect(isBackendName("anthropic")).toBe(true);
-    expect(isBackendName("aws-translate")).toBe(true);
+    expect(isBackendName("aws-translate")).toBe(false);
   });
 
   it("rejects unknown names and enum member keys", () => {
     expect(isBackendName("deepl")).toBe(false);
     expect(isBackendName("grove")).toBe(false);
     expect(isBackendName("OpenAI")).toBe(false);
-    expect(isBackendName("AwsTranslate")).toBe(false);
   });
 
   it("does not treat inherited object keys as backend names", () => {

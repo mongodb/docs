@@ -3,13 +3,13 @@
  * (default: openai).
  *
  * This is NOT part of the hermetic jest suite — it makes real network
- * calls and needs real credentials (AI_GATEWAY_API_KEY for OpenAI, AWS
- * credentials from the SDK's default chain for AWS Translate). It
+ * calls and needs real credentials (AI_GATEWAY_API_KEY for the OpenAI and
+ * Anthropic backends). It
  * imports the built output in `dist/`, so run `pnpm build` first (the
  * `pnpm e2e` script does this for you).
  *
  * Run:  pnpm e2e                           (after: cp .env.example .env && edit .env)
- *       pnpm e2e --backend aws-translate
+ *       pnpm e2e --backend anthropic
  *
  * Exits 0 on success, 1 on any failure — so it doubles as a smoke check.
  */
@@ -39,8 +39,6 @@ let backend;
 try {
   backend = createBackend(args.backend);
 } catch (error) {
-  // AWS credentials resolve lazily, so a missing or expired credential
-  // doesn't fail here; it surfaces as BACKEND_ERROR on every key below.
   console.error(
     `${error instanceof Error ? error.message : error}\n` +
       "Copy the template and fill it in:  cp .env.example .env\n" +
@@ -111,20 +109,6 @@ if (protectedValue && !protectedValue.includes("MongoDB")) {
   problems.push(
     `Protected term "MongoDB" missing from "actions.ask_mongodb_ai": ${protectedValue}`,
   );
-}
-
-const expectedTerminology = process.env.AWS_TRANSLATE_TERMINOLOGY_NAME;
-if (args.backend === "aws-translate" && expectedTerminology) {
-  if (response.meta?.terminology !== expectedTerminology) {
-    problems.push(
-      `meta.terminology is ${JSON.stringify(response.meta?.terminology)}, expected ${JSON.stringify(expectedTerminology)}`,
-    );
-  }
-  if (!Array.isArray(response.meta?.terminology_applied)) {
-    problems.push(
-      `meta.terminology_applied is ${JSON.stringify(response.meta?.terminology_applied)}, expected an array`,
-    );
-  }
 }
 
 if (problems.length > 0) {

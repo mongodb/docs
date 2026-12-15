@@ -18,7 +18,7 @@ export function localesFromRows(rows: DatasetRow[]): string[] {
 
 /**
  * The Braintrust experiment name: `<provider> <model>--<run id>`, dropping the
- * model when the backend has none (AWS Translate). A non-blank override wins
+ * model when the backend has none (the stub). A non-blank override wins
  * verbatim.
  */
 export function buildExperimentName(parts: ExperimentNameParts): string {

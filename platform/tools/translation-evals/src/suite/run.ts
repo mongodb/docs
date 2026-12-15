@@ -123,17 +123,6 @@ export function preflight(cfg: Config, suite: SuiteConfig, env: NodeJS.ProcessEn
   }
   requireEnv(env, 'BRAINTRUST_API_KEY');
 
-  if (suite.translators.some((t) => t.backend === BackendName.AwsTranslate)) {
-    const hasProfile = (env.AWS_PROFILE ?? '').trim() !== '';
-    const hasKeys =
-      (env.AWS_ACCESS_KEY_ID ?? '').trim() !== '' && (env.AWS_SECRET_ACCESS_KEY ?? '').trim() !== '';
-    if (!hasProfile && !hasKeys) {
-      throw new Error(
-        'missing AWS credentials: set AWS_PROFILE or both AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY',
-      );
-    }
-  }
-
   const contentRoot = path.resolve(cfg.contentMdxDir);
   const siteDir = path.resolve(cfg.contentMdxDir, suite.project);
   if (siteDir !== contentRoot && !siteDir.startsWith(contentRoot + path.sep)) {

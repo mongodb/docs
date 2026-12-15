@@ -39,9 +39,9 @@ describe('manifest', () => {
       translatable: { pages: [], includes: [], substitutions: [] },
       stages: {},
     });
-    setTranslator(cfg, 'atlas', 'r', { provider: 'aws-translate', model: null });
+    setTranslator(cfg, 'atlas', 'r', { provider: 'stub', model: null });
     expect(readManifest(cfg, 'atlas', 'r').translator).toEqual({
-      provider: 'aws-translate',
+      provider: 'stub',
       model: null,
     });
   });
@@ -69,35 +69,10 @@ describe('manifest', () => {
 });
 
 describe('mergeTranslatorMeta', () => {
-  it('records the configured terminology and unions the applied terms across locales', () => {
-    const record = mergeTranslatorMeta('aws-translate', null, [
-      {
-        terminology: 'aws-translate-glossary',
-        terminology_applied: [{ source_text: 'shard', target_text: 'partición' }],
-      },
-      {
-        terminology: 'aws-translate-glossary',
-        terminology_applied: [
-          { source_text: 'shard', target_text: 'partición' },
-          { source_text: 'query', target_text: 'query' },
-        ],
-      },
-    ]);
-    expect(record).toEqual({
-      provider: 'aws-translate',
+  it('records the provider and model alongside the summed usage', () => {
+    expect(mergeTranslatorMeta('stub', null, [{}, {}])).toEqual({
+      provider: 'stub',
       model: null,
-      terminology: 'aws-translate-glossary',
-      appliedTerms: ['shard → partición', 'query → query'],
-      usage: { input: 0, output: 0, cache_read: 0, cache_write: 0, attempts: 0, calls: 2, calls_with_usage: 0 },
-    });
-  });
-
-  it('records no terminology when the backend reported none', () => {
-    expect(mergeTranslatorMeta('aws-translate', null, [{}, {}])).toEqual({
-      provider: 'aws-translate',
-      model: null,
-      terminology: null,
-      appliedTerms: [],
       usage: { input: 0, output: 0, cache_read: 0, cache_write: 0, attempts: 0, calls: 2, calls_with_usage: 0 },
     });
   });

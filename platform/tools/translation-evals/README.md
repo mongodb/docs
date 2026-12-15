@@ -131,7 +131,7 @@ exported in your shell takes precedence over `.env`.
 | `AI_GATEWAY_API_KEY` | For `translate` and `eval` | — | Shared key for the translator backend and the judge. |
 | `GROVE_API_KEY` | No | — | Alternative to `AI_GATEWAY_API_KEY`: selects the legacy Azure Grove gateway. Ignored when `AI_GATEWAY_API_KEY` is set. |
 | `TRANSLATOR_MODEL` | No | `gpt-5.5` | Translator model. A `claude-*` value selects the Anthropic Messages path. |
-| `TRANSLATOR_BACKEND` | No | — | Explicit translator backend: `openai`, `anthropic`, `aws-translate`, or `stub`. Unset selects the backend from `TRANSLATOR_MODEL`. |
+| `TRANSLATOR_BACKEND` | No | — | Explicit translator backend: `openai`, `anthropic`, or `stub`. Unset selects the backend from `TRANSLATOR_MODEL`. |
 | `JUDGE_MODEL` | For `eval` | — | Judge model. Must differ from the translator model. A `claude-*` value uses the Anthropic Messages path; anything else uses the OpenAI Responses path. |
 | `BRAINTRUST_API_KEY` | For `eval` | — | Read by the `braintrust` CLI. |
 | `BRAINTRUST_PROJECT` | No | `docs-translations` | Braintrust project name. |
@@ -196,40 +196,11 @@ No endpoint is needed: both backends default to the AI Gateway.
   `data/<project>/<runId>/translate-failures.json` with the gateway's error,
   for example `Grove returned HTTP 401`.
 
-### Evaluating with the AWS Translate baseline
+### Offline plumbing check
 
-Set `TRANSLATOR_BACKEND=aws-translate` to translate with Amazon Translate
-instead of an LLM. It is a machine-translation baseline for comparing against
-the LLM backends, not a quality target.
-
-```
-TRANSLATOR_BACKEND=aws-translate
-AWS_PROFILE=<your sso profile>
-JUDGE_MODEL=<a gateway model>
-AI_GATEWAY_API_KEY=<your key>
-```
-
-- The `translate` stage needs AWS credentials but no gateway key: the AWS
-  backend reads only `AWS_TRANSLATE_REGION` (falling back to `AWS_REGION`, then
-  `us-east-1`), `AWS_TRANSLATE_TIMEOUT_MS`, and `AWS_TRANSLATE_CONCURRENCY`.
-  See `translation-service/README.md` for the SSO profile setup.
-- The `eval` stage still needs `JUDGE_MODEL` and `AI_GATEWAY_API_KEY`, because
-  the judge is an LLM. AWS Translate cannot be a judge.
-- AWS Translate has no model, so `meta.model` is `translate-text` and the run
-  manifest records `model: null`.
-- **Attaching the glossary is opt-in.** Set
-  `AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary` and run
-  `pnpm sync-terminology` in `translation-service` first to create it — the
-  eval attaches the terminology, it does not create it. Without the variable
-  the baseline runs with **no glossary at all**, while the LLM backends receive
-  the full term sheet, so a comparison run without it understates the baseline.
-- All five default locales are supported: `pt-br` and `zh-cn` map to AWS `pt`
-  and `zh`.
-- Run the AWS backend as its own run and compare its Braintrust experiment
-  against an LLM run. Each run's manifest and experiment record
-  `translator_provider`, so the two are distinguishable.
-- `TRANSLATOR_BACKEND=stub` runs the pipeline offline with deterministic
-  output. It is a plumbing check, not an eval.
+`TRANSLATOR_BACKEND=stub` runs the pipeline offline with deterministic
+output. It is a plumbing check, not an eval. The stub has no model, so the run
+manifest records `model: null`.
 
 ### Scoring the production baseline
 
@@ -450,8 +421,7 @@ including the referenced `_references.json` substitutions. A file that fails is
 recorded in `translate-failures.json` and the stage continues; the summary
 reports how many files translated and how many failed.
 
-Each backend response's `meta.usage` (provider-reported tokens, or characters
-for AWS Translate) is appended to `translate-usage.jsonl`, one line per call
+Each backend response's `meta.usage` (provider-reported tokens) is appended to `translate-usage.jsonl`, one line per call
 with its locale, and the manifest's `translator.usage` records the run's
 totals — including how many calls reported usage at all. The stage's log lines
 carry per-locale and run-wide token counts.
@@ -577,7 +547,7 @@ run:
 ```
 
 For example, `openai gpt-5.5--2026-10-28-7d42d0`. The model is omitted when the
-backend has none, so AWS Translate reads `aws-translate--2026-10-28-7d42d0`.
+backend has none, so the stub reads `stub--2026-10-28-7d42d0`.
 Set `EVAL_EXPERIMENT_NAME` to use a name of your own instead; it is used
 verbatim.
 
@@ -755,7 +725,7 @@ The batch is described in a YAML config file. Fields:
 | `locales` | list of strings | Target locales for every iteration. |
 | `judge` | string | Judge model. The batch passes it to the `eval` stage as `JUDGE_MODEL`, overriding any `JUDGE_MODEL` in `.env`, so you do not need to set both. Fixed for the whole batch, so scores are comparable across translators. |
 | `repeats` | integer >= 1 | How many times to repeat each translator. |
-| `translators` | list of mappings | Each has `backend` (`openai`, `anthropic`, `aws-translate`, or `stub`) and an optional `model`. Duplicates are rejected. A `model` equal to `judge` prints a warning. |
+| `translators` | list of mappings | Each has `backend` (`openai`, `anthropic`, or `stub`) and an optional `model`. Duplicates are rejected. A `model` equal to `judge` prints a warning. |
 | `production_baseline` | boolean | Optional; default `false`. When true, scores production once after translator iterations on every real suite invocation. |
 
 The judge is fixed per batch while the translator sweeps: the config expands to
@@ -799,12 +769,11 @@ translators:
     model: gpt-5.5
   - backend: anthropic
     model: claude-sonnet-4-5
-  - backend: aws-translate
 # Optional: score production once after every real suite invocation.
 # production_baseline: true
 ```
 
-This runs six iterations: each of the three translators twice.
+This runs four iterations: each of the two translators twice.
 
 ## End-to-end example
 
