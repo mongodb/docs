@@ -148,6 +148,19 @@ const tocData: TocItem[] = [
             ],
           },
           {
+            label: 'Connection Folders',
+            contentSite: 'compass',
+            url: '/docs/compass/connect/connection-folders',
+            collapsible: true,
+            items: [
+              {
+                label: 'Create and Manage Connection Folders',
+                contentSite: 'compass',
+                url: '/docs/compass/connect/manage-connection-folders',
+              },
+            ],
+          },
+          {
             label: 'Required Access',
             contentSite: 'compass',
             url: '/docs/compass/connect/required-access',
