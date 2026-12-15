@@ -1,0 +1,201 @@
+.. _c-api-versioning-policy:
+
+======================================
+API Versioning Policy for the C Driver
+======================================
+
+.. meta::
+   :keywords: API, semver, deprecation, code example
+   :description: Learn about the API versioning policy for the MongoDB C Driver, including Semantic Versioning, header inclusion, the public API definition, and deprecation policy.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. facet::
+   :name: genre
+   :values: reference
+
+Overview
+--------
+
+The API versioning policy of the MongoDB C Driver applies to both the
+``{+libbson+}`` and ``{+libmongoc+}`` libraries. To learn about binary
+compatibility and the soname, see :ref:`ABI Versioning Policy
+<c-abi-versioning-policy>`.
+
+.. _c-api-header-inclusion:
+
+Header Inclusion
+----------------
+
+Include the umbrella headers ``<bson/bson.h>`` and
+``<mongoc/mongoc.h>``, as shown in the following example:
+
+.. code-block:: c
+
+   #include <bson/bson.h>
+   #include <mongoc/mongoc.h>
+
+Alternatively, include any header under the ``bson/`` or ``mongoc/``
+directory prefix whose filename does not carry the ``bson-`` or
+``mongoc-`` prefix, as shown in the following example:
+
+.. code-block:: c
+
+   #include <bson/macros.h>
+   #include <bson/error.h>
+
+Headers with the ``bson/bson-`` or ``mongoc/mongoc-`` filename prefix
+are part of the public API only through their contents. The project can
+move or remove these headers in any version, so do not include them
+directly.
+
+By default, the headers install to a version-qualified subdirectory. Do
+not reference this directory in your include directives. Rely on CMake
+or pkg-config to set the include paths.
+
+Versioning Scheme
+-----------------
+
+The libraries use a ``<major>.<minor>.<patch>`` versioning scheme based
+on `Semantic Versioning <https://semver.org>`__. Pre-release and
+development versions include a suffix to indicate that the contents of
+the libraries are unstable and subject to change.
+
+- A **major** version indicates breaking changes. Different major
+  versions offer no API or ABI compatibility guarantees.
+- A **minor** version indicates the addition of new APIs and features,
+  or the possible deprecation of APIs. Applications written against an
+  earlier minor version continue to compile and link against a later
+  minor version without modification.
+- A **patch** version indicates bug fixes and minor tweaks. Patch
+  releases do not add major features or deprecate APIs. Applications
+  written against an earlier patch version compile and link against a
+  later patch version with no changes. Security fixes are the only
+  exception that might require API or ABI changes.
+
+What Is the Public API?
+-----------------------
+
+The public API consists of every function, type, macro, and constant
+declared in a public header, and the documented behavior of any API
+function or macro.
+
+The following entities are not part of the public API and carry no
+stability guarantee:
+
+- Entities in the internal shared utility library under ``src/common/``
+- Symbols prefixed with an underscore or documented as internal or
+  experimental
+- The layout of any struct whose definition lives in a private header,
+  even when the opaque ``typedef`` is public
+- The contents of ``src/kms-message/``, a vendored library with its own
+  versioning
+- The undocumented, incidental behavior of any function
+
+API Stability
+-------------
+
+Within a **major** version series, the project provides the following
+guarantees:
+
+- Public symbols are never removed. Functions, types, macros, and
+  constants present in a release remain available in all subsequent
+  releases within the same major version.
+- Public symbols are never renamed without a compatibility alias for the
+  original name.
+- Signatures of public functions do not change in ways that require
+  callers to be updated. Type qualifiers can be added to or removed from
+  parameter or return types when the change does not affect existing
+  callers.
+- The documented contract of a public function does not change in a way
+  that causes a previously correct caller to misbehave. The contract
+  covers observable behavior, preconditions, postconditions, and error
+  semantics.
+- The values of public constants and enumeration members do not change
+  in a way that alters the semantics of existing programs.
+
+A program that compiles against one release compiles and links
+without modification against any later minor or patch release in the
+same major series. The guarantee applies only to programs that use
+the public API.
+
+Within a minor release, the project might add new public symbols.
+Within a patch release, the project introduces no new public symbols,
+and changes existing behavior only to correct bugs or security issues.
+
+Deprecation is the only mechanism by which the project can eventually
+remove a public symbol. Removal occurs only at a major release boundary.
+
+Bug Fixes and Behavior
+~~~~~~~~~~~~~~~~~~~~~~
+
+A change that corrects a function's behavior to match its documented
+contract is not an API break, even if some callers relied on the
+erroneous behavior. Undocumented or incorrect behavior carries no
+stability guarantee.
+
+Macros
+~~~~~~
+
+The observable behavior of a public macro is stable within a major
+version series. The specific token sequence of a macro's expansion is
+not guaranteed and can change between releases. For example, the project
+might replace a function-like macro with an inline function or add
+internal casts. Code that depends on a specific expansion instead of the
+macro's documented behavior is unsupported.
+
+.. note::
+
+   Whether an API function is implemented as a preprocessor macro is an
+   implementation detail unless the documentation states otherwise. Do
+   not take the address of an API function or test for an API function
+   name with ``#ifdef``. Such operations are supported only where
+   explicitly documented.
+
+Error Codes
+~~~~~~~~~~~
+
+The project can introduce new error codes and domain values in any minor
+release. Handle unknown error codes gracefully instead of treating the
+set of possible values as exhaustive.
+
+Build Configuration Compatibility
+---------------------------------
+
+Build parameters that affect the API of the built libraries follow the
+same stability guarantees and deprecation policy as the C API. The
+guarantees hold only within the same build configuration. Mixing
+artifacts built with different configurations is unsupported.
+
+Deprecation and Removal
+-----------------------
+
+The project uses the following process to remove symbols:
+
+1. **Mark deprecated.** The declaration is annotated with the
+   ``BSON_DEPRECATED`` or ``BSON_DEPRECATED_FOR`` macro, and the
+   documentation notes the deprecation and its replacement. Deprecation
+   is a non-breaking change that can land in any minor release.
+   ``{+libmongoc+}`` also uses the ``BSON_DEPRECATED`` macros, because
+   no ``MONGOC_DEPRECATED`` equivalent exists.
+2. **Remove.** The project removes the symbol no earlier than the next
+   major release after its deprecation. You have at least one full major
+   version cycle to migrate your code.
+
+A deprecated symbol remains present and functional until the project
+removes it.
+
+Pre-Release and Experimental APIs
+---------------------------------
+
+Any release with a pre-release label, such as ``2.0.0-alpha1``, carries
+no stability guarantee. Changes included in a pre-release can be removed
+or modified without notice between pre-release versions.
+
+APIs that the documentation marks as experimental can change or be
+removed in any release, including patch releases, regardless of the
+usual policy.

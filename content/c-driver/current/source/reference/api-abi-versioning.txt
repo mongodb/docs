@@ -1,0 +1,158 @@
+.. _c-api-abi-versioning:
+
+===============================
+API and ABI Versioning Policies
+===============================
+
+.. meta::
+   :keywords: API, ABI, soname, code example
+   :description: Learn about the API and ABI versioning policies for the MongoDB C Driver, including shared library filenames, soname versioning, and CMake package config files.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. toctree::
+   :titlesonly:
+   :maxdepth: 1
+
+   API Versioning </reference/api-abi-versioning/api-versioning>
+   ABI Versioning </reference/api-abi-versioning/abi-versioning>
+
+Overview
+--------
+
+The {+driver-long+} provides stability guarantees for the public API and
+ABI of the ``{+libbson+}`` and ``{+libmongoc+}`` libraries. Unless
+stated otherwise, statements about ``{+libbson+}`` on this page also
+apply to ``{+libmongoc+}``.
+
+To learn about source compatibility and the public API, see
+:ref:`API Versioning Policy <c-api-versioning-policy>`. To learn about
+binary compatibility and the soname, see :ref:`ABI Versioning Policy
+<c-abi-versioning-policy>`.
+
+Library Filenames
+-----------------
+
+The library basename includes the major version: ``bson2`` for
+``{+libbson+}`` and ``mongoc2`` for ``{+libmongoc+}``. The rest of the
+filename depends on the platform and the library type.
+
+Shared Libraries
+~~~~~~~~~~~~~~~~
+
+The real name of a shared library uses the following pattern:
+
+.. code-block:: none
+
+   lib<basename>.so.<version>
+
+The preceding example uses the following placeholders:
+
+- ``<basename>`` is ``bson2`` for ``{+libbson+}`` and ``mongoc2`` for
+  ``{+libmongoc+}``. The basename includes the major version of the
+  library.
+- ``<version>`` is the full ``<major>.<minor>.<patch>`` version of the
+  library.
+
+The following library names are examples of expected library real names:
+
+.. code-block:: none
+
+   libbson2.so.2.5.5
+   libmongoc2.so.2.5.5
+
+CMake's ``SOVERSION`` target property and namelink behavior are used to
+install symlinks to the library directory consistent with the Linux
+soname convention. The soname includes the major version and is a
+symlink to the real name. The development symlink is a symlink to the
+soname. To learn how the soname communicates binary compatibility,
+see :ref:`ABI Versioning Policy <c-abi-versioning-policy>`.
+
+For example, the following *lib* directory contains the expected library
+files for ``{+libbson+}`` version 2.5.5, where ``a -> b`` indicates that
+``a`` is a symlink to ``b``:
+
+.. code-block:: none
+
+   ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/
+   ├── libbson2.so.2.5.5
+   ├── libbson2.so.2 -> libbson2.so.2.5.5
+   └── libbson2.so -> libbson2.so.2
+
+On Windows, the shared library is named ``bson2.dll`` (``mongoc2.dll``
+for ``{+libmongoc+}``). The filename does not include the full version
+and the soname convention does not apply to Windows dynamic-link
+libraries.
+
+Static Libraries
+~~~~~~~~~~~~~~~~
+
+Static libraries use the same basename with the ``.a`` extension. For
+example, the static library for ``{+libbson+}`` uses the filename
+``libbson2.a``. The filename includes no version information, and the
+ABI versioning policy does not apply to static libraries.
+
+.. _c-api-abi-consume:
+
+Consume Libraries
+-----------------
+
+To benefit from the API and ABI guarantees, consume the libraries
+through the CMake package config files or the pkg-config files. Avoid
+building with manual compiler and linker flags. CMake and pkg-config set
+the include paths and the compile and link settings to match the ABI of
+the installed binaries.
+
+CMake
+~~~~~
+
+The CMake packages are named ``bson`` and ``mongoc``. Specify a version
+or version range when you import them, as shown in the following
+example:
+
+.. code-block:: cmake
+
+   find_package(mongoc 2.5 REQUIRED)
+
+The packages import the following targets:
+
+- ``mongoc::shared`` and ``bson::shared``: The shared libraries.
+- ``mongoc::static`` and ``bson::static``: The static libraries.
+- ``mongoc::mongoc`` and ``bson::bson``: Shim targets that point to
+  either the static or the shared library, controlled by the
+  ``MONGOC_DEFAULT_IMPORTED_LIBRARY_TYPE`` and
+  ``BSON_DEFAULT_IMPORTED_LIBRARY_TYPE`` CMake options. By default, the
+  shim points to the static library if both types are available.
+
+Link your application against the imported targets:
+
+.. code-block:: cmake
+
+   target_link_libraries(myapp PRIVATE mongoc::mongoc)
+
+If you installed the driver to a custom prefix, add the prefix to
+``CMAKE_PREFIX_PATH`` so that CMake can find the packages:
+
+.. code-block:: bash
+
+   cmake -S . -B build -D CMAKE_PREFIX_PATH="$INSTALLDIR"
+
+pkg-config
+~~~~~~~~~~
+
+The pkg-config files are named ``bson2``, ``bson2-static``, ``mongoc2``,
+and ``mongoc2-static``. Use the ``PKG_CONFIG_PATH`` environment variable
+to augment the pkg-config search path:
+
+.. code-block:: bash
+
+   cflags="$(PKG_CONFIG_PATH="$INSTALLDIR/lib/pkgconfig" pkg-config --cflags mongoc2)"
+   ldflags="$(PKG_CONFIG_PATH="$INSTALLDIR/lib/pkgconfig" pkg-config --libs mongoc2)"

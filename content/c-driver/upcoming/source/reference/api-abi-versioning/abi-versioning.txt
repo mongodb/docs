@@ -1,0 +1,126 @@
+.. _c-abi-versioning-policy:
+
+======================================
+ABI Versioning Policy for the C Driver
+======================================
+
+.. meta::
+   :keywords: ABI, soname, libbson
+   :description: Learn about the ABI versioning policy for the MongoDB C Driver, including soname stability, exported symbols, and binary compatibility and struct layout guarantees.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. facet::
+   :name: genre
+   :values: reference
+
+Overview
+--------
+
+The MongoDB C Driver applies its application binary interface (ABI)
+versioning policy to both ``{+libbson+}`` and ``{+libmongoc+}``. The
+policy covers shared libraries, but not static libraries. To learn
+about source compatibility and the public API, see :ref:`API Versioning
+Policy <c-api-versioning-policy>`.
+
+Stable ABI
+----------
+
+The stable ABI consists of the exported symbols used by the public API
+and their documented behavior. Exported symbols are declared with
+the ``BSON_EXPORT`` or ``MONGOC_EXPORT`` macro and are visible in
+dynamic library builds. The presence of these symbols in a built
+artifact is part of the ABI of that artifact.
+
+Symbols outside the public API, including internal and undocumented
+symbols, are not covered by the ABI version guarantees. Use exported
+symbols only through the public API.
+
+ABI Stability Guarantees
+------------------------
+
+Within a **major** version series, the project provides the following
+guarantees:
+
+- Exported symbols are never removed, and their link names never change.
+- Signatures of exported functions never change. This includes parameter
+  types, return types, and calling conventions. The project might add
+  type qualifiers to pointer parameters or remove type qualifiers from
+  pointer return types.
+- Completely defined structs that are reachable through the public API
+  keep their size and layout, even when their contents are not part of
+  the API.
+
+A compiled program loads and runs correctly against any later minor or
+patch release in the same major series, provided it uses the public
+API.
+
+Any change that violates these guarantees is a binary-incompatible
+change and requires a new major version, which changes the soname.
+Adding new exported symbols is a binary-compatible change and can
+ship in any minor release.
+
+.. note::
+
+   Security patches are the only exception to the above guarantees. The
+   project documents any break caused by a security patch in the
+   release notes for the corresponding version.
+
+Soname Versioning
+-----------------
+
+On Linux, the soname of a dynamic library is part of the ABI and is
+stable within a major version series. The soname follows the convention
+``lib<name><major>.so.<major>``, where ``<name>`` is ``bson`` for
+``{+libbson+}`` and ``mongoc`` for ``{+libmongoc+}``. Including the
+major version in the soname prevents collisions between major versions.
+
+For example, ``{+libbson+}`` version 2.5.5 has the soname
+``libbson2.so.2``, which is a symlink to the real library file
+``libbson2.so.2.5.5``.
+
+On macOS, the install name acts as the soname and follows the
+convention ``lib<name><major>.<major>.dylib``.
+
+For example, ``{+libbson+}`` version 2.5.5 has the install name
+``libbson2.2.dylib``. The file ``libbson2.2.dylib`` is a symlink to the
+real library file ``libbson2.2.5.5.dylib``.
+
+.. note::
+
+   The soname and the CMake ``SOVERSION`` property do not apply to
+   Windows dynamic-link libraries (DLLs).
+
+Incomplete Types
+----------------
+
+Many types, such as ``mongoc_client_t``, are intentionally incomplete
+in the public API. Applications pass and receive such types only by
+address. Do not rely on their size, alignment, or fields.
+
+Adding, removing, or rearranging the contents of an incomplete type is
+not an ABI break.
+
+Public Aggregate Types
+----------------------
+
+Some structs, such as ``bson_iter_t``, expose their fields in public
+headers as part of the public API. Changes to these structs are ABI
+breaks and are prohibited within a major version series.
+
+Compilation Settings
+--------------------
+
+Preprocessor macros and CMake configure-time parameters can affect the
+ABI of a build. Do not manually define preprocessor macros that can
+change the exposed library APIs. Rely on the CMake imported targets or
+pkg-config definitions to set compile and link settings for your
+program. When possible, do not combine translation units that use
+different preprocessor definitions.
+
+To learn how to import the libraries with CMake or pkg-config, see
+:ref:`Consume Libraries <c-api-abi-consume>`.
