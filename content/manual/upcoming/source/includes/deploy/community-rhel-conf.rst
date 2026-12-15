@@ -28,6 +28,6 @@ release. For example, use the RHEL 10 information for Rocky Linux 10.
 
    Alternatively, you can download the ``.rpm`` files directly
    from the `MongoDB repository <https://repo.mongodb.org/yum/redhat/>`_.
-   Downloads are organized by Red Hat / CentOS version (e.g. ``9``),
+   Downloads are organized by Red Hat version (e.g. ``9``),
    then MongoDB :ref:`release version <release-version-numbers>`
    (e.g. ``{+version+}``), then architecture (e.g. ``x86_64``).

@@ -1,9 +1,9 @@
 .. meta::
    :keywords: on-prem
 
-======================================================
-Install MongoDB Community Edition on Red Hat or CentOS
-======================================================
+
+Install MongoDB Community Edition on Red Hat
+============================================
 
 .. |arrow| unicode:: U+27A4
 .. |edition| replace:: Community
@@ -18,7 +18,7 @@ Overview
 .. _`MongoDB Download Center`: https://www.mongodb.com/try/download/community
 
 Use this tutorial to install MongoDB {+version+} |edition| Edition on
-Red Hat Enterprise Linux, CentOS Linux, or Oracle Linux
+Red Hat Enterprise Linux or Oracle Linux
 [#oracle-linux]_ using the YUM package manager.
 
 MongoDB Version
