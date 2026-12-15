@@ -29,13 +29,12 @@ JIRA_BASE = os.environ["JIRA_BASE_URL"].rstrip("/")
 ISSUE_KEY = os.environ["ISSUE_KEY"]
 PROJECT_KEY = ISSUE_KEY.split("-")[0]
 
-# Grove is MongoDB's internal LLM gateway. Its Anthropic endpoint is
-# API-compatible with the anthropic SDK: the SDK appends "/v1/messages" to
+# Grove's AI Gateway is MongoDB's internal LLM gateway. Its Anthropic endpoint
+# is API-compatible with the anthropic SDK: the SDK appends "/v1/messages" to
 # the base URL, so GROVE_ANTHROPIC_BASE_URL must NOT include a "/v1" suffix.
-# Grove authenticates with an "api-key" header rather than the SDK default.
-GROVE_ANTHROPIC_BASE_URL = (
-    "https://grove-gateway-prod.azure-api.net/grove-foundry-prod/anthropic"
-)
+# The key must be an AI Gateway key (grove_...); legacy Azure gateway keys
+# are rejected. The gateway accepts it in the "api-key" header.
+GROVE_ANTHROPIC_BASE_URL = "https://ai-gateway.corp.mongodb.com/anthropic"
 
 jira_headers = {
     "Authorization": f"Bearer {os.environ['JIRA_API_TOKEN']}",
