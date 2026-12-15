@@ -18,6 +18,18 @@ versioned projects are active only when that exact `versionName` is active.
 
 Tests: `node --test .github/scripts/detect-mdx-content-paths.test.mjs`
 
+## `build-mdx-catalog.mjs`
+
+Maps each top-level `content/` directory with an active content path to its docset from the catalog, and adds a `contentDir` field. The sync writes the output to `catalog/docsets.json` in `10gen/docs-mdx-en-us`.
+
+    node .github/scripts/build-mdx-catalog.mjs \
+      --content-dir content \
+      --catalog platform/versioning/generated/docsets.json
+
+Fails if one directory holds two projects, or if the result is empty.
+
+Tests: `node --test .github/scripts/build-mdx-catalog.test.mjs`
+
 ## Operating the MDX mirror sync
 
 `mdx-en-us-sync.yml` runs on merges to `main` and pushes regenerated MDX to
@@ -49,6 +61,10 @@ full sync. TOC-only merges push too: they write `sync-manifest.json` with an
 empty `contentPaths` and `"tableOfContents": true`. A run with `-f paths=...`
 never touches the TOC. If the TOC build fails, the run fails before anything is
 pushed, and the next run retries it from the same watermark.
+
+### Catalog
+
+Every run except a `-f paths=...` run also builds `catalog/docsets.json` (from `build-mdx-catalog.mjs`) and copies `platform/locales/locales.json` to `catalog/locales.json`. It compares both with the target's copies and pushes them only when they differ, so a change to `platform/locales/` or `platform/versioning/` reaches the target even when no content changed. The format is documented in `platform/locales/README.md`.
 
 ### Credentials
 

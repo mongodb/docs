@@ -14,7 +14,9 @@ on:
       - 'content/**'
       - 'platform/snooty-ast-to-mdx/**'
       - 'platform/versioning/**'
+      - 'platform/locales/**'
       - '.github/scripts/detect-mdx-content-paths.mjs'
+      - '.github/scripts/build-mdx-catalog.mjs'
       - '.github/workflows/mdx-en-us-sync.yml'
   workflow_dispatch:
     inputs:
@@ -37,6 +39,8 @@ on:
     paths:
       - '.github/scripts/detect-mdx-content-paths.mjs'
       - '.github/scripts/detect-mdx-content-paths.test.mjs'
+      - '.github/scripts/build-mdx-catalog.mjs'
+      - '.github/scripts/build-mdx-catalog.test.mjs'
       - '.github/workflows/mdx-en-us-sync.yml'
 
 permissions:
@@ -246,16 +250,68 @@ jobs:
           echo "toc=$TOC" >> "$GITHUB_OUTPUT"
           echo "TOC sync: $TOC"
 
+      # catalog/ gives readers of the mirror the docset catalog keyed by
+      # content-mdx/ directory, plus the locale list. Both are cheap to build,
+      # so every run builds them and pushes only when they differ from the
+      # mirror's copy. That covers catalog-only changes (a locales.json edit)
+      # that regenerate no content. A forced-path run leaves catalog/ alone,
+      # as it does the TOC.
+      - name: Build catalog
+        if: ${{ !inputs.paths }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/catalog"
+          node .github/scripts/build-mdx-catalog.mjs \
+            --content-dir content \
+            --catalog platform/versioning/generated/docsets.json > "$RUNNER_TEMP/catalog/docsets.json"
+          cp platform/locales/locales.json "$RUNNER_TEMP/catalog/locales.json"
+
+      - name: Detect catalog change
+        id: catalog
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          FORCED: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          CATALOG=false
+          if [ -z "$FORCED" ]; then
+            for f in docsets.json locales.json; do
+              set +e
+              gh api -H 'Accept: application/vnd.github.raw' \
+                "repos/${TARGET_REPO}/contents/catalog/${f}?ref=main" \
+                > "$RUNNER_TEMP/mirror-${f}" 2>"$RUNNER_TEMP/catalog.err"
+              STATUS=$?
+              set -e
+              if [ "$STATUS" -ne 0 ]; then
+                if grep -q 'HTTP 404' "$RUNNER_TEMP/catalog.err"; then
+                  echo "Mirror has no catalog/${f} yet"
+                  CATALOG=true
+                  continue
+                fi
+                echo "Failed to read catalog/${f} from ${TARGET_REPO}:" >&2
+                cat "$RUNNER_TEMP/catalog.err" >&2
+                exit 1
+              fi
+              if ! cmp -s "$RUNNER_TEMP/catalog/${f}" "$RUNNER_TEMP/mirror-${f}"; then
+                echo "catalog/${f} changed"
+                CATALOG=true
+              fi
+            done
+          fi
+          echo "catalog=$CATALOG" >> "$GITHUB_OUTPUT"
+          echo "Catalog sync: $CATALOG"
+
       # Whether this run pushes anything to the mirror: MDX for detected
-      # content paths, the TOC, or both.
+      # content paths, the TOC, the catalog, or any combination.
       - name: Decide whether to push
         id: plan
         env:
           COUNT: ${{ steps.detect.outputs.count }}
           TOC: ${{ steps.toc.outputs.toc }}
+          CATALOG: ${{ steps.catalog.outputs.catalog }}
         run: |
           set -euo pipefail
-          if [ "$COUNT" != "0" ] || [ "$TOC" = "true" ]; then
+          if [ "$COUNT" != "0" ] || [ "$TOC" = "true" ] || [ "$CATALOG" = "true" ]; then
             echo "push=true" >> "$GITHUB_OUTPUT"
           else
             echo "push=false" >> "$GITHUB_OUTPUT"
@@ -342,11 +398,18 @@ jobs:
           `table-of-contents/toc.json` is the unified table of contents, built
           from `content/table-of-contents/` in the source repository.
 
+          `catalog/docsets.json` maps each `content-mdx/` directory to its docset
+          (project, URL prefix, versions), generated from `platform/versioning/`.
+          `catalog/locales.json` lists every docs locale and its content repo,
+          copied from `platform/locales/`. See `platform/locales/README.md` in
+          the source repository for the format.
+
           See `sync-manifest.json` for the source commit each sync was generated from.
           EOF
           cat > .gitattributes <<'EOF'
           content-mdx/** linguist-generated=true
           table-of-contents/** linguist-generated=true
+          catalog/** linguist-generated=true
           sync-manifest.json linguist-generated=true
           EOF
 
@@ -402,6 +465,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/target/table-of-contents"
           cp content/table-of-contents/output/toc.json "$RUNNER_TEMP/target/table-of-contents/toc.json"
 
+      - name: Sync catalog
+        if: steps.catalog.outputs.catalog == 'true' && inputs.dry_run != true
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/target/catalog"
+          cp "$RUNNER_TEMP/catalog/docsets.json" "$RUNNER_TEMP/catalog/locales.json" "$RUNNER_TEMP/target/catalog/"
+
       # sourceCommit is the tip of origin/main this run generated from, not
       # github.sha: the tree was reset to origin/main before generation, so the
       # triggering commit may be behind what was actually synced. Using it as
@@ -422,7 +492,8 @@ jobs:
             "sourceCommitDate": "$(git show -s --format=%cI HEAD)",
             "generatedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
             "contentPaths": [${PATHS_JSON}],
-            "tableOfContents": ${{ steps.toc.outputs.toc }}
+            "tableOfContents": ${{ steps.toc.outputs.toc }},
+            "catalog": ${{ steps.catalog.outputs.catalog }}
           }
           EOF
           cat "$RUNNER_TEMP/target/sync-manifest.json"
@@ -434,6 +505,7 @@ jobs:
         env:
           MODE: ${{ steps.mode.outputs.mode }}
           COUNT: ${{ steps.detect.outputs.count }}
+          TOC: ${{ steps.toc.outputs.toc }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/target"
@@ -499,10 +571,12 @@ jobs:
               echo "Mirror already up to date"
               exit 0
             fi
-            if [ "$COUNT" = "0" ]; then
+            if [ "$COUNT" != "0" ]; then
+              git commit -m "Sync content-mdx from ${REPO}@${SHORT_SHA} [skip ci]"
+            elif [ "$TOC" = "true" ]; then
               git commit -m "Sync table-of-contents from ${REPO}@${SHORT_SHA} [skip ci]"
             else
-              git commit -m "Sync content-mdx from ${REPO}@${SHORT_SHA} [skip ci]"
+              git commit -m "Sync catalog from ${REPO}@${SHORT_SHA} [skip ci]"
             fi
             push_with_retry
           fi
@@ -517,6 +591,7 @@ jobs:
             echo "- Dry run: \`${{ inputs.dry_run }}\`"
             echo "- Content paths: \`${{ steps.detect.outputs.count }}\`"
             echo "- TOC: \`${{ steps.toc.outputs.toc }}\`"
+            echo "- Catalog: \`${{ steps.catalog.outputs.catalog }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   test:
@@ -531,5 +606,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run detector tests
-        run: node --test .github/scripts/detect-mdx-content-paths.test.mjs
+      - name: Run script tests
+        run: node --test .github/scripts/detect-mdx-content-paths.test.mjs .github/scripts/build-mdx-catalog.test.mjs
