@@ -7,11 +7,11 @@
  */
 import type { TermSheetEntry } from "../../types.js";
 import {
-  JAPANESE_GLOSSARY_RULES,
-  KOREAN_GLOSSARY_RULES,
-  MANDARIN_GLOSSARY_RULES,
-  PORTUGUESE_GLOSSARY_RULES,
-  SPANISH_GLOSSARY_RULES,
+  JAPANESE_LANGUAGE_RULES,
+  KOREAN_LANGUAGE_RULES,
+  MANDARIN_LANGUAGE_RULES,
+  PORTUGUESE_LANGUAGE_RULES,
+  SPANISH_LANGUAGE_RULES,
 } from "./locale-prompts.js";
 
 /** The locale-neutral base system prompt every locale starts from: the wire contract. */
@@ -25,11 +25,7 @@ export const SYSTEM_PROMPT =
   "valid JSON that matches the required response schema. Do not include " +
   "markdown, explanations, or surrounding prose.";
 
-/**
- * Glossary rules shared by every locale's block. The closing line is kept
- * separate so a language's own rules can be inserted before it.
- */
-const GLOSSARY_RULES_FRAME = [
+export const GLOSSARY_RULES = [
   "Glossary terms",
   "The list below gives the required translation for English terms in this content. For each occurrence:",
   "- Pick the meaning. Read how the English term is used and choose the option whose definition matches. Don't just take the first or most common option.",
@@ -37,35 +33,19 @@ const GLOSSARY_RULES_FRAME = [
   "- Keep multi-word options whole.",
   "- Capitalize only at the start of a sentence or heading.",
   "- If no option fits the meaning, use the closest one. Don't invent a different translation.",
+  "Adapting a glossary term to fit the sentence is expected and does not break the rule to preserve structure.",
 ].join("\n");
 
-const GLOSSARY_RULES_CLOSING =
-  "Adapting a glossary term to fit the sentence is expected and does not break the rule to preserve structure.";
-
-const GLOSSARY_RULES_GENERIC = `${GLOSSARY_RULES_FRAME}\n${GLOSSARY_RULES_CLOSING}`;
-
-/** Which locale gets which glossary rules; a locale with none gets the generic block. */
-const GLOSSARY_RULES_BY_LANGUAGE: Record<string, readonly string[]> = {
-  es: SPANISH_GLOSSARY_RULES,
-  "pt-br": PORTUGUESE_GLOSSARY_RULES,
-  "ja-jp": JAPANESE_GLOSSARY_RULES,
-  "ko-kr": KOREAN_GLOSSARY_RULES,
-  "zh-cn": MANDARIN_GLOSSARY_RULES,
+const LANGUAGE_RULES_BY_LOCALE: Record<string, readonly string[]> = {
+  es: SPANISH_LANGUAGE_RULES,
+  "pt-br": PORTUGUESE_LANGUAGE_RULES,
+  "ja-jp": JAPANESE_LANGUAGE_RULES,
+  "ko-kr": KOREAN_LANGUAGE_RULES,
+  "zh-cn": MANDARIN_LANGUAGE_RULES,
 };
 
-/**
- * Glossary block for a target locale: the generic frame, plus that
- * locale's own rules, with the closing line last. Locale tags match the
- * repo's canonical tags; a locale with no rules of its own gets the
- * generic block.
- */
-export function buildGlossaryRules(targetLocale: string): string {
-  const languageRules = (
-    GLOSSARY_RULES_BY_LANGUAGE[targetLocale.toLowerCase()] ?? []
-  ).join("\n");
-  return languageRules
-    ? `${GLOSSARY_RULES_FRAME}\n\n${languageRules}\n${GLOSSARY_RULES_CLOSING}`
-    : GLOSSARY_RULES_GENERIC;
+export function buildLanguageRules(targetLocale: string): string {
+  return (LANGUAGE_RULES_BY_LOCALE[targetLocale.toLowerCase()] ?? []).join("\n");
 }
 
 /** Keeps each term on one line, so a definition can't read as a new entry. */
@@ -91,11 +71,14 @@ export function buildUserPrompt(
   contentJson: string,
   termSheet: TermSheetEntry[] = [],
 ): string {
+  const languageRules = buildLanguageRules(targetLocale);
+  const language = languageRules ? `${languageRules}\n\n` : "";
   const glossary =
     termSheet.length > 0
-      ? `${buildGlossaryRules(targetLocale)}\n${renderTermSheet(termSheet)}\n\n`
+      ? `${GLOSSARY_RULES}\n${renderTermSheet(termSheet)}\n\n`
       : "";
   return (
+    language +
     glossary +
     `Translate the following content from ${sourceLocale} to ` +
     `${targetLocale}. Input: ${contentJson}. Return JSON in the form ` +

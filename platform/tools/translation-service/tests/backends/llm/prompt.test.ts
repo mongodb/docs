@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  GLOSSARY_RULES,
   SYSTEM_PROMPT,
-  buildGlossaryRules,
+  buildLanguageRules,
   buildUserPrompt,
   renderTermSheet,
 } from "../../../src/backends/llm/prompt.js";
@@ -18,8 +19,7 @@ const LEGACY_SYSTEM_PROMPT =
   "valid JSON that matches the required response schema. Do not include " +
   "markdown, explanations, or surrounding prose.";
 
-// Byte pin of the locale-neutral glossary block served to every language
-// without rules of its own.
+// Byte pin of the glossary block, the same for every language.
 const GENERIC_RULES = [
   "Glossary terms",
   "The list below gives the required translation for English terms in this content. For each occurrence:",
@@ -31,20 +31,11 @@ const GENERIC_RULES = [
   "Adapting a glossary term to fit the sentence is expected and does not break the rule to preserve structure.",
 ].join("\n");
 
-// Byte pin of the composed es block: generic frame, Spanish rules, closing line last.
-const COMPOSED_ES_RULES = [
-  "Glossary terms",
-  "The list below gives the required translation for English terms in this content. For each occurrence:",
-  "- Pick the meaning. Read how the English term is used and choose the option whose definition matches. Don't just take the first or most common option.",
-  "- Each option is a dictionary form. Adapt it to the sentence as the language requires.",
-  "- Keep multi-word options whole.",
-  "- Capitalize only at the start of a sentence or heading.",
-  "- If no option fits the meaning, use the closest one. Don't invent a different translation.",
-  "",
+const SPANISH_RULES = [
+  "Spanish",
   "- Conjugate verbs (acceder → accedió) and make nouns and adjectives agree in number and gender (actualización → actualizaciones, heredado → heredada).",
   "- Make articles agree with the noun (la actualización, los procesos).",
-  '- "primario/a" means either gender. Write only the form that agrees, never the slash.',
-  "Adapting a glossary term to fit the sentence is expected and does not break the rule to preserve structure.",
+  '- When a glossary option gives both genders with a slash ("primario/a"), write only the form that agrees with the noun, never the slash.',
 ].join("\n");
 
 describe("prompt", () => {
@@ -71,82 +62,50 @@ describe("prompt", () => {
     expect(SYSTEM_PROMPT).toContain("valid JSON");
   });
 
-  it("serves the generic block byte-identical to locales with no extra rules", () => {
-    for (const locale of ["pt-br", "ja-jp", "ko-kr", "zh-cn", "fr", "PT-BR"]) {
-      expect(buildGlossaryRules(locale)).toBe(GENERIC_RULES);
-    }
+  it("serves one glossary block, byte-identical to the pre-split generic block", () => {
+    expect(GLOSSARY_RULES).toBe(GENERIC_RULES);
   });
 
-  it("composes the es block as the generic frame plus the Spanish rules", () => {
-    expect(buildGlossaryRules("es")).toBe(COMPOSED_ES_RULES);
-    expect(buildGlossaryRules("ES")).toBe(COMPOSED_ES_RULES);
-  });
-
-  it("keeps the old Spanish rules' content, closing line last", () => {
-    const rules = buildGlossaryRules("es");
-    expect(rules).toContain("accedió");
-    expect(rules).toContain("heredada");
-    expect(rules).toContain(
-      "Make articles agree with the noun (la actualización, los procesos)."
-    );
-    expect(rules).toContain(
-      '"primario/a" means either gender. Write only the form that agrees, never the slash.'
-    );
-    expect(rules).toContain("- Keep multi-word options whole.");
-    expect(rules.indexOf("- Conjugate verbs")).toBeLessThan(
-      rules.indexOf("Adapting a glossary term to fit the sentence")
-    );
-    expect(rules.endsWith("does not break the rule to preserve structure.")).toBe(
-      true
-    );
-  });
-
-  it("matches the repo's canonical locale tags", () => {
-    expect(buildGlossaryRules("es")).toBe(COMPOSED_ES_RULES);
-    expect(buildGlossaryRules("ES")).toBe(COMPOSED_ES_RULES);
-    for (const locale of ["pt-br", "ja-jp", "ko-kr", "zh-cn"]) {
-      expect(buildGlossaryRules(locale)).toBe(GENERIC_RULES);
-    }
-  });
-
-  it("gives a locale it has no rules for the generic block", () => {
-    expect(buildGlossaryRules("es-mx")).toBe(GENERIC_RULES);
-    expect(buildGlossaryRules("fr")).toBe(GENERIC_RULES);
-  });
-
-  it("adds the rules and the term sheet when there are terms", () => {
-    const prompt = buildUserPrompt(
-      "en",
-      "es",
-      '[{"key":"a","value":"Hi"}]',
-      sheet
-    );
-    expect(prompt).toContain(buildGlossaryRules("es"));
+  it("adds the glossary block and the term sheet when there are terms", () => {
+    const prompt = buildUserPrompt("en", "fr", '[{"key":"a","value":"Hi"}]', sheet);
+    expect(prompt).toContain(GENERIC_RULES);
     expect(prompt).toContain(renderTermSheet(sheet));
     expect(prompt).toContain('[{"key":"a","value":"Hi"}]');
   });
 
-  it("tells the model that adapting a term is allowed", () => {
-    expect(buildGlossaryRules("es")).toContain(
-      "does not break the rule to preserve structure"
-    );
-  });
+  describe("Spanish language rules", () => {
+    const content = '[{"key":"a","value":"Hi"}]';
+    const closing =
+      `Translate the following content from en to es. Input: ${content}. Return JSON in the form ` +
+      `{ "translations": [{ "key": string, "value": string }] }. Each output item must correspond to exactly one input item.`;
 
-  it("gives locales without their own rules a glossary block without Spanish examples", () => {
-    for (const locale of ["pt-br", "ja-jp", "ko-kr", "zh-cn", "fr"]) {
-      const rules = buildGlossaryRules(locale);
-      expect(rules).not.toContain("acceder");
-      expect(rules).not.toContain("primario/a");
-      expect(rules).not.toContain("actualización");
-      expect(rules).toContain("Keep multi-word options whole");
-      expect(rules).toContain("does not break the rule to preserve structure");
-    }
-  });
+    it("builds the Spanish block, matching the locale tag case-insensitively", () => {
+      expect(buildLanguageRules("es")).toBe(SPANISH_RULES);
+      expect(buildLanguageRules("ES")).toBe(SPANISH_RULES);
+    });
 
-  it("composes the generic block into an unknown locale's user prompt with terms", () => {
-    const prompt = buildUserPrompt("en", "fr", '[{"key":"a","value":"Hi"}]', sheet);
-    expect(prompt).toContain(GENERIC_RULES);
-    expect(prompt).not.toContain("primario/a");
+    it("leads the es user prompt with the Spanish block, then the shared glossary block", () => {
+      expect(buildUserPrompt("en", "es", content, sheet)).toBe(
+        `${SPANISH_RULES}\n\n${GENERIC_RULES}\n${renderTermSheet(sheet)}\n\n${closing}`
+      );
+    });
+
+    it("still sends the Spanish block when the batch has no glossary terms", () => {
+      expect(buildUserPrompt("en", "es", content)).toBe(`${SPANISH_RULES}\n\n${closing}`);
+    });
+
+    it("explains the slash rule without relying on the glossary block around it", () => {
+      expect(SPANISH_RULES).toContain('When a glossary option gives both genders with a slash ("primario/a")');
+      expect(SPANISH_RULES).not.toContain('"primario/a" means either gender');
+    });
+
+    it("never reaches another locale's prompt", () => {
+      for (const locale of ["pt-br", "ja-jp", "ko-kr", "zh-cn", "fr", "es-mx"]) {
+        const prompt = buildUserPrompt("en", locale, content, sheet);
+        expect(prompt).not.toContain("accedió");
+        expect(prompt).not.toContain("primario/a");
+      }
+    });
   });
 
   it("renders one line per term with each option and its definition", () => {
@@ -171,6 +130,81 @@ describe("prompt", () => {
     expect(rendered).toBe(
       '- site: "sitio" (- A location on the internet. - A physical location.)'
     );
+  });
+
+  describe("Portuguese language rules", () => {
+    const content = '[{"key":"a","value":"Hi"}]';
+    const closing =
+      `Translate the following content from en to LOCALE. Input: ${content}. Return JSON in the form ` +
+      `{ "translations": [{ "key": string, "value": string }] }. Each output item must correspond to exactly one input item.`;
+
+    it("leads the pt-br user prompt with the Portuguese block when there are glossary terms", () => {
+      const prompt = buildUserPrompt("en", "pt-br", content, sheet);
+      expect(prompt.startsWith(buildLanguageRules("pt-br"))).toBe(true);
+      expect(prompt).toContain(GENERIC_RULES);
+      expect(prompt.indexOf("Glossary terms")).toBeGreaterThan(
+        prompt.indexOf(buildLanguageRules("pt-br"))
+      );
+    });
+
+    it("still sends the Portuguese block when the batch has no glossary terms", () => {
+      const prompt = buildUserPrompt("en", "pt-br", content);
+      expect(prompt).toBe(`${buildLanguageRules("pt-br")}\n\n${closing.replace("LOCALE", "pt-br")}`);
+      expect(prompt).not.toContain("Glossary terms");
+    });
+
+    it("matches the locale tag case-insensitively", () => {
+      expect(buildLanguageRules("PT-BR")).toBe(buildLanguageRules("pt-br"));
+    });
+
+    it("gives locales with no rules written yet no language block", () => {
+      for (const locale of ["ja-jp", "ko-kr", "zh-cn", "fr", "es-mx"]) {
+        expect(buildLanguageRules(locale)).toBe("");
+      }
+    });
+
+    it("keeps user prompts byte-identical for locales with no rules written yet", () => {
+      for (const locale of ["ja-jp", "ko-kr", "zh-cn"]) {
+        const translate = closing.replace("LOCALE", locale);
+        expect(buildUserPrompt("en", locale, content)).toBe(translate);
+        expect(buildUserPrompt("en", locale, content, sheet)).toBe(
+          `${GENERIC_RULES}\n${renderTermSheet(sheet)}\n\n${translate}`
+        );
+      }
+    });
+
+    it("tells the model how to treat placeholders, articles, type nouns and word order", () => {
+      const rules = buildLanguageRules("pt-br");
+      expect(rules).toContain("__PROT1__");
+      expect(rules).toContain("O __PROT1__");
+      expect(rules).toContain("o estágio __PROT1__");
+      expect(rules).toMatch(/do not (add|invent) a type noun/i);
+      expect(rules).toContain("de ");
+    });
+
+    it("defers to the glossary for compound terms instead of a conflicting example", () => {
+      const rules = buildLanguageRules("pt-br");
+      expect(rules).toContain("use the glossary form");
+      expect(rules).not.toContain("filtro de consulta");
+    });
+
+    it("keeps headings bare, with no added article before a placeholder", () => {
+      const rules = buildLanguageRules("pt-br");
+      expect(rules).toContain("stay bare");
+      expect(rules).not.toContain("Usar o __PROT1__");
+    });
+
+    it("tells the model to copy placeholders exactly, with no suffix", () => {
+      const rules = buildLanguageRules("pt-br");
+      expect(rules).toContain("Copy every placeholder exactly");
+      expect(rules).toContain('"__PROT1__s" is wrong');
+    });
+
+    it("ends with the same licence to adapt as the glossary block", () => {
+      expect(
+        buildLanguageRules("pt-br").endsWith("does not break the rule to preserve structure.")
+      ).toBe(true);
+    });
   });
 
   it("embeds locales and the content JSON in the user prompt", () => {
