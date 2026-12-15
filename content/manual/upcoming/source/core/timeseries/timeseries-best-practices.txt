@@ -27,11 +27,66 @@ Compression Best Practices
 To optimize data compression for time series collections, perform the
 following actions:
 
+Omit Fields with Missing Values
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. important::
+
+   Never use ``null`` in time series collections. If a field has no
+   value, omit it from the document.
+
+In MongoDB, ``null`` is a distinct :ref:`BSON type <bson-types>`.
+A field that alternates between ``null`` and non-null values causes
+repeated schema changes. Each change closes the current bucket and
+places the incoming measurement in a new bucket, reducing compression
+efficiency and potentially degrading query and insert performance.
+
+For example, consider the following documents, which use ``null`` to
+represent a missing temperature measurement:
+
+.. code-block:: javascript
+   :copyable: false
+   :emphasize-lines: 7
+
+   {
+      timestamp: ISODate("2020-01-23T00:00:00.441Z"),
+      temperature: 21.5
+   },
+   {
+      timestamp: ISODate("2020-01-23T00:00:10.441Z"),
+      temperature: null
+   },
+   {
+      timestamp: ISODate("2020-01-23T00:00:20.441Z"),
+      temperature: 22.1
+   }
+
+In this sequence, the second and third measurements each cause a schema
+change, so MongoDB stores the three measurements in separate buckets.
+
+To optimize compression, omit the field from documents with missing
+values, as shown in the following documents:
+
+.. code-block:: javascript
+   :copyable: false
+
+   {
+      timestamp: ISODate("2020-01-23T00:00:00.441Z"),
+      temperature: 21.5
+   },
+   {
+      timestamp: ISODate("2020-01-23T00:00:10.441Z")
+   },
+   {
+      timestamp: ISODate("2020-01-23T00:00:20.441Z"),
+      temperature: 22.1
+   }
+
 Omit Fields Containing Empty Objects and Arrays from Documents
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If your data contains empty objects, arrays, or strings, omit the empty
-fields from your documents to optimize compression.
+If your data contains empty objects or arrays, omit those fields to
+improve compression.
 
 For example, consider the following documents:
 
@@ -52,13 +107,12 @@ For example, consider the following documents:
       coordinates: [3.0, 5.0]
    }
 
-``coordinates`` fields with populated values and ``coordinates`` fields
-with an empty array result in a schema change for the compressor. The
-schema change causes the second and third documents in the sequence to
-remain uncompressed.
+An empty array interrupts subobject compression for the ``coordinates``
+field. MongoDB writes the empty array as an uncompressed literal and
+starts a new compression sequence when the next populated array arrives.
 
-Optimize compression by omitting the fields with empty values, as shown
-in the following documents:
+Omitting the empty fields allows subobject compression to continue
+across the sequence:
 
 .. code-block:: javascript
    :copyable: false
