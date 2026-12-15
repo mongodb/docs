@@ -9044,11 +9044,6 @@ export const toc: L1TocItem[] = [
                 url: '/docs/:version/reference/system-collections',
               },
               {
-                label: 'Legacy mongo Shell',
-                contentSite: 'docs',
-                url: '/docs/:version/reference/mongo',
-              },
-              {
                 label: 'BSON Types',
                 contentSite: 'docs',
                 collapsible: true,

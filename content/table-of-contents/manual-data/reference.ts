@@ -4655,11 +4655,6 @@ const tocData: TocItem[] = [
     url: '/docs/:version/reference/system-collections',
   },
   {
-    label: 'Legacy mongo Shell',
-    contentSite: 'docs',
-    url: '/docs/:version/reference/mongo',
-  },
-  {
     label: 'BSON Types',
     contentSite: 'docs',
     url: '/docs/:version/reference/bson-types',
