@@ -97,6 +97,74 @@ cd docs-site && pnpm start
 
 For shared pages (site search, 404, AI Assistant, Product Updates), see the [docs-nextjs README](docs-nextjs/README.md).
 
+### Parallel worktrees with `pwt`
+
+`tools/pwt` creates a standalone git worktree with its own branch, `.env` files, and installed dependencies, so you can work on several tickets at once without switching branches. The worktree is created next to your clone as `platform-<suffix>`. Run it from `platform/`:
+
+```bash
+pnpm pwt <suffix> <branch> [--content <project>] [--eval]
+```
+
+Every run does the following:
+
+- Updates `main`, then creates `<branch>` off the latest `origin/main`.
+- Copies `docs-site/.env` and `tools/translation-evals/.env` from your main checkout, if they exist.
+- Gets a CodeArtifact token (running `aws sso login` if your session expired) and runs `pnpm i`.
+- Launches `claude` in the new worktree.
+
+| Argument or flag | What it does |
+|---|---|
+| `<suffix>` | Names the worktree folder `platform-<suffix>`. |
+| `<branch>` | The new branch, created off the latest `origin/main`. |
+| `--content <project>` | Converts one docset to MDX and builds the docs-site prefix map. |
+| `--eval` | Sets up translation-evals. Pair it with `--content`, because evals need `content-mdx/<project>`. |
+
+For `--content`, use a folder under `content/`: a docset such as `atlas`, or a docset and version such as `manual/manual`. A bare `manual` converts every version, which is slow. `pwt` checks that the folder exists and is a Snooty project (a `snooty.toml` in it or in a child folder) before it does any slow work.
+
+```bash
+# Plain worktree for a platform change
+pnpm pwt my-fix my-branch
+
+# Worktree for docs-site work against the manual
+pnpm pwt manual-work my-branch --content manual/manual
+
+# Worktree for translation evals
+pnpm pwt evals-run my-branch --content manual/manual --eval
+```
+
+Prerequisites: the `codeartifact-docs-platform` AWS profile from the steps above, Node 24, and a `docs-site/.env` in your main checkout. `--eval` also needs the `content-translation-service` AWS profile.
+
+What gets added to the worktree (paths are relative to `platform-<suffix>/platform/` unless noted):
+
+| Item | Added by | Where it ends up |
+|---|---|---|
+| `docs-site/.env`, `tools/translation-evals/.env` (copied) | Always, if they exist in main | Same paths in the worktree |
+| `CLAUDE.local.md` (symlink) | Always, if it exists in main | `CLAUDE.local.md` |
+| `NPM_AWS_AUTH` token | Always | Exported in the script's shell only, not persisted |
+| Installed dependencies | Always | `node_modules` |
+| `content-mdx/<project>` | `--content` | `platform-<suffix>/content-mdx/<project>` |
+| docs-site prefix maps | `--content` or `--eval` | `docs-site/src/generated/` |
+| Eval `.env` from `.env.example`, if none exists | `--eval` | `tools/translation-evals/.env` |
+| `AWS_PROFILE=content-translation-service`, and `AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary` if that terminology exists in AWS | `--eval` | Appended to the eval `.env` |
+| `translation-mdx-adapter` build, Playwright chromium | `--eval` | `tools/translation-mdx-adapter/dist/`, Playwright's browser cache |
+
+Known limits:
+
+- One `--content` project per run.
+- Two `--eval` runs cannot be live at once, because translation-evals expects `localhost:3000` to be free.
+- Worktrees show as untracked in `git status` of the main checkout.
+
+Each worktree has its own `node_modules`, `.env` files, and converted content, so worktrees take a lot of disk space. Keep a few long-lived ones and remove the rest when you are done. `pwt` has no cleanup command; use the standard git commands:
+
+| Task | Command |
+|---|---|
+| List all worktrees and their paths | `git worktree list` |
+| Remove a worktree you are finished with | `git worktree remove <path>` |
+| Remove one that has uncommitted changes | `git worktree remove --force <path>` |
+| Clear records of worktree folders you deleted by hand | `git worktree prune` |
+
+Copy `<path>` from the `git worktree list` output. Removing a worktree does not delete its branch; delete merged branches with `git branch -d <branch>`.
+
 ### Troubleshooting
 
 If your development setup stops working, clean and reinstall all dependencies (ensure `NPM_AWS_AUTH` is still set in your shell first):

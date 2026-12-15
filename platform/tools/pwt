@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# pwt — create a fresh, ready-to-develop platform worktree and open Claude in it.
+#
+# usage: pwt <suffix> <branch> [--content <project>] [--eval]
+#
+#   <suffix>            worktree dir = docs-mongodb-internal/platform-<suffix>
+#   <branch>            new branch, created off latest origin/main
+#   --content <project> also generate content-mdx/<project> + the docs-site prefix map
+#   --eval              also run the translation-evals setup (prefix map, mdx adapter,
+#                       playwright chromium)
+#
+# After setup it launches `claude` inside the new worktree's platform/ directory.
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# --git-common-dir resolves to the main checkout even when run from a linked worktree.
+REPO="$(dirname "$(git -C "$script_dir" rev-parse --path-format=absolute --git-common-dir)")"
+PROFILE=codeartifact-docs-platform
+CA_DOMAIN=mongodb
+CA_OWNER=271346171620
+CA_REGION=us-east-1
+
+usage() {
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+name=""; branch=""; content_project=""; do_eval=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --content)
+      [ $# -ge 2 ] || { echo "pwt: --content needs a project name" >&2; exit 1; }
+      content_project="$2"; shift 2 ;;
+    --eval)
+      do_eval=1; shift ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --*)
+      echo "pwt: unknown flag: $1" >&2; usage >&2; exit 1 ;;
+    *)
+      if [ -z "$name" ]; then name="$1"
+      elif [ -z "$branch" ]; then branch="$1"
+      else echo "pwt: unexpected argument: $1" >&2; usage >&2; exit 1
+      fi
+      shift ;;
+  esac
+done
+[ -n "$name" ] && [ -n "$branch" ] || { usage >&2; exit 1; }
+
+wt="$REPO/platform-$name"
+
+if [ -n "$content_project" ]; then
+  content_dir="$REPO/content/$content_project"
+  if [ ! -d "$content_dir" ]; then
+    echo "pwt: --content: no such directory: content/$content_project" >&2
+    exit 1
+  fi
+  if [ ! -f "$content_dir/snooty.toml" ] && ! compgen -G "$content_dir/*/snooty.toml" >/dev/null; then
+    echo "pwt: --content: content/$content_project is not a Snooty project (no snooty.toml in it or its child folders)" >&2
+    exit 1
+  fi
+fi
+
+# Retry git ops that touch the shared index — editors/hooks polling `git status`
+# can briefly hold .git/index.lock, which otherwise aborts the run.
+git_lock_retry() {
+  local attempt=0 out
+  while :; do
+    if out="$("$@" 2>&1)"; then printf '%s\n' "$out"; return 0; fi
+    case "$out" in
+      *index.lock*|*"File exists"*)
+        attempt=$((attempt + 1))
+        if [ "$attempt" -ge 5 ]; then printf '%s\n' "$out" >&2; return 1; fi
+        echo "    (git index locked — retry $attempt/5)" >&2
+        sleep 2 ;;
+      *) printf '%s\n' "$out" >&2; return 1 ;;
+    esac
+  done
+}
+
+echo "==> main: checkout + pull"
+git_lock_retry git -C "$REPO" checkout main
+git_lock_retry git -C "$REPO" pull --ff-only
+
+echo "==> worktree: platform-$name  (branch $branch, off origin/main)"
+git_lock_retry git -C "$REPO" worktree add --track -b "$branch" "$wt" origin/main
+
+echo "==> copy .env files"
+for e in docs-site/.env tools/translation-evals/.env; do
+  if [ -f "$REPO/platform/$e" ]; then
+    cp "$REPO/platform/$e" "$wt/platform/$e"
+    echo "    copied $e"
+  fi
+done
+
+if [ -f "$REPO/platform/CLAUDE.local.md" ]; then
+  echo "==> link CLAUDE.local.md"
+  ln -sf "$REPO/platform/CLAUDE.local.md" "$wt/platform/CLAUDE.local.md"
+fi
+
+cd "$wt/platform"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pwt: warning: node not on PATH" >&2
+elif [ "$(node -v | sed -E 's/^v([0-9]+).*/\1/')" -lt 24 ]; then
+  echo "pwt: warning: node $(node -v) found; platform/.nvmrc wants v24" >&2
+fi
+
+echo "==> CodeArtifact auth"
+get_token() {
+  aws codeartifact get-authorization-token \
+    --domain "$CA_DOMAIN" --domain-owner "$CA_OWNER" --region "$CA_REGION" \
+    --profile "$PROFILE" --query authorizationToken --output text 2>/dev/null
+}
+token="$(get_token || true)"
+if [ -z "$token" ]; then
+  echo "    AWS SSO session expired — logging in..."
+  aws sso login --profile "$PROFILE"
+  token="$(get_token)"
+fi
+export NPM_AWS_AUTH="$token"
+
+echo "==> pnpm i"
+pnpm i
+
+if [ -n "$content_project" ]; then
+  echo "==> content: convert:rst-to-mdx -- $content_project"
+  pnpm convert:rst-to-mdx -- "$content_project"
+  echo "==> content: docs-site prefix map"
+  pnpm --filter docs-site build:prefix-map
+fi
+
+if [ "$do_eval" = 1 ]; then
+  if [ ! -f tools/translation-evals/.env ] && [ -f tools/translation-evals/.env.example ]; then
+    cp tools/translation-evals/.env.example tools/translation-evals/.env
+    echo "==> eval: created tools/translation-evals/.env from .env.example"
+  fi
+  echo "==> eval: AWS Translate credentials"
+  eval_profile=content-translation-service
+  if ! aws sts get-caller-identity --profile "$eval_profile" >/dev/null 2>&1; then
+    echo "    SSO session expired — logging in..."
+    aws sso login --profile "$eval_profile"
+  fi
+  envf=tools/translation-evals/.env
+  if [ -f "$envf" ]; then
+    # The copied .env often lacks a trailing newline; appending would glue the
+    # new key onto the last comment line.
+    if [ -n "$(tail -c 1 "$envf")" ]; then printf '\n' >> "$envf"; fi
+    grep -q '^AWS_PROFILE=' "$envf" || printf 'AWS_PROFILE=%s\n' "$eval_profile" >> "$envf"
+    if aws translate get-terminology --name aws-translate-glossary --profile "$eval_profile" >/dev/null 2>&1; then
+      grep -q '^AWS_TRANSLATE_TERMINOLOGY_NAME=' "$envf" || printf 'AWS_TRANSLATE_TERMINOLOGY_NAME=aws-translate-glossary\n' >> "$envf"
+    else
+      echo "    aws-translate-glossary not found; leaving AWS_TRANSLATE_TERMINOLOGY_NAME unset" >&2
+    fi
+  fi
+  echo "==> eval: docs-site prefix map"
+  pnpm --filter docs-site build:prefix-map
+  echo "==> eval: translation-mdx-adapter build"
+  pnpm --filter translation-mdx-adapter build
+  echo "==> eval: playwright chromium"
+  ( cd tools/translation-evals && pnpm exec playwright install chromium )
+  if [ -z "$content_project" ]; then
+    echo "    note: no --content <project> given; resolve needs content-mdx/<project>" >&2
+  fi
+fi
+
+echo "==> claude (in $(pwd))"
+claude
