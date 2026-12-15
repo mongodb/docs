@@ -47,25 +47,25 @@
     -
     -
 
-  * - :abbr:`RHEL (Red Hat Enterprise Linux)` / CentOS 9
+  * - :abbr:`RHEL (Red Hat Enterprise Linux)` 9
     - |checkmark|
     - |checkmark|
     - |checkmark|
     - |checkmark|
 
-  * - :abbr:`RHEL (Red Hat Enterprise Linux)` / CentOS 8
+  * - :abbr:`RHEL (Red Hat Enterprise Linux)` 8
     - |checkmark|
     -
     - |checkmark|
     - |checkmark|
 
-  * - :abbr:`RHEL (Red Hat Enterprise Linux)` / CentOS 7
+  * - :abbr:`RHEL (Red Hat Enterprise Linux)` 7
     - |checkmark|
     -
     - |checkmark|
     - |checkmark|
 
-  * - :abbr:`RHEL (Red Hat Enterprise Linux)` / CentOS 6
+  * - :abbr:`RHEL (Red Hat Enterprise Linux)` 6
     - |checkmark|
     -
     -

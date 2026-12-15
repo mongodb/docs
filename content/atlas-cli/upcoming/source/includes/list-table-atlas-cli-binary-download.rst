@@ -14,7 +14,7 @@
    * - Ubuntu/Debian
      - `.deb (x86-64) <https://fastdl.mongodb.org/mongocli/mongodb-atlas-cli_{+atlas-cli-version+}_linux_x86_64.deb>`__, `.deb (ARM) <https://fastdl.mongodb.org/mongocli/mongodb-atlas-cli_{+atlas-cli-version+}_linux_arm64.deb>`__
 
-   * - RHEL/CentOS/SLES/AMZ
+   * - RHEL/SLES/AMZ
      - `.rpm (x86-64) <https://fastdl.mongodb.org/mongocli/mongodb-atlas-cli_{+atlas-cli-version+}_linux_x86_64.rpm>`__, `.rpm (ARM) <https://fastdl.mongodb.org/mongocli/mongodb-atlas-cli_{+atlas-cli-version+}_linux_arm64.rpm>`__
 
    * - Linux
