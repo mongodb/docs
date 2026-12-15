@@ -89,6 +89,61 @@ configure your stream processor:
                     }
                   }
 
+         .. step:: (Optional) Preview your pipeline with pipeline sampling.
+
+            In the :guilabel:`Build Pipeline` section, toggle
+            :guilabel:`Enable pipeline sampling` to preview the
+            documents that each stage of your pipeline outputs. A
+            confirmation modal warns you that sampling incurs
+            additional charges for as long as it stays enabled.
+            Sampling is billed per minute at the same rate as a
+            running processor on your selected tier. You can disable
+            sampling at any time to stop being billed. To learn more,
+            see :ref:`Atlas Stream Processing billing
+            <stream-processing-costs>`.
+
+            When you enable sampling, {+atlas-sp+} returns up to
+            three documents from your source and replays them through
+            each stage of the pipeline. Each stage card displays a
+            preview of that stage's output documents. The samples
+            remain visible while the toggle stays enabled. In each
+            preview, you can:
+
+            - Click a document's :guilabel:`Copy` icon to copy it to
+              your clipboard.
+
+            - Click :guilabel:`Refresh` to re-run the sampling with
+              new documents from your source.
+
+            - Edit the stage to see how your changes impact the
+              sample documents.
+
+            .. note::
+
+               If you expect documents from a live source but the
+               preview shows none, verify that the source is actively
+               accumulating documents during the preview. To test
+               your pipeline against specific documents instead,
+               configure a :ref:`document array source
+               <atlas-sp-agg-source-syntax-array>`.
+
+            During sampling, sink stages don't write any data. To
+            write the sampled output to your sink, click
+            :guilabel:`Send payload to sink`.
+
+            Pipeline sampling doesn't support pipelines that contain
+            windowed or stateful stages, such as
+            :pipeline:`$tumblingWindow` or
+            :pipeline:`$hoppingWindow`.
+
+            You can also enable pipeline sampling when you edit an
+            existing stream processor in the Visual Builder.
+
+            Pipeline sampling previews stage outputs while you build
+            a pipeline. To sample the output of a running stream
+            processor instead, see :ref:`Sample from a Stream
+            Processor <streams-manage-sample>`.
+
          .. step:: Enter your stream processor details.
 
             In the :guilabel:`Enter processor details` section, do the
