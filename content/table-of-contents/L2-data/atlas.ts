@@ -1319,6 +1319,11 @@ const tocData: TocItem[] = [
         ],
       },
       {
+        label: 'Import and Export Data',
+        contentSite: 'cloud-docs',
+        url: '/docs/atlas/atlas-ui/import-export',
+      },
+      {
         label: 'Query',
         contentSite: 'cloud-docs',
         url: '/docs/atlas/atlas-ui/query/filter',

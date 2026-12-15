@@ -1,0 +1,361 @@
+.. _atlas-ui-import-export:
+
+==========================================
+Import and Export Data in the {+atlas-ui+}
+==========================================
+
+.. default-domain:: mongodb
+
+.. facet::
+   :name: programming_language
+   :values: json
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :keywords: JSON, CSV, Data Explorer, Atlas UI, collection
+   :description: Learn how to import JSON and CSV files into a collection and export collection data, query results, and aggregation results from the Atlas UI Data Explorer.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+You can use the {+data-explorer+} in the {+atlas-ui+} to import data
+into and export data from your collections. The {+data-explorer+}
+supports import and export for both **JSON** and **CSV** files.
+
+Required Roles
+--------------
+
+To import and export data, ensure you have access through the following roles:
+
+- To import data into a collection, you must have at least the
+  :authrole:`Project Data Access Read/Write` role.
+
+- To export data from a collection, you must have at least the
+  :authrole:`Project Data Access Read Only` role.
+
+Browser Support
+---------------
+
+The {+data-explorer+} displays import and export options only in
+browsers that support the File System Access API and the origin private
+file system (OPFS), including but not limited to Google Chrome, Microsoft Edge,
+and Opera. 
+
+If your browser doesn't support these features, the {+data-explorer+} doesn't 
+display the import and export options.
+
+.. _atlas-ui-import-data:
+
+Import Data into a Collection
+-----------------------------
+
+You can import data into a collection from either a **JSON** or
+**CSV** file.
+
+Format Your Data
+~~~~~~~~~~~~~~~~
+
+Before you can import your data, ensure that you format it
+correctly.
+
+.. tabs::
+
+   tabs:
+     - id: json
+       name: JSON
+       content: |
+
+         When importing data from a **JSON** file, you can format your
+         data as:
+
+         - Newline-delimited documents
+
+         - Comma-separated documents in an array
+
+         For example, the following newline-delimited ``.json`` file shows a 
+         correct format:
+
+         .. code-block:: javascript
+
+            { "type": "home", "number": "212-555-1234" }
+            { "type": "cell", "number": "646-555-4567" }
+            { "type": "office", "number": "202-555-0182"}
+
+         The following comma-separated ``.json`` array file also shows a
+         correct format:
+
+         .. code-block:: javascript
+
+            [{ "type": "home", "number": "212-555-1234" }, { "type": "cell", "number": "646-555-4567" }, { "type": "office", "number": "202-555-0182"}]
+
+         The {+data-explorer+} ignores line breaks in JSON arrays.
+
+         The {+data-explorer+} automatically generates
+         :ref:`ObjectIDs <server-objectid>` for these
+         objects on import since no ObjectIDs were specified in the
+         initial JSON.
+
+     - id: csv
+       name: CSV
+       content: |
+
+         When importing data from a **CSV** file, the first line of the
+         file must be a comma-separated list of your document field
+         names. Subsequent lines in the file must be comma-separated
+         field values in the order corresponding with the field order
+         in the first line.
+
+         The following ``.csv`` file imports three documents:
+
+         .. code-block:: none
+
+            name,age,fav_color,pet
+            Jeff,25,green,Bongo
+            Alice,20,purple,Hazel
+            Tim,32,red,Lassie
+
+         The {+data-explorer+} automatically generates
+         :ref:`ObjectIDs <server-objectid>` for these
+         objects on import since no ObjectIDs were specified in the
+         initial CSV file.
+
+Procedure
+~~~~~~~~~
+
+To import your formatted data into a collection:
+
+.. procedure::
+   :style: normal
+
+   .. include:: /includes/nav/steps-data-explorer.rst
+
+   .. step:: Navigate to your target collection.
+
+      Select the collection from the namespace tree in the left
+      pane.
+
+   .. step:: Click the :guilabel:`Add Data` dropdown and click :guilabel:`Import JSON or CSV file`.
+
+      Alternatively, you can right-click the query bar or its
+      surrounding whitespace, and then select :guilabel:`Import JSON or
+      CSV file` from the drop-down menu.
+
+   .. step:: Click :guilabel:`Select a file...` and select your file.
+
+      Select either a JSON or CSV file to import.
+
+      If you are importing a CSV file, you can specify fields to import
+      and the types of those fields under :guilabel:`Specify Fields and
+      Types`.
+
+      To exclude a field from a CSV file you are importing, uncheck the
+      checkbox next to that field name. To select a type for a field,
+      use the dropdown menu below that field name.
+
+   .. step:: Configure import options.
+
+      Under :guilabel:`Options`, configure the import options for your
+      use case.
+
+      If you import a CSV file, you can select how your data is
+      delimited.
+
+      For both JSON and CSV file imports, you can toggle
+      :guilabel:`Ignore empty strings` and :guilabel:`Stop on errors`:
+
+      - If checked, :guilabel:`Ignore empty strings` drops fields with
+        empty string values from your imported documents. The {+data-explorer+}
+        continues to import the document with all other fields.
+
+      - If checked, :guilabel:`Stop on errors` prevents any data from
+        being imported in the event of an error. If unchecked, the 
+        {+data-explorer+} inserts data into the collection until it encounters 
+        an error. The {+data-explorer+} does not roll back successful inserts. 
+        The import operation does not continue after encountering an error in
+        either case.
+
+   .. step:: Click :guilabel:`Import`.
+
+If an error occurs during import, a notification displays the number of 
+documents imported out of the total, such as ``Import completed 0/2 with
+errors``, followed by the error messages. To see all errors, click
+:guilabel:`View Log`.
+
+After a successful import, the dialog closes and the
+{+data-explorer+} displays the collection page that contains the newly
+imported documents.
+
+If you edit the file after you select it, the import displays
+``The file changed since it was selected. Select it again.`` Select
+the file again to continue.
+
+.. _atlas-ui-export-data:
+
+Export Data from a Collection
+-----------------------------
+
+You can export data from a collection as either a **JSON** or **CSV**
+file. If you specify a :ref:`filter <atlas-ui-query-bar-filter>` or
+:ref:`aggregation pipeline <atlas-ui-agg-builder>` for your collection,
+the {+data-explorer+} exports only documents that match the specified
+query or pipeline results.
+
+Behavior
+~~~~~~~~
+
+- Avoid exporting to :guilabel:`CSV` files when possible.
+  :guilabel:`CSV` files may lose type information and are not suitable
+  for backing up your data.
+
+- You can use a query filter to export only the documents that match
+  the filter.
+
+- You can use the :ref:`Project <atlas-ui-query-bar-project>` field in
+  the query bar to specify the fields to return or export.
+
+- When you export to :guilabel:`CSV`, the {+data-explorer+} escapes
+  string values that spreadsheet applications interpret as formulas.
+  To turn this behavior off, expand the :guilabel:`Advanced CSV Format`
+  dropdown and clear :guilabel:`Escape formulae in data`.
+
+- Your browser prompts you to choose where to save the exported file.
+
+Procedure
+~~~~~~~~~
+
+.. tabs::
+
+   .. tab:: Export Entire Collection
+      :tabid: export-entire-collection
+
+      To export an entire collection to a file:
+
+      .. procedure::
+         :style: normal
+
+         .. include:: /includes/nav/steps-data-explorer.rst
+
+         .. step:: Navigate to your target collection.
+
+            Select the collection from the namespace tree in the left
+            pane.
+
+         .. step:: Click the Export Data dropdown and select Export the full collection.
+
+            You can also right-click the query bar or its surrounding
+            whitespace, and then select :guilabel:`Export full
+            collection...` from the drop-down menu.
+
+         .. step:: Select your file type.
+
+            .. include:: /includes/export-file-type-options.rst
+
+         .. step:: Click :guilabel:`Export`.
+
+            Choose where to save the file in your browser's save
+            dialog.
+
+      A progress bar displays the status of the export. If an error
+      occurs during export, the progress bar turns red and an error
+      message appears in the dialog. After a successful export, the
+      dialog closes and a message confirms the file name that the
+      {+data-explorer+} saved.
+
+   .. tab:: Export Filtered Subset of a Collection
+      :tabid: export-filter
+
+      To export a subset of documents from a collection:
+
+      .. procedure::
+         :style: normal
+
+         .. include:: /includes/nav/steps-data-explorer.rst
+
+         .. step:: Navigate to your target collection.
+
+            Select the collection from the namespace tree in the left
+            pane.
+
+         .. step:: Specify a filter in the query bar.
+
+            Specify a :ref:`filter <atlas-ui-query-bar-filter>` in the
+            :ref:`query bar <atlas-ui-query-bar>` to export only the
+            documents that match the filter.
+
+         .. step:: Click the Export Data dropdown and select Export query results.
+
+            The top section of the export dialog displays the query
+            entered in the query bar.
+
+            Alternatively, you can right-click the query bar or its
+            surrounding whitespace, and then select :guilabel:`Export
+            query results...` from the drop-down menu.
+
+         .. step:: Select document fields to include in your exported file.
+
+            You can choose to export :guilabel:`All Fields` or
+            :guilabel:`Select fields in table`. In the query bar, you
+            can also use the :guilabel:`Project` field to specify the
+            fields to return or export.
+
+            Only fields that are checked are included in the exported
+            file.
+
+            You can add document fields to include with the
+            :guilabel:`Add Field` button if the field you want to
+            include is not automatically detected. 
+            
+            .. note:: 
+               
+               {+data-explorer+} samples your collection to pre-populate a
+               list of fields. Fields that appear in only a small
+               percentage of documents might not be automatically
+               detected. For details on sampling, see :ref:`atlas-ui-sampling`.
+
+         .. step:: Select the appropriate file type.
+
+            .. include:: /includes/export-file-type-options.rst
+
+         .. step:: Click :guilabel:`Export`.
+
+            Choose where to save the file in your browser's save
+            dialog.
+
+      A progress bar displays the status of the export. If an error
+      occurs during export, the progress bar turns red and an error
+      message appears in the dialog. After a successful export, the
+      dialog closes.
+
+   .. tab:: Export Aggregation Results
+      :tabid: export-aggregation
+
+      To export results from your aggregation pipeline:
+
+      .. procedure::
+         :style: normal
+
+         .. include:: /includes/nav/steps-data-explorer.rst
+
+         .. step:: Navigate to your target collection.
+
+            Select the collection from the namespace tree in the left
+            pane.
+
+         .. step:: Create an aggregation pipeline and run for results.
+
+            To learn how to create an aggregation pipeline, see
+            :ref:`atlas-ui-agg-builder`.
+
+         .. step:: Click :guilabel:`Export`.
+
+         .. step:: Select the appropriate file type.
+
+            .. include:: /includes/export-file-type-options.rst
+
+         .. step:: Click :guilabel:`Export`.

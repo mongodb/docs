@@ -38,6 +38,12 @@
    * - Edit Documents 
      - .. include:: /includes/min-project-data-access-read-write.rst
 
+   * - Import Data
+     - .. include:: /includes/min-project-data-access-read-write.rst
+
+   * - Export Data
+     - .. include:: /includes/min-project-data-access-read-only.rst
+
    * - Create Indexes 
      - .. include:: /includes/min-project-data-access-admin.rst
 
