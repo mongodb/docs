@@ -1,0 +1,105 @@
+New Features and Improvements
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- **Sync-source validation on resumed initial syncs.** When a
+  search index initial sync resumes, ``mongot`` now validates the
+  ``$initialSyncId`` of the first returned batch against the
+  resume token to detect a resync of the sync source mid-scan.
+  *Introduced in v1.80.1.*
+
+- **OIDC sync-source authentication.** ``mongot`` can authenticate
+  to its sync source with OpenID Connect (OIDC) instead of Salted
+  Challenge Response Authentication Mechanism (SCRAM) or X.509.
+  ``mongot`` requests an access token from your identity provider
+  with the OAuth2 client-credentials grant, then authenticates to
+  ``mongod`` or ``mongos`` as an ``$external`` user over the
+  ``MONGODB-OIDC`` mechanism. TLS is always enabled for OIDC
+  connections. MongoDB supports OIDC only for deployments that |mck|
+  manages. To configure OIDC authentication, see
+  :ref:`mongot-configure-auth`. For deployments that |mck| manages,
+  see :ref:`k8s-fts-vs-authentication-authorization`.
+  *Introduced in v1.80.1.*
+
+- **Natural-Order Initial Sync Scans.** During
+  initial sync, ``mongot`` now scans the source collection in natural
+  order — the order in which documents are stored on disk — instead
+  of ``_id`` order, and indexes documents as it scans them rather
+  than buffering them first. Natural-order scan is enabled by
+  default. You can disable it by setting
+  ``advancedConfigs.replication.initialSync.bufferless.enableNaturalOrderScan``
+  to ``false``.
+  *Introduced in v1.80.1.*
+
+- **Retention of indexes with unreadable definitions.**
+  ``mongot`` no longer treats search indexes whose definitions
+  it can't parse as deleted. ``mongot`` keeps such indexes on disk.
+  If a previous definition is valid and readable, it continues to
+  serve queries, and the index appears in ``listSearchIndexes``
+  output alongside all other indexes.
+  The ``statusDetail`` output of ``$listSearchIndexes`` surfaces
+  invalid and unparseable definitions with a helpful error message.
+  *Introduced in v1.80.1.*
+
+- **embeddedDocument-scoped sort enabled by default.**
+  ``mongot`` now enables sorting scoped to documents embedded within
+  array fields by default.
+  *Introduced in v1.80.1.*
+
+- **Embedded document-scoped facets enabled by default.** You can
+  now run facet queries scoped to ``embeddedDocument`` fields by
+  default. Facet queries on fields
+  inside arrays of embedded documents now work out of the box.
+  *Introduced in v1.80.1.*
+
+- **Quarantine of unparseable index definitions.** Previously, an
+  unparseable index definition on disk caused ``mongot`` to crash at
+  startup. ``mongot`` now quarantines the index instead: it sets the
+  index to ``FAILED``, keeps its data on disk, and starts the other
+  indexes as usual. *Introduced in v1.80.1.*
+
+- **Readiness reporting for quarantined indexes.** When a live
+  search index is quarantined, the readiness endpoint reports the
+  ``mongot`` instance as not ready by default. To keep a deployment
+  ready despite quarantined indexes, configure the readiness probe
+  to append ``allowQuarantinedIndexes=true`` to the endpoint query
+  string. To learn more, see :ref:`mongot-tool-integrations`.
+  *Introduced in v1.80.1.*
+
+- **Default Load Shedding for Self-Managed Search.**
+  :ref:`Load Shedding <iwm-load-shedding>` is an
+  :ref:`Intelligent Workload Management (IWM)
+  <intelligent-workload-management>` protection that rejects
+  incoming operations when the ``mongot`` host is overloaded.
+
+  - Load shedding is now enabled by default in self-managed
+    ``mongot`` deployments. No feature flags or configuration
+    options are required.
+  - When the Envoy load balancer's retry headers are absent — as in
+    deployments without an Envoy load balancer, such as single-node
+    replica sets — ``mongot`` no longer signals a retry and instead
+    returns the load-shedding error directly.
+
+  *Introduced in v1.80.1.*
+
+- **Accurate disk-full error reporting during config journal
+  initialization.** When ``mongot`` crashes during
+  config journal initialization because the disk is full, it now
+  surfaces the underlying disk-full error instead of masking it with
+  a generic initialization failure.
+  *Introduced in v1.80.1.*
+
+- **Command-line options override configuration file settings.**
+  A setting provided through a command-line option now overrides
+  the corresponding setting in the YAML configuration file. Setting
+  both no longer causes a startup failure in ``mongot``.
+  *Introduced in v1.80.1.*
+
+Compatibility Notes
+~~~~~~~~~~~~~~~~~~~
+
+- **Refresh index size after initial sync before index
+  becomes queryable.** After an initial
+  sync completes, ``mongot`` now refreshes the cached index size
+  before marking the index queryable, so a newly queryable
+  index no longer briefly reports a size of 0 bytes.
+  *Introduced in v1.80.1.*
