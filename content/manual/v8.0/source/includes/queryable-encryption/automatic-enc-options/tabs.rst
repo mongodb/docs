@@ -108,11 +108,25 @@
 
            - The TLS options to use when connecting to the KMS provider.
 
+         * - ``keyExpirationMS``
+
+           - ``Number``
+
+           - No
+
+           - The duration, in milliseconds, that the driver caches a
+             data encryption key (DEK) before retrieving it again from
+             the {+key-vault-long+}. Defaults to ``60000``. Set to
+             ``0`` to cache DEKs indefinitely.
+
+             Increasing cache duration reduces the number of requests
+             to your KMS.
+
       .. note:: API Documentation
 
-         For more information on these automatic encryption options, see the 
+         For more information on these automatic encryption options, see the
          API documentation for the
-         `AutoEncryptionOptions <https://mongodb.github.io/node-mongodb-native/5.7/interfaces/AutoEncryptionOptions.html>`__
+         `AutoEncryptionOptions <https://mongodb.github.io/node-mongodb-native/7.9/interfaces/AutoEncryptionOptions.html>`__
          interface.
 
    .. tab::
@@ -368,6 +382,20 @@
            - A list of string arguments to use when spawning the ``mongocryptd`` process,
              if using ``mongocryptd`` for encryption.
 
+         * - ``key_expiration_ms``
+
+           - ``Integer``
+
+           - No
+
+           - The duration, in milliseconds, that the driver caches a
+             data encryption key (DEK) before retrieving it again from
+             the {+key-vault-long+}. Defaults to ``60000``. Set to
+             ``0`` to cache DEKs indefinitely.
+
+             Increasing cache duration reduces the number of requests
+             to your KMS.
+
       .. note:: API Documentation
 
          For more information on these automatic encryption options, see the 
@@ -477,9 +505,23 @@
 
            - ``map[string]*tls.Config``
 
-           - No 
+           - No
 
            - The TLS options to use when connecting to the KMS provider.
+
+         * - ``KeyExpiration``
+
+           - ``*time.Duration``
+
+           - No
+
+           - The duration that the driver caches a data encryption key
+             (DEK) before retrieving it again from the
+             {+key-vault-long+}. Defaults to 60 seconds. Set to ``0``
+             to cache DEKs indefinitely.
+
+             Increasing cache duration reduces the number of requests
+             to your KMS.
 
       .. note:: API Documentation
 
@@ -590,14 +632,28 @@
 
            - ``IReadOnlyDictionary``
 
-           - No 
+           - No
 
            - The TLS options to use when connecting to the KMS provider.
+
+         * - ``KeyExpiration``
+
+           - ``TimeSpan``
+
+           - No
+
+           - The duration that the driver caches a data encryption key
+             (DEK) before retrieving it again from the
+             {+key-vault-long+}. Defaults to 60 seconds. Set to
+             ``TimeSpan.Zero`` to cache DEKs indefinitely.
+
+             Increasing cache duration reduces the number of requests
+             to your KMS.
 
       .. note:: API Documentation
 
          For more information on these automatic encryption options, see the 
-         API documentation for the `AutoEncryptionOptions <https://mongodb.github.io/mongo-csharp-driver/2.20/apidocs/html/T_MongoDB_Driver_Encryption_AutoEncryptionOptions.htm>`__
+         API documentation for the `AutoEncryptionOptions <https://mongodb.github.io/mongo-csharp-driver/3.13.0/api/MongoDB.Driver/MongoDB.Driver.AutoEncryptionOptions.html>`__
          class.
 
    .. tab::
@@ -707,14 +763,29 @@
 
          * - ``kmsProviderSslContextMap``
 
-           - ``Map`` 
+           - ``Map``
 
            - No
 
-           - The SSL context to use for authentication. 
+           - The SSL context to use for authentication.
+
+         * - ``keyExpiration``
+
+           - ``Long``
+
+           - No
+
+           - The duration that the driver caches a data encryption key
+             (DEK) before retrieving it again from the
+             {+key-vault-long+}, passed to the ``keyExpiration``
+             method along with a ``TimeUnit``. Defaults to 60
+             seconds. Set to ``0`` to cache DEKs indefinitely.
+
+             Increasing cache duration reduces the number of requests
+             to your KMS.
 
       .. note:: API Documentation
 
          For more information on these automatic encryption options, see the 
-         API documentation for the `AutoEncryptionSettings.Builder <https://mongodb.github.io/mongo-java-driver/4.10/apidocs/mongodb-driver-core/com/mongodb/AutoEncryptionSettings.Builder.html>`__
+         API documentation for the `AutoEncryptionSettings.Builder <https://mongodb.github.io/mongo-java-driver/5.14/apidocs/driver-core/com/mongodb/AutoEncryptionSettings.Builder.html>`__
          class.
