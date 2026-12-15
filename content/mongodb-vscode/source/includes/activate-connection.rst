@@ -8,7 +8,7 @@ Launch MongoDB Shell
 ~~~~~~~~~~~~~~~~~~~~
 
 You can connect the :mongosh:`MongoDB Shell </>` or legacy
-:binary:`mongo <mongo>` shell to your active deployment.
+``mongo`` shell to your active deployment.
 
 
 Considerations
@@ -17,7 +17,7 @@ Considerations
 - The shell that |vsce| uses to connect to your deployment is
   determined by the :guilabel:`Shell` setting in your
   :ref:`extension settings <vsce-settings>`. You can choose either
-  the :mongosh:`MongoDB Shell </>` or the legacy :binary:`mongo <mongo>` shell.
+  the :mongosh:`MongoDB Shell </>` or the legacy ``mongo`` shell.
 
 - The path to your selected shell must exist in your system's ``PATH``.
   If it does not exist in your ``PATH``, the operation errors.

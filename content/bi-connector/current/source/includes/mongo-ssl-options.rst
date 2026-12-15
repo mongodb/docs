@@ -1,5 +1,5 @@
-Connect to your server with the :binary:`~bin.mongo` shell to test
-your SSL connection. Your :binary:`~bin.mongo` command needs the
+Connect to your server with the ``mongo`` shell to test
+your SSL connection. Your ``mongo`` command needs the
 following SSL options:
 
 .. list-table::

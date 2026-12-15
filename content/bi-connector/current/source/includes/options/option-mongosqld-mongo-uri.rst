@@ -27,7 +27,7 @@
       direct :program:`mongosqld` to pass the authentication credentials provided by the
       SQL client to the MongoDB server.
    
-      Similarly, instead of enabling :urioption:`ssl` in the connection string,
+      Similarly, instead of enabling :urioption:`tls` in the connection string,
       run :program:`mongosqld` with :option:`--mongo-ssl <mongosqld --mongo-ssl>`.
    
    To disable automatic replica set server discovery logic and force a
