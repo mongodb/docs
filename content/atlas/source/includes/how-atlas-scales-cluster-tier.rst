@@ -305,12 +305,16 @@ to the next lowest tier if *all* of the following criteria are true for
 
 - All nodes:
 
-  - |service| hasn't scaled the cluster down (manually or automatically)
-    in the past 24 hours.
+  - |service| hasn't automatically scaled down the cluster in the past
+    24 hours. If you change the cluster tier manually, the 24-hour waiting
+    period doesn't start over.
   - |service| hasn't provisioned or unpaused the cluster in the past 24
     hours.
   - |service| hasn't stopped and restarted any cluster nodes in the past
-    12 hours.
+    12 hours. If you change the cluster tier manually, |service| restarts
+    the nodes. If all other conditions are met, |service| can scale down
+    the cluster automatically after the nodes have been running for at
+    least 12 hours.
 
 - :term:`Operational nodes <operational node>`:
 
