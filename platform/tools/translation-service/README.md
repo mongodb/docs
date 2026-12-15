@@ -25,7 +25,8 @@ explained in `errors`, and flagged via `meta.partial_failure`.
 
 ## Provider usage reporting
 
-`meta.usage` carries what the provider billed for the call, so callers can
+`meta.usage` carries what the provider billed for the request, summed across
+its batches (see [Pipeline](#pipeline)), so callers can
 track spend without extra API traffic. The LLM backends report the token
 counts from the provider's `usage` block — `input`, `output`, and
 `cache_read`/`cache_write` when the provider reports prompt caching — plus
@@ -116,6 +117,15 @@ intended as the stable surface; treat the rest as internal.
 (`normalize.ts`) → Protection Layer (`protect-segments.ts`, built on
 `protection-helpers.ts`) → `TranslationBackend.translateBatch()` → Output
 Validator (`validate-output.ts`) → Response Builder (`build-response.ts`).
+
+A request whose segments exceed `MAX_BATCH_CHARS` (16K characters, keys
+plus protected text) goes to the backend as several batches, in key order,
+up to `MAX_PARALLEL_BATCHES` (4) at a time; pass `maxBatchChars` to
+`translate()` to change the limit. An LLM returns a whole batch in one
+response, so this keeps a long MDX page inside the request timeout and
+output-token cap. Each batch gets the glossary terms its own segments
+contain, a backend throw fails only that batch's keys, and `meta.usage` is
+the sum across batches.
 
 ![Translation service pipeline flow](./docs/translate-service-flow.png)
 

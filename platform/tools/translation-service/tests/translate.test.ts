@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import { translate } from "../src/translate.js";
+import {
+  MAX_PARALLEL_BATCHES,
+  splitIntoBatches,
+  translate,
+} from "../src/translate.js";
 import { RequestValidationError } from "../src/validation.js";
 import { StubBackend } from "../src/backends/stub-backend.js";
 import { BackendError } from "../src/backends/errors.js";
@@ -307,6 +311,140 @@ describe("translate", () => {
         { backend: spyBackend(seen) },
       );
       expect(seen[0]?.items[0]?.text).toBe("__PROT1__");
+    });
+  });
+
+  describe("batching", () => {
+    /** A payload of `count` keys, each with a `size`-character value. */
+    const payloadOf = (count: number, size: number): Record<string, string> =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`k${i}`, `${i}`.padEnd(size, "x")]),
+      );
+
+    /** Wraps the stub to record each call's keys and how many run at once. */
+    function recording(options: ConstructorParameters<typeof StubBackend>[0] = {}) {
+      const calls: TranslationBatchRequest[] = [];
+      let active = 0;
+      let peak = 0;
+      const stub = new StubBackend(options);
+      const backend: TranslationBackend = {
+        name: "recording",
+        async translateBatch(batch) {
+          calls.push(batch);
+          peak = Math.max(peak, ++active);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          active--;
+          return stub.translateBatch(batch);
+        },
+      };
+      return { backend, calls, peak: () => peak };
+    }
+
+    it("splits segments in order into batches within the limit", () => {
+      const segments = ["a", "b", "c", "d"].map((key) => ({ key, protected_text: "x".repeat(40) }));
+      expect(splitIntoBatches(segments, 100).map((b) => b.map((s) => s.key))).toEqual([
+        ["a", "b"],
+        ["c", "d"],
+      ]);
+    });
+
+    it("gives a segment over the limit a batch of its own", () => {
+      const segments = [
+        { key: "a", protected_text: "short" },
+        { key: "b", protected_text: "x".repeat(500) },
+        { key: "c", protected_text: "short" },
+      ];
+      expect(splitIntoBatches(segments, 100).map((b) => b.map((s) => s.key))).toEqual([
+        ["a"],
+        ["b"],
+        ["c"],
+      ]);
+    });
+
+    it("sends a payload within the limit as one call", async () => {
+      const { backend, calls } = recording();
+      await translate({ ...request, payload: payloadOf(5, 100) }, { backend });
+      expect(calls).toHaveLength(1);
+    });
+
+    it("splits a large payload across calls, bounded in parallel, and returns every key", async () => {
+      const { backend, calls, peak } = recording();
+      const payload = payloadOf(40, 50);
+
+      // A small limit and an empty glossary keep this fast; glossary
+      // matching over a realistically large payload can exceed the timeout.
+      const response = await translate(
+        { ...request, payload },
+        {
+          backend,
+          maxBatchChars: 120,
+          glossary: { nonTranslatableTerms: [], translatableTerms: {} },
+        },
+      );
+
+      expect(calls.length).toBeGreaterThan(MAX_PARALLEL_BATCHES);
+      expect(peak()).toBeLessThanOrEqual(MAX_PARALLEL_BATCHES);
+      expect(Object.keys(response.translations)).toEqual(Object.keys(payload));
+      expect(response.translations["k39"]).toBe(`[es] ${payload["k39"]}`);
+      expect(response.errors).toEqual({});
+    });
+
+    it("sums usage across calls", async () => {
+      const payload = payloadOf(4, 50);
+      const whole = await translate({ ...request, payload }, { backend: new StubBackend() });
+      const split = await translate(
+        { ...request, payload },
+        { backend: new StubBackend(), maxBatchChars: 60 },
+      );
+      expect(split.meta.usage?.output).toBe(whole.meta.usage?.output);
+      expect(split.meta.usage?.input).toBeGreaterThan(0);
+    });
+
+    it("sends each call only the glossary terms its own segments contain", async () => {
+      const { backend, calls } = recording();
+      await translate(
+        { ...request, payload: { a: "access the cluster", b: "x".repeat(50) } },
+        {
+          backend,
+          maxBatchChars: 40,
+          glossary: {
+            nonTranslatableTerms: [],
+            translatableTerms: {
+              access: [{ definition: "to connect", translations: { es: "acceder" } }],
+            },
+          },
+        },
+      );
+      expect(calls.map((c) => c.term_sheet.length)).toEqual([1, 0]);
+    });
+
+    it("fails only the keys of the batch whose call threw", async () => {
+      let call = 0;
+      const stub = new StubBackend();
+      const backend: TranslationBackend = {
+        name: "flaky",
+        async translateBatch(batch) {
+          if (++call === 2) {
+            throw new BackendError({
+              stage: "provider",
+              provider: "flaky",
+              reason: "provider_timeout",
+              message: "timed out",
+            });
+          }
+          return stub.translateBatch(batch);
+        },
+      };
+
+      const response = await translate(
+        { ...request, payload: payloadOf(4, 50) },
+        { backend, maxBatchChars: 60 },
+      );
+
+      expect(Object.keys(response.errors)).toEqual(["k1"]);
+      expect(response.errors["k1"]?.code).toBe("BACKEND_TIMEOUT");
+      expect(response.translations["k0"]).toBe(`[es] ${"0".padEnd(50, "x")}`);
+      expect(response.meta.model).toBe("stub-v1");
     });
   });
 });

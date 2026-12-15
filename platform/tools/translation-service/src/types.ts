@@ -81,7 +81,7 @@ export interface Usage {
   cache_read?: number | undefined;
   /** Long-lived prompt-cache write tokens, when the provider reports them. */
   cache_write?: number | undefined;
-  /** Network calls the provider billed (1, or 2 when a timeout retried). */
+  /** Network calls the provider billed: 1 per batch, plus 1 per timeout retry. */
   attempts?: number | undefined;
 }
 
