@@ -6,6 +6,8 @@ page content.
 
 Design: `docs/superpowers/specs/2026-10-07-translation-evals-design.md`
 
+Improving machine translations for any language, step by step: [docs/prompt-eval-guide](docs/prompt-eval-guide/README.md)
+
 ## How it works
 
 For a docs project and a set of target locales, the tool runs seven stages:
@@ -595,7 +597,7 @@ Scorers:
 
 | Scorer | Kind | Compares |
 |---|---|---|
-| `glossary_terms_used` | Deterministic | **The headline.** Section by section: if the English contains a glossary translatable term, does that same section's Spanish contain the glossary's allowed option? Literal + plural occurrences. Per-row metadata: `total`, `allOccurrences`, `correct`, `wrong`, `notApplicable`, `byKind`, `wrongByReason`, `identity`, `senseBlindTerms`, `unsheeted`, `unseen`, `inactiveSets`, and a per-term `terms[]`. |
+| `glossary_terms_used` | Deterministic | **The headline. Spanish (`es`) only:** its matching rules were built for Spanish, so other locales get `null` with a reason until the rules are reviewed for them. Section by section: if the English contains a glossary translatable term, does that same section's Spanish contain the glossary's allowed option? Literal + plural occurrences. Per-row metadata: `total`, `allOccurrences`, `correct`, `wrong`, `notApplicable`, `byKind`, `wrongByReason`, `identity`, `senseBlindTerms`, `unsheeted`, `unseen`, `inactiveSets`, and a per-term `terms[]`. |
 | `terms_exact` | Deterministic | The same check over exact word matches only. Its per-row metadata is `{ of: "glossary_terms_used" }`. |
 | `terms_plural` | Deterministic | The same check over plural forms only (`drivers`). Metadata as `terms_exact`. |
 | `omission` | LLM judge | Source information missing from the output. 0 when the page has a critical omission (key information a reader needs), otherwise 1. Minor omissions, such as a dropped filler word or redundant clause, are acceptable and only logged. |
@@ -608,6 +610,10 @@ Scorers:
 | `terminology_preserved` | Deterministic | Of the glossary's `nonTranslatableTerms` that occur in the English source, the fraction that survive verbatim in the output. With the glossary passed to the translator (the shipped configuration), this confirms the service's placeholder swap-and-restore round-trip, not the model's term choice; without it, it reflects the model's own choice. Scored on word boundaries, so `C` does not match inside `C++`. `null` when the source holds none of them. Per-row metadata: `denominator`, `numerator`, `missing`. |
 | `reference_similarity` | Deterministic | Character-bigram F1 against the production translation. A calibration signal, not a pass/fail. |
 | `language_integrity` | Deterministic | Fraction of page segments detected in the target locale. Flags untranslated (English) spans and wrong-language spans (for example Portuguese in a Spanish page). Code, URLs, numerals, and configured terms are excluded. |
+| `pt_review` | LLM judge | **pt-br page rows only.** The judge reads the English and Portuguese pages 3 times and lists Portuguese grammar errors; a finding counts when at least 2 attempts agree. Score: 1 minus flagged errors per 1,000 prose characters ÷ 4, floored at 0. Compare runs on the counts, not this score. Score metadata: `findings`, `prose_chars`, `flagged_errors`, `flagged_errors_per_1000_chars`, `counts` (per error type). |
+| `pt_missing_article_or_noun`, `pt_english_word_order`, `pt_operator_as_verb`, `pt_over_application` | LLM judge | The same review, one column per error group, scored like `pt_review`. Missing articles and missing type nouns ("o estágio `$match`") share one column. |
+
+Each pt-br page row also carries the review in its metadata, so it can be filtered and added up across a run: `pt_flagged_errors`, `pt_flagged_errors_per_1000_chars`, `pt_summary` (for example "3 flagged errors, 1.50 per 1,000 chars: 2 article/noun, 1 word order") and `pt_findings` (one line per error: line, type, quote and suggested fix). Inconsistent form of address is listed in `pt_findings` with "(not counted)" and left out of the counts.
 
 `terminology_preserved` cannot judge translation quality: in an enforced run it
 cannot score a term low unless the placeholder plumbing fails, and a list that

@@ -12,6 +12,7 @@ import {
   isProductionBaselineRows,
   localesFromRows,
 } from './experiment-name.js';
+import { setPageReviewMetadata } from './pt-br-review/page-fields.js';
 import { judgeUsage } from '../usage.js';
 import { toEvalScorers } from './scorers/index.js';
 
@@ -61,7 +62,13 @@ const experimentName = buildExperimentName({
 Eval(cfg.braintrustProject, {
   experimentName,
   data: rows,
-  task: async (input) => input.local_text,
+  task: async (input, hooks) => {
+    await setPageReviewMetadata(
+      { metadata: hooks.metadata, input, output: input.local_text },
+      judgeOpts,
+    );
+    return input.local_text;
+  },
   scores: toEvalScorers(glossary, judgeOpts),
   metadata: {
     ...(suiteRunId ? { suite_run_id: suiteRunId } : {}),

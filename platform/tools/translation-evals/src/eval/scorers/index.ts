@@ -13,6 +13,9 @@ import { judgeUsage } from '../../usage.js';
 import { referenceSimilarity, terminologyPreserved } from './deterministic.js';
 import { languageIntegrity } from './language.js';
 import { scoreGlossaryTerms } from './glossary-terms.js';
+import { REVIEW_LOCALE, getPageReview } from '../pt-br-review/page-fields.js';
+import { scoreReview } from '../pt-br-review/judge.js';
+import { PT_REVIEW_CATEGORIES } from '../pt-br-review/prompt.js';
 
 export type RowInput = DatasetRow['input'];
 export type RowMetadata = DatasetRow['metadata'];
@@ -45,6 +48,8 @@ function nullJudgeScores(reason: string) {
  */
 const HEADLINE_METADATA = { of: 'glossary_terms_used' };
 
+const GLOSSARY_SCORE_NAMES = ['glossary_terms_used', 'terms_exact', 'terms_plural'];
+
 /**
  * Set a scorer's function name. The Braintrust CLI bundles this file with
  * esbuild `--minify`, which mangles declared function names, so the name has to
@@ -57,7 +62,8 @@ function named(name: string, scorer: Scorer): Scorer {
 
 /**
  * The eval's scorers, in order: the glossary scorer, then terminology, reference
- * similarity, language integrity, and the judge.
+ * similarity, the judge, language integrity, and the Portuguese review
+ * (`pt_review`, pt-br page rows only).
  *
  * The glossary scorer returns three named scores from ONE pass:
  * `glossary_terms_used` is the headline (literal + plural); `terms_exact` and
@@ -88,6 +94,11 @@ export function toEvalScorers(glossary: Glossary, judgeOpts: JudgeOptions): Scor
       // NOT guarded on include rows: an include has no rendered page text, but
       // it does carry segments, and includes hold most of the glossary
       // occurrences.
+      // shortcut: the matching rules were built and checked for Spanish only; turn another language on once they are reviewed for it.
+      if (input.target_locale.toLowerCase() !== 'es') {
+        const reason = { reason: 'Spanish only until reviewed for this language' };
+        return GLOSSARY_SCORE_NAMES.map((name) => ({ name, score: null, metadata: reason }));
+      }
       const { score, metadata } = scoreGlossaryTerms(input.segments, glossary, input.target_locale);
       const { byKind } = metadata;
       return [
@@ -189,6 +200,36 @@ export function toEvalScorers(glossary: Glossary, judgeOpts: JudgeOptions): Scor
         glossary.nonTranslatableTerms,
       );
       return { name: 'language_integrity', score, metadata: flags.length ? { flags } : undefined };
+    }),
+    named('pt_review', async ({ input, output, metadata }) => {
+      if (input.target_locale !== REVIEW_LOCALE) {
+        return { name: 'pt_review', score: null, metadata: { reason: `${REVIEW_LOCALE} only` } };
+      }
+      if (isInclude(metadata)) {
+        return { name: 'pt_review', score: null, metadata: { reason: INCLUDE_REASON } };
+      }
+      if (isEmptyScrape(output)) {
+        return { name: 'pt_review', score: null, metadata: { reason: EMPTY_SCRAPE_REASON } };
+      }
+      const review = await getPageReview({ source: input.source_text, output }, judgeOpts);
+      const scores = scoreReview(review.findings, review.proseChars);
+      const detail = {
+        findings: review.findings,
+        prose_chars: review.proseChars,
+        flagged_errors: scores.flaggedErrors,
+        flagged_errors_per_1000_chars: scores.flaggedErrorsPer1000Chars,
+        counts: Object.fromEntries(
+          PT_REVIEW_CATEGORIES.map((c) => [c, review.findings.filter((f) => f.category === c).length]),
+        ),
+      };
+      return [
+        { name: 'pt_review', score: scores.pt_review, metadata: detail },
+        ...Object.entries(scores.byCategory).map(([category, score]) => ({
+          name: `pt_${category}`,
+          score,
+          metadata: { of: 'pt_review' },
+        })),
+      ];
     }),
   ];
 }

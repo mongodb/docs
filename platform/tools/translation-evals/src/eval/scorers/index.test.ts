@@ -56,12 +56,12 @@ function judgeReturning(payload: Record<string, unknown>): JudgeOptions {
 }
 
 describe('toEvalScorers', () => {
-  it('returns five scorers, the glossary one producing three named scores', async () => {
+  it('returns six scorers, the glossary one producing three named scores', async () => {
     const scorers = toEvalScorers(
       GLOSSARY,
       judgeReturning({ issues: [], rationale: 'faithful', fluency: 5, agreement: 5 }),
     );
-    expect(scorers).toHaveLength(5);
+    expect(scorers).toHaveLength(6);
 
     const glossary = await scorers[0]!(
       args('Usa el driver.', 'Usa el driver.', 'Use the driver.', driverSeg),
@@ -99,6 +99,7 @@ describe('toEvalScorers', () => {
       'reference_similarity',
       'judge',
       'language_integrity',
+      'pt_review',
     ]);
   });
 
@@ -123,6 +124,21 @@ describe('toEvalScorers', () => {
       metadata: { ...METADATA, locale: 'ja-jp' },
     };
     expect(await scorers[3]!(jaArgs)).toEqual(faithfulScores('ok', null));
+  });
+
+  it('scores the glossary for Spanish only, until it is reviewed for other languages', async () => {
+    const scorers = toEvalScorers(GLOSSARY, judgeReturning({ issues: [], rationale: 'ok', fluency: 5 }));
+    for (const locale of ['pt-br', 'ja-jp', 'ko-kr', 'zh-cn']) {
+      const row = args('Usa el driver.', 'Usa el driver.', 'Use the driver.', driverSeg);
+      const result = await scorers[0]!({ ...row, input: { ...row.input, target_locale: locale } });
+      expect(result).toEqual(
+        ['glossary_terms_used', 'terms_exact', 'terms_plural'].map((name) => ({
+          name,
+          score: null,
+          metadata: { reason: 'Spanish only until reviewed for this language' },
+        })),
+      );
+    }
   });
 
   it('scores dropped terms and passes the source text and locale to the judge', async () => {
@@ -175,7 +191,7 @@ describe('toEvalScorers', () => {
       GLOSSARY,
       judgeReturning({ issues: [], rationale: 'ok', fluency: 5, agreement: 5 }),
     );
-    expect(scorers).toHaveLength(5);
+    expect(scorers).toHaveLength(6);
     const result = await scorers[4]!({
       input: INPUT,
       output: 'This paragraph was never translated at all.',
@@ -418,5 +434,80 @@ describe('toEvalScorers', () => {
       }
       expect(judgeCalled).toBe(false);
     });
+  });
+});
+
+describe('pt_review scorer', () => {
+  const ptPage = 'MongoDB não retorna o campo.\nUse o método cursor.';
+  const buildPtArgs = (output: string, locale = 'pt-br') => ({
+    input: { ...INPUT, target_locale: locale },
+    output,
+    expected: output,
+    metadata: { ...METADATA, locale },
+  });
+  const reviewPayload = {
+    findings: [
+      {
+        category: 'missing_article',
+        line: 1,
+        quote: 'MongoDB não retorna',
+        suggestion: 'O MongoDB não retorna',
+        explanation: 'needs article',
+      },
+    ],
+    per_category: {},
+    rationale: 'r',
+  };
+
+  it('is the sixth scorer and scores a pt-br page with per-category columns', async () => {
+    const scorers = toEvalScorers(GLOSSARY, judgeReturning(reviewPayload));
+    expect(scorers).toHaveLength(6);
+    const result = (await scorers[5]!(buildPtArgs(ptPage))) as Array<{
+      name: string;
+      score: number | null;
+      metadata?: Record<string, unknown>;
+    }>;
+    expect(result.map((r) => r.name)).toEqual([
+      'pt_review',
+      'pt_missing_article_or_noun',
+      'pt_english_word_order',
+      'pt_operator_as_verb',
+      'pt_over_application',
+    ]);
+    expect(result[0]!.score).toBeLessThan(1);
+    expect(result[0]!.metadata).toMatchObject({ findings: [expect.objectContaining({ quote: 'MongoDB não retorna' })] });
+    expect(result[2]!.score).toBe(1);
+    expect(result[0]!.metadata).toMatchObject({
+      counts: {
+        missing_article: 1,
+        missing_classifier_noun: 0,
+        english_word_order: 0,
+        operator_as_verb: 0,
+        over_application: 0,
+        person_inconsistency: 0,
+      },
+      flagged_errors: 1,
+      flagged_errors_per_1000_chars: 1 / (ptPage.replace('\n', '').length / 1000),
+    });
+    expect(result[0]!.metadata).not.toHaveProperty('length_ratio');
+    expect(result[0]!.metadata).not.toHaveProperty('totals');
+    expect(result[0]!.metadata).not.toHaveProperty('dropped');
+  });
+
+  it('returns a null score for other locales without calling the judge', async () => {
+    const transport = vi.fn();
+    const scorers = toEvalScorers(GLOSSARY, { model: 'judge-model', transport });
+    expect(await scorers[5]!(buildPtArgs('Añade un usuario.', 'es'))).toEqual({
+      name: 'pt_review',
+      score: null,
+      metadata: { reason: 'pt-br only' },
+    });
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('returns a null score for an empty scrape', async () => {
+    const scorers = toEvalScorers(GLOSSARY, judgeReturning(reviewPayload));
+    const result = (await scorers[5]!(buildPtArgs('  '))) as { score: number | null };
+    expect(result.score).toBeNull();
   });
 });
