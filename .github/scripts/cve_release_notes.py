@@ -23,14 +23,17 @@ Usage:
   --dry-run  Print the diffs; touch nothing.
   --write    Apply edits to the working tree; no git, GitHub, or Jira writes.
 
-Env: JIRA_BASE_URL, JIRA_API_TOKEN; GH_TOKEN unless --dry-run/--write.
+Env: JIRA_BASE_URL, JIRA_API_TOKEN; GH_TOKEN unless --dry-run/--write (a dry
+run uses it, if set, to check open PRs for sections it would otherwise stub).
 ISSUE_KEYS (space-separated) and DRY_RUN=true mirror the flags.
 JIRA_COMMENTS=false opens PRs without commenting on the tickets.
 SLACK_WEBHOOK_URL, if set, gets a post for each new PR, each PR that gains CVEs,
 and each ticket that needs a writer. A ticket is posted once: the Jira comment
 explaining why marks it as done, so nothing is posted when JIRA_COMMENTS=false.
 Tickets with unpublished CVEs get one Jira comment saying the automation is
-waiting, and no Slack post.
+waiting, and no Slack post. So does a ticket whose fix version's section is
+being added by another open PR: the automation waits for that PR to merge,
+then adds any CVEs the section still lacks.
 """
 
 import argparse
@@ -143,7 +146,8 @@ def collect(jira, products, issue_keys, report, manual=None, waiting=None):
     """Return {(project, version): Item} for published CVEs on automatable products.
 
     Tickets a writer must document are added to `manual` as (key, reason), and
-    tickets with unpublished CVEs to `waiting` as (key, cves).
+    tickets with unpublished CVEs to `waiting` as (key, cves). Products with a
+    `skip` reason are only reported.
     """
     manual = [] if manual is None else manual
     waiting = [] if waiting is None else waiting
@@ -196,6 +200,9 @@ def collect(jira, products, issue_keys, report, manual=None, waiting=None):
             if cfg is None:
                 report.append(f"{key}: {fix} is in {project}, which has no config entry; document by hand.")
                 manual.append((key, f"{fix} is in {project}, which the automation doesn't cover"))
+                continue
+            if "skip" in cfg:
+                report.append(f"{key}: {fix} is in {project}, which isn't documented ({cfg['skip'].rstrip('.')}); skipped.")
                 continue
             fix_versions = jira.issue(fix, "fixVersions")["fields"]["fixVersions"]
             versions = [v["name"] for v in fix_versions]
@@ -314,10 +321,25 @@ def label_re(anchor):
     return re.compile(rf"^\.\. _{re.escape(anchor)}(\d+(?:\.\d+)+):\s*$")
 
 
+class PendingSection(Exception):
+    """Another open PR adds the section this edit needs; retried after that PR merges."""
+
+    def __init__(self, url, version, missing):
+        self.url, self.version, self.missing = url, version, sorted(missing, key=cve_key)
+        super().__init__(str(self))
+
+    def __str__(self):
+        if self.missing:
+            return (f"{self.url} adds a {self.version} section; the automation adds "
+                    f"{', '.join(self.missing)} to it after that PR merges")
+        return f"{self.url} adds a {self.version} section that already includes the CVEs; nothing to do until it merges"
+
+
 def edit_file(text, cfg, version, cves, bulletins, pending=None):
     """Return (new_text, notes). new_text is None when the file needs no change.
 
-    `pending`, if given, returns {version: PR URL} for sections other open PRs add to this file.
+    `pending`, if given, returns {version: (PR URL, CVEs that PR adds)} for sections
+    other open PRs add to this file. Raises PendingSection when one adds this version's.
     """
     lines = text.split("\n")
     lre = label_re(cfg["anchor"])
@@ -334,9 +356,10 @@ def edit_file(text, cfg, version, cves, bulletins, pending=None):
         if minor or not cfg.get("stub"):
             return None, [f"no section for {version}; add one by hand"]
         # A second stub would merge as a duplicate label and heading.
-        other = next((u for v, u in (pending() if pending else {}).items() if v in wanted), None)
+        other = next((p for v, p in (pending() if pending else {}).items() if v in wanted), None)
         if other:
-            return None, [f"{other} adds a {version} section; add the CVE admonition there"]
+            url, added = other
+            raise PendingSection(url, version, set(cves) - added)
         new, has_toc = insert_stub(lines, sections, cfg, version, cves, bulletins)
         notes = [f"created a stub section for {version}; fill in the rest of the release"]
         if not has_toc:
@@ -484,10 +507,11 @@ def plan_ops(items, products, report, manual=None):
     return groups
 
 
-def apply_ops(ops, bulletins, skip=frozenset(), stuck=None, pending=None):
+def apply_ops(ops, bulletins, skip=frozenset(), stuck=None, pending=None, held=None):
     """Apply ops to the files on disk, leaving out `skip` CVEs. Returns (edits, notes, versions, tickets).
 
-    Each ticket whose op left a note but made no edit is added to `stuck` as (key, note).
+    Each ticket whose op left a note but made no edit is added to `stuck` as (key, note),
+    and each whose section another open PR is adding to `held` as (key, PendingSection).
     """
     edits, notes, versions, tickets = {}, [], {}, set()
     stuck = [] if stuck is None else stuck
@@ -502,8 +526,14 @@ def apply_ops(ops, bulletins, skip=frozenset(), stuck=None, pending=None):
         if not cves:
             continue
         old = edits.get(rel) or path.read_text()
-        new, msgs = edit_file(old, cfg, item.version, cves, bulletins,
-                              pending and (lambda: pending(rel, cfg["anchor"])))
+        try:
+            new, msgs = edit_file(old, cfg, item.version, cves, bulletins,
+                                  pending and (lambda: pending(rel, cfg["anchor"])))
+        except PendingSection as p:
+            notes.append(f"`{rel}`: {p}")
+            if held is not None:
+                held += [(t, p) for t in owners]
+            continue
         notes += [f"`{rel}`: {m}" for m in msgs]
         if new is None:
             stuck += [(t, f"`{rel}`: {m}") for t in owners for m in msgs]
@@ -554,7 +584,7 @@ def open_prs():
 
 @functools.cache
 def pending_sections(rel, anchor):
-    """{version: PR URL} for release-notes sections that open non-automation PRs add to `rel`."""
+    """{version: (PR URL, CVEs the PR adds)} for release-notes sections that open non-automation PRs add to `rel`."""
     lre, found = label_re(anchor), {}
     for pr in open_prs():
         if PR_LABEL in {lb["name"] for lb in pr["labels"]}:
@@ -563,9 +593,11 @@ def pending_sections(rel, anchor):
             continue
         patch = run("gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/files",
                     "--jq", f'.[] | select(.filename == "content/{rel}") | .patch')
-        for ln in patch.splitlines():
-            if ln.startswith("+") and (m := lre.match(ln[1:])):
-                found.setdefault(m.group(1), pr["url"])
+        added = [ln[1:] for ln in patch.splitlines() if ln.startswith("+")]
+        cves = set(CVE_LINK_RE.findall("\n".join(added)))
+        for ln in added:
+            if m := lre.match(ln):
+                found.setdefault(m.group(1), (pr["url"], cves))
     return found
 
 
@@ -630,9 +662,23 @@ def notify_manual(jira, manual):
     for key, rs in reasons.items():
         message = f"{prefix} Add the release notes by hand. Reason: {'; '.join(rs)}."
         if comment_once(jira, key, prefix, message):
-            failure = notify_slack(f"{key} needs CVE release notes by hand: {JIRA_BROWSE}{key}")
+            summary = jira.issue(key, "summary")["fields"]["summary"]
+            failure = notify_slack(f"<{JIRA_BROWSE}{key}|{key}> {summary} needs CVE release notes by hand. "
+                                   f"Reason: {'; '.join(rs)}.")
             report += [f"{key}: {failure}"] if failure else []
     return report
+
+
+def notify_held(jira, held):
+    """Tell each ticket whose section another open PR is adding, once, which PR to watch."""
+    prefix = "The CVE release-notes automation found an open PR that adds the"
+    messages = {}
+    for key, p in held:
+        tail = (f"It adds {', '.join(p.missing)} to that section on the first weekday run after the PR merges."
+                if p.missing else "That PR already includes the CVEs, so nothing more is needed once it merges.")
+        messages.setdefault(key, {})[f"{prefix} {p.version} section: {p.url}. {tail}"] = None
+    for key, ms in messages.items():
+        comment_once(jira, key, prefix, " ".join(ms))
 
 
 def notify_waiting(jira, waiting):
@@ -648,7 +694,7 @@ def by_key(tickets):
     return sorted(tickets, key=lambda k: int(k.split("-")[1]))
 
 
-def open_or_update_pr(docset, ops, bulletins, jira, manual):
+def open_or_update_pr(docset, ops, bulletins, jira, manual, held):
     """Apply a docset's ops and open its draft PR, or add to the one already open.
 
     There is at most one open automation PR per docset, found by branch suffix
@@ -658,7 +704,7 @@ def open_or_update_pr(docset, ops, bulletins, jira, manual):
     open_pr, rejected = docset_prs(docset)
     # Against main: every CVE and ticket that belongs in this docset's PR.
     stuck = []
-    _, notes, versions, tickets = apply_ops(ops, bulletins, rejected, stuck, pending_sections)
+    _, notes, versions, tickets = apply_ops(ops, bulletins, rejected, stuck, pending_sections, held)
     # Tickets the PR won't link get the once-per-ticket Jira comment and Slack post instead.
     manual += [(t, n) for t, n in stuck if t not in tickets]
     if not tickets:
@@ -735,14 +781,15 @@ def main():
     config = yaml.safe_load(CONFIG.read_text())
     products, bulletins = config["products"], config["security_bulletins"]
     jira = Jira()
-    report, manual, waiting = [], [], []
+    report, manual, waiting, held = [], [], [], []
     items = collect(jira, products, args.issue, report, manual, waiting)
     groups = plan_ops(items, products, report, manual)
 
     failed = False
     for docset, ops in groups.items():
         if args.dry_run or args.write:
-            edits, notes, _, _ = apply_ops(ops, bulletins)
+            # With a token, a dry run checks open PRs too, so PR-triggered runs take the same path.
+            edits, notes, _, _ = apply_ops(ops, bulletins, pending=pending_sections if os.environ.get("GH_TOKEN") else None)
             for rel, new in edits.items():
                 old = (CONTENT / rel).read_text()
                 if args.write:
@@ -753,7 +800,7 @@ def main():
             report += [f"{docset}: {n}" for n in notes] if edits or notes else [f"{docset}: already documented."]
             continue
         try:
-            report += open_or_update_pr(docset, ops, bulletins, jira, manual)
+            report += open_or_update_pr(docset, ops, bulletins, jira, manual, held)
         except (subprocess.CalledProcessError, requests.HTTPError) as e:
             failed = True
             detail = e.stderr if isinstance(e, subprocess.CalledProcessError) else e
@@ -765,6 +812,7 @@ def main():
         try:
             report += notify_manual(jira, manual)
             notify_waiting(jira, waiting)
+            notify_held(jira, held)
         except requests.HTTPError as e:
             failed = True
             report.append(f"FAILED to comment on a ticket: {e}")
