@@ -1,0 +1,772 @@
+.. _arch-center-is-retail-instant-loyalty:
+
+========================================
+Build Instant Loyalty Rewards for Retail
+========================================
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :description: Learn how to build instant loyalty for retail with MongoDB Atlas. Update coin balances and tiers in real-time using a flexible document model, triggers, and change streams, with no batch delays.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Reward shoppers at checkout. Use one Atlas data model, multi-document
+ACID transactions, and change streams to update balances and tiers
+instantly.
+
+**Use cases:** `Personalization
+<https://www.mongodb.com/solutions/use-cases/personalization>`__
+
+**Industries:** `Retail
+<https://www.mongodb.com/solutions/industries/retail>`__
+
+**Products and tools:** `MongoDB Atlas
+<https://www.mongodb.com/products/platform/atlas-database>`__,
+:ref:`MongoDB Atlas Triggers <atlas-triggers>`, `MongoDB Atlas Stream
+Processing
+<https://www.mongodb.com/products/platform/atlas-stream-processing>`__
+
+Solution Overview
+-----------------
+
+Retail loyalty programs often reward shoppers late. Batch jobs and
+delayed platform synchronizations leave a customer's coin balance out of
+date compared to the receipt. Customers wait to use their rewards, and
+retailers miss the moments right after a purchase.
+
+This solution implements an `Operational Data Layer (ODL)
+<https://www.mongodb.com/resources/solutions/use-cases/implementing-an-operational-data-layer>`__
+on MongoDB Atlas that removes the delay between a customer's purchase
+and their updated loyalty coin balance. A single Atlas cluster serves
+as the ODL and stores customer profiles, loyalty balances, the loyalty
+ledger, orders, payments, and the product catalog.
+
+When a shopper pays, the application service applies the tier rate and
+any active campaign multiplier. The application backend then writes the
+ledger entries and updates the shopper's coin balance and tier in one
+`multi-document ACID transaction
+<https://www.mongodb.com/docs/manual/core/transactions/?language-no-dependencies=python>`__.
+:ref:`Change Streams <changeStreams>` push the new balance and tier to
+the customer's screen without batch jobs or polling cycles. They also
+push each order status change, which powers live order tracking.
+
+Customers earn and redeem coins based on their loyalty tier.
+Administrators update campaign multipliers and tier rules as data
+instead of changing application code. The app applies each update
+immediately, and the next order uses the new rules. No redeployment is
+needed. Customers see what they earned, trace every balance change in
+the ledger, and redeem coins on their next purchase.
+
+Product recommendations help customers find what to buy next. While the
+customer browses, the store recommends products based on purchase
+history and progress toward the next tier. After a purchase, it
+recommends products that the customer can redeem with coins at little or
+no extra cost.
+
+.. figure:: /includes/images/industry-solutions/retail-instant-loyalty1.svg
+   :figwidth: 1200px
+   :alt: Diagram of a siloed loyalty process. Orders from e-commerce and in-store channels pass through an order system, a nightly batch and ETL job, and a separate loyalty platform, so rewards post hours to days later.
+   :lightbox:
+
+   Figure 1. Traditional loyalty process with nightly batch updates
+
+.. figure:: /includes/images/industry-solutions/retail-instant-loyalty2.svg
+   :figwidth: 1200px
+   :alt: Diagram of a unified loyalty process. Orders from e-commerce and in-store channels go to a single operational data layer on MongoDB Atlas, which updates rewards in real time so customers can redeem them immediately.
+   :lightbox:
+
+   Figure 2. Instant loyalty process with a unified operational data layer on MongoDB Atlas
+
+Business Outcomes
+~~~~~~~~~~~~~~~~~
+
+This solution delivers the following business outcomes:
+
+- **Reward customers immediately**: Customers see their updated coins
+  and tier updates at payment, bypassing batch processing lags.
+
+- **Encourage repeat transactions**: Real-time tier tracking and
+  available redemptions show customers how quickly they reach
+  incentives.
+
+- **Establish system transparency**: Clear ledger entries back all coin
+  adjustments so customers can verify their transaction history.
+
+- **Adapt promotions instantly**: Campaign rates and tier criteria exist
+  as simple data so teams can launch offers without software releases.
+
+- **Simplify system architecture**: A single Atlas deployment removes
+  scheduled tasks, external syncs, and redundant messaging services.
+
+Core Solution Flow
+~~~~~~~~~~~~~~~~~~
+
+The solution processes each transaction through the following steps:
+
+1. **Capture**: The application service records the order and payment
+   attempt in MongoDB Atlas, including declined payments.
+
+#. **Calculate and update**: The application service applies the earning
+   rules, active multiplier, and tier thresholds. A multi-document ACID
+   transaction commits the ledger entries and the new balance together.
+
+#. **Deliver**: A change stream sends the new balance to the customer in
+   real time.
+
+#. **Explain and engage**: The customer views the reward instantly, can
+   audit every coin in the loyalty history, and can redeem the updated
+   balance on the next purchase with help from product recommendations.
+
+Reference Architectures
+-----------------------
+
+MongoDB Atlas serves as the ODL for the loyalty experience. One Atlas
+cluster stores orders, payments, customer balances, the loyalty ledger,
+the product catalog, and the loyalty rules. The following Atlas
+capabilities support this workflow:
+
+- **Multi-document transactions**: Commit the customer balance and its
+  ledger entries together.
+
+- **Change Streams**: Push committed changes to the customer's screen
+  without polling.
+
+- **Atlas Triggers**: Manage the session lifecycle so every demo session
+  starts and ends cleanly.
+
+Components
+~~~~~~~~~~
+
+The solution consists of the following components:
+
+- **Browser application**: Supports browsing, product recommendations,
+  checkout, coins history, and live order tracking. It receives live
+  updates over Server-Sent Events.
+
+- **Application service**: Prices orders, applies loyalty rules, builds
+  product recommendations, calls the payment step, and writes to Atlas.
+
+- **MongoDB Atlas**: Stores customers, orders, transactions, the loyalty
+  ledger, session loyalty rules, products, and counters.
+
+- **Atlas Triggers**: Run inside Atlas. A database trigger starts when a
+  customer's ``sessionId`` or ``isActive`` flag changes, and creates or
+  cleans up session data. A scheduled trigger closes sessions left open
+  for 8 hours.
+
+- **Change Streams**: Watch the customer and order documents and push
+  changes to the browser application without requiring a page refresh.
+  The customer stream delivers balance and tier updates, and the order
+  stream powers live order tracking.
+
+.. figure:: /includes/images/industry-solutions/retail-instant-loyalty3.svg
+   :figwidth: 1200px
+   :alt: Architecture diagram of the instant loyalty solution. A shopper uses a storefront web app that calls an application service. The service authorizes payments with an external processor and reads and writes customers, products, orders, loyalty history, and loyalty rules in MongoDB Atlas. Change streams push committed updates back to the app.
+   :lightbox:
+
+   Figure 3. Reference architecture for instant loyalty rewards
+
+Purchase-to-Reward Flow
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The following steps describe how the solution turns a purchase into a
+reward:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Customer starts a session and browses.
+
+      The customer selects a demo persona, browses the store, and adds
+      products to the cart.
+
+      - **Application service**: Claims the persona with one atomic
+        update that requires the persona to be unclaimed. The update
+        stamps a ``sessionId`` on the customer and sets
+        ``preferences.isActive`` to ``true``.
+
+      - **Atlas Trigger**: Setting ``preferences.isActive`` to ``true``
+        starts the database trigger on the ``customers`` collection.
+        The trigger copies the default rules from
+        ``seedLoyaltyConfiguration`` into a new ``loyaltyConfiguration``
+        document and adds the ``sessionId`` and start time. Every
+        session gets its own tiers and campaigns, so edits never affect
+        other sessions.
+
+      - **Change Streams**: The application service opens the customer
+        change stream and keeps it open for the entire session.
+
+      - **Flexible document model**: One customer document stores the
+        profile, session fields, and loyalty state together. A single
+        read renders the customer's loyalty view.
+
+      - **Browser application**: Shows the customer's loyalty status,
+        including the coin balance, current tier, spend required for the
+        next tier, and order count. A banner displays the active
+        campaign. The browser application also shows product
+        recommendations based on the customer's purchase history and
+        tier progress.
+
+   .. step:: Customer previews the order.
+
+      During checkout, the customer reviews the price breakdown, the
+      coins earned, and the projected tier before placing the order.
+
+      - **Application service**: Runs a read-only calculation without
+        writing any data. It reads the customer, the session's loyalty
+        rules, and the product prices. It then returns the price
+        breakdown, the coins earned, and the projected tier. The final
+        order uses the same calculation, so the customer sees exactly
+        what the order commits.
+
+   .. step:: Customer places the order.
+
+      The customer places the order at checkout.
+
+      - **Application service**: Generates the order ID and transaction
+        ID from a counter document. An atomic ``$inc`` on the counter
+        guarantees each ID is unique. The application service then
+        inserts the order with the status ``authorizing``.
+
+      - **Flexible document model**: An order is one document, so this
+        insert is atomic. One document stores line items, the price
+        breakdown, coins applied, coins earned, and the status history
+        together. Purchases and redemptions share the same shape, and a
+        ``purchaseType`` field distinguishes them. You can add new
+        fields without a schema migration.
+
+   .. step:: Customer pays for the order.
+
+      The customer pays with coins, a card, or both.
+
+      - **Application service**: Calls the payment step outside any
+        database transaction. A transaction must never stay open while
+        it waits on an external processor. The application service
+        skips the call when coins cover the full amount. It then inserts
+        a transaction document with the outcome (``completed`` or
+        ``failed``) and a ``tenders`` array. A declined payment stops
+        here.
+
+      - **Multi-document transactions**: For an approved payment, one
+        transaction inserts the ledger entries (``earn``, ``redeem``,
+        and ``tier-change``) into ``loyaltyHistory``. The transaction
+        also updates the customer's coin balance, tier, cumulative
+        spend, and order count. Both writes commit together or not at
+        all.
+
+      - **Application service**: Sets the order status to ``placed``. A
+        timer then advances it to ``delivered``.
+
+   .. step:: Customer redeems rewards.
+
+      The customer sees the updated balance and redeems coins on a later
+      purchase.
+
+      - **Change Streams**: Two streams push live updates to the browser
+        application. The customer stream opens in step 1. It emits the
+        new balance, tier, and profile after the step 4 commit. The
+        order stream powers live order tracking and emits each order
+        status change. The confirmation page displays the reward card
+        once the status moves past ``placed``. Both streams emit only
+        committed changes, so the customer never sees a balance that a
+        rollback undoes.
+
+      - **Aggregation pipeline**: Matches products with the
+        ``isRedeemEligible`` flag and converts prices to coins at the
+        customer's tier rate. It returns the smallest cash gap first,
+        capped at $25. The browser application shows these products as
+        product recommendations, so the customer can redeem them at
+        little or no cost.
+
+      - **Multi-document transactions**: Redeeming follows the same
+        path as a purchase (steps 2 to 4). The coin deduction commits in
+        the same transaction as its ledger entry.
+
+   .. step:: Customer ends the session.
+
+      The customer logs out.
+
+      - **Application service**: Resets the customer, clears the
+        ``sessionId``, and sets ``preferences.isActive`` to ``false``.
+
+      - **Atlas Trigger**: Setting ``preferences.isActive`` to ``false``
+        starts the same trigger that runs in step 1. The trigger deletes
+        the ``session``, ``loyaltyConfiguration``, ``orders``,
+        ``transactions``, and ``loyaltyHistory`` documents. Permanent
+        seeded history has no ``sessionId``, so it remains intact. The
+        next customer starts from a clean state.
+
+      - **Scheduled Atlas Trigger**: If the customer never logs out, a
+        scheduled trigger finds sessions open for 8 hours or longer. It
+        runs the same customer reset and cleanup as the logout API.
+
+Change Loyalty Rules in Real Time
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An administrator can change the campaign or tier values while a customer
+uses the browser application, without requiring a page refresh:
+
+1. The application service updates the session's
+   ``loyaltyConfiguration`` document. Only one campaign stays active.
+
+#. The browser application stores the response, so the banner and
+   checkout preview use the new rules immediately.
+
+#. If a tier value changed, the application service recalculates the
+   customer's tier. The customer change stream pushes the updated tier
+   to the browser application.
+
+The next order uses the new rules. A rule change is a data update, not a
+release.
+
+Scale the Pattern With Change Streams
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In this demo, one administrator changes the rules for one session, so
+the save response is enough. In production, a campaign applies to every
+customer. Marketing switches on a 2x weekend once, and every open
+browser application must display the new banner and earn rate.
+
+A change stream on the configuration collection pushes each committed
+change to every open browser application without polling or a separate
+message broker. This pattern provides the following benefits:
+
+- **Instant reach**: Every customer sees the change as soon as it
+  commits.
+
+- **Any source**: The stream emits an event for a change from the
+  administrator UI, a script, or another tool.
+
+- **Built to scale**: One stream per application service instance serves
+  every connected browser application, and a ``$match`` filter keeps
+  only relevant events. Change Streams run across sharded clusters with
+  ordered events and resume from a saved resume token after a disconnect
+  within the oplog window.
+
+Data Model Approach
+-------------------
+
+Keep data that changes together in one document, and give data that
+grows without bound its own collection. Collections link through IDs, so
+reads don't need a join.
+
+The solution uses the following main collections:
+
+- ``customers``: Stores a complete view of the customer, including a
+  ready-to-read loyalty summary that supports heavy read operations.
+  Rendering a customer's loyalty details takes one read without
+  ``$lookup`` operations.
+
+- ``products``: Stores the product catalog with price, category, rating,
+  key-value attributes, and a redemption eligibility flag.
+
+- ``orders``: Stores one document per order with line items, price
+  breakdown, coins applied and earned, and the status history.
+
+- ``transactions``: Stores the payment document for an order. Each
+  transaction includes a ``tenders`` array so a customer can pay for an
+  order with coins and a card. It also records failed and approved
+  payments. Failed attempts stay on record for audit and decline
+  analytics.
+
+- ``loyaltyHistory``: Stores the append-only ledger of loyalty events.
+  Every balance change has an entry in this collection, which powers the
+  "Loyalty History" page.
+
+- ``loyaltyConfiguration``: Stores the tiers, earning rates, and
+  promotional campaigns. It serves as the rulebook that the order engine
+  reads on every purchase. Each demo session gets its own copy so an
+  administrator can change rules without affecting other sessions.
+
+Collections link through IDs:
+
+- ``customerId`` links a customer to orders, transactions, and ledger
+  entries.
+
+- ``orderId`` and ``transactionId`` link an order to its payment and
+  ledger entries.
+
+- ``sessionId`` links a demo session to its customer and loyalty
+  configuration.
+
+- ``productId`` links order items to the catalog. Orders copy the name,
+  price, and image at purchase time, so past orders stay accurate when
+  the catalog changes.
+
+Customers: A Complete View With Fast Loyalty Reads
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The customer document stores everything that the browser application
+needs to show about a member. One read renders the profile, the coin
+balance, and the tier progress bar.
+
+.. code-block:: json
+
+   {
+     "_id": "ObjectId",
+     "customerId": "C-1001",
+     "profile": {
+       "firstName": "Alex",
+       "lastName": "Morgan",
+       "email": "alex.morgan@example.com",
+       "gender": "female"
+     },
+     "interests": ["Electronics", "Home"],
+     "paymentDetails": {
+       "cardType": "visa",
+       "last4": "4242",
+       "expiry": "09/29"
+     },
+     "preferences": { "isActive": true },
+     "loyaltyDetails": {
+       "coinBalance": 1250,
+       "activeTier": "silver",
+       "nextTier": "gold",
+       "tierActivatedAt": "ISODate",
+       "cumulativeSpendDollars": 640.5,
+       "ordersCount": 7,
+       "latestLoyaltyHistory": [
+         {
+           "historyId": "LH-MS-100042-EARN",
+           "type": "earn",
+           "coins": 180,
+           "coinBalance": 1250,
+           "orderId": "MS-100042",
+           "createdAt": "ISODate"
+         }
+       ]
+     }
+   }
+
+The following patterns shape this document:
+
+1. **Embedding pattern** (data that is accessed together is stored
+   together): The customer document stores the balance, tier, next tier,
+   and cumulative spend in a ``loyaltyDetails`` embedded document. One
+   read renders the profile and the tier progress bar. The structure can
+   evolve per customer without a schema migration.
+
+#. **Computed pattern** (store totals ahead of time): Each order updates
+   ``coinBalance``, ``cumulativeSpendDollars``, and ``ordersCount``, so
+   reads require no calculation.
+
+#. **Subset pattern** (keep the latest ledger entries with the
+   customer): ``latestLoyaltyHistory`` stores the last three entries,
+   capped with ``$push`` and ``$slice: -3``. The recent activity view
+   reads from this one document, while the full history stays in
+   ``loyaltyHistory``. This pattern prevents an unbounded array
+   anti-pattern.
+
+loyaltyHistory: An Append-Only Ledger for Audit
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ledger records every coin movement. Entries are never updated or
+deleted; each new event is a new document.
+
+Every entry shares a common envelope:
+
+.. code-block:: json
+
+   {
+     "historyId": "LH-MS-100137-EARN",
+     "customerId": "CUST-10007",
+     "orderId": "MS-100137",
+     "transactionId": "TXN-90137",
+     "type": "earn",
+     "coins": 367,
+     "coinBalance": 428,
+     "createdAt": "2026-09-30T18:48:29Z"
+   }
+
+The **polymorphic pattern** enables each event type to vary in its
+schema, so redeem, earned, and tier change entries can coexist in the
+same collection.
+
+.. code-block:: javascript
+
+   // redeem: same fields, different type
+   { "type": "redeem", "coins": 170, "coinBalance": 74 }
+
+   // tier-change: no coins moved, three extra fields
+   {
+     "type": "tier-change",
+     "coins": null,
+     "coinBalance": 20017,
+     "tierKey": "diamond",
+     "previousTier": "platinum",
+     "activatedAt": "2026-10-01T02:39:08Z"
+   }
+
+Tier changes add ``tierKey``, ``previousTier``, and ``activatedAt``. A
+new event type, such as expiry or bonus coins, uses a new document
+structure. This model requires no sparse columns or schema changes.
+
+The ledger grows without limit, so it stays out of the customer
+document. The **Subset Pattern** keeps the latest entries close for fast
+reads.
+
+loyaltyConfiguration: Rules Stored as Data
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Tiers and campaigns are documents, not code. This collection stores the
+rules that drive every order in one place, so teams can update them
+without a deployment.
+
+.. code-block:: json
+
+   {
+     "sessionId": "7b2d6f10-c4cd-4385-809d-b1d388b02105",
+     "rewardDetails": [
+       { "tierKey": "bronze", "tierName": "bronze", "tierThreshold": 3,    "currencyValueForDollar": 30 },
+       { "tierKey": "silver", "tierName": "silver", "tierThreshold": 1000, "currencyValueForDollar": 25 }
+     ],
+     "campaign": [
+       { "promoId": "PROMO-SUMMER", "promoName": "Summer Rewards Bonus", "banner": "Summer Rewards Bonus Sale is Here", "isActive": true, "multiplier": 2 },
+       { "promoId": "PROMO-BLACK-FRIDAY", "promoName": "Black Friday Fever", "banner": "Black Friday Fever. Hurry up!!!", "isActive": false, "multiplier": 3 }
+     ]
+   }
+
+When an administrator enables a campaign, the next order uses the new
+multiplier. This approach requires no deployment or schema migration.
+
+.. note::
+
+   For demo purposes, an Atlas Trigger creates a copy of the
+   configuration when a demo session starts. One administrator's edits
+   don't affect the experience of another session.
+
+Orders: Past Purchases Stay Accurate
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use the **Extended Reference Pattern** to copy the product fields that
+the order needs. Each order item keeps the ``productId`` and a copy of
+the product's name, price, and image from purchase time. Order history
+needs no join to products, and later catalog changes do not rewrite past
+orders. The order also stores the coins applied, coins earned, and price
+breakdown, so later rule changes do not rewrite history.
+
+.. code-block:: javascript
+
+   {
+     "orderId": "MS-100492",
+     "items": [
+       {
+         "productId": "30005108",
+         "name": "Dry Pet Food - For Adult Dogs, Chicken & Vegetables",
+         "imageUrl": "https://.../685bfe2b3d832cf7e16145d2.jpg",
+         "quantity": 1,
+         "unitPrice": 30.61,
+         "lineTotal": 30.61
+       }
+     ],
+     // ...
+   }
+
+Products: One Collection for Different Characteristics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``products`` collection uses the **Attribute Pattern** to describe
+products with key-value attributes. Each product carries an array of
+``k``, ``v``, and optional ``u`` entries, such as ``size``, a
+``weightRange`` with a unit, or ``feature`` entries.
+
+.. code-block:: javascript
+
+   {
+     _id: ObjectId('6a91b0dbdc8da19f471607de'),
+     productId: '40131171',
+     name: 'Premium Care Diaper Pants',
+     attributes: [
+       { k: 'size', v: 'XL' },
+       { k: 'weightRange', v: '12-17', u: 'kg' },
+       { k: 'feature', v: 'Lotion with Aloe Vera' },
+       { k: 'feature', v: 'Wetness Indicator' }
+     ],
+     // ...
+   }
+
+Products with different characteristics share one collection, and a new
+attribute requires no schema change.
+
+Build the Solution
+------------------
+
+Run the instant loyalty solution in your own environment.
+
+Prerequisites
+~~~~~~~~~~~~~
+
+Before you begin, complete the following prerequisites:
+
+- Create a :ref:`{+service-full+} account <atlas-register-account>` and
+  deploy an ``M10`` or larger cluster.
+
+- Create a :ref:`database user <add-mongodb-users>` with read and write
+  permissions.
+
+- Add your IP address to the project :ref:`IP access list
+  <access-list>`.
+
+- Install `Node.js <https://nodejs.org/en/download>`__ version 22 or later.
+
+- Install `Git <https://git-scm.com/downloads>`__.
+
+- Install the :ref:`MongoDB Database Tools <dbtools_installation>` to
+  use ``mongorestore``.
+
+- Install :ref:`mongosh <mdb-shell-install>` to set up the database.
+
+- Optional: Install Docker to build images from ``Dockerfile.backend``
+  and ``Dockerfile.frontend``.
+
+Procedure
+~~~~~~~~~
+
+.. procedure::
+   :style: normal
+
+   .. step:: Configure and Seed the Database.
+
+      Clone the repository by running the following command:
+
+      .. code-block:: shell
+
+         git clone https://github.com/mongodb-industry-solutions/retail-instant-loyalty.git
+         cd retail-instant-loyalty
+
+      Log in to MongoDB Atlas and create a database named
+      ``retail_leafy_loyalty`` in your Atlas cluster. If you prefer a
+      different name, update the ``DATABASE_NAME`` variable in your
+      backend ``.env`` file.
+
+      From the repository root, restore the sample data into your
+      cluster:
+
+      .. code-block:: shell
+
+         mongorestore \
+           --uri "mongodb+srv://<user>:<password>@<your-cluster>.mongodb.net" \
+           --db retail_leafy_loyalty \
+           docs/setup/collections
+
+      The ``mongorestore`` command automatically populates the database
+      with the sample data inside the `collections
+      <https://github.com/mongodb-industry-solutions/retail-instant-loyalty/tree/main/docs/setup/collections>`__
+      folder.
+
+      .. note::
+
+         The ``mongorestore`` command recreates all standard secondary
+         indexes, so you don't need to restore them manually. See the
+         `Indexes documentation
+         <https://github.com/mongodb-industry-solutions/retail-instant-loyalty/blob/main/docs/setup/indexes/README.md>`__
+         in the repository for details on each index. Manual index
+         restoration isn't required because the solution doesn't use
+         Atlas Search or Atlas Vector Search indexes, which
+         ``mongorestore`` doesn't restore and which you must recreate
+         separately.
+
+   .. step:: Configure Environment Variables.
+
+      Copy the sample `backend/.env.example
+      <https://github.com/mongodb-industry-solutions/retail-instant-loyalty/blob/main/backend/.env.example>`__
+      file to a new ``.env`` file in the same directory and replace the
+      placeholder values with your configuration details:
+
+      - `Retrieve the connection string
+        <https://www.mongodb.com/docs/manual/reference/connection-string/?deployment-type=atlas&interface-atlas-only=atlas-ui#find-your-mongodb-atlas-connection-string-1>`__
+        from MongoDB Atlas to assign it to ``MONGODB_URI``.
+
+      - Use the database name that you set in step 1 to assign it to
+        ``DATABASE_NAME``.
+
+      - Set ``PORT`` to ``8000``. If you use a different port, update
+        the ``BACKEND_URL`` environment setting in the frontend ``.env``
+        file.
+
+      Copy the sample `frontend/.env.example
+      <https://github.com/mongodb-industry-solutions/retail-instant-loyalty/blob/main/frontend/.env.example>`__
+      to a new ``.env`` file in the same directory. Replace the
+      placeholder values with your configuration details.
+
+   .. step:: Run the application.
+
+      To launch the application by using Docker Compose, run the
+      following command from the root directory:
+
+      .. code-block:: shell
+
+         docker compose up
+
+      To run the services manually, first install the backend
+      dependencies and start the backend:
+
+      .. code-block:: shell
+
+         cd backend
+         npm install
+         npm run dev
+
+      Then, in a separate terminal, install the frontend dependencies
+      and start the frontend:
+
+      .. code-block:: shell
+
+         cd frontend
+         npm install
+         npm run dev
+
+      Open ``http://localhost:8080`` in your browser. See the `user
+      guide
+      <https://github.com/mongodb-industry-solutions/retail-instant-loyalty/tree/main/docs/user-guide>`__
+      to navigate the demo.
+
+Key Learnings
+-------------
+
+Reward customers at checkout. Compute and commit loyalty updates
+alongside order processing to reflect accurate balances instantly:
+
+- **Instant rewards turn a purchase into the next reason to buy**:
+  MongoDB records the order and updates the balance in the same request.
+  Customers see what they earned the moment they pay, without batch
+  delays.
+
+- **An ODL makes loyalty a live experience**: One Atlas cluster stores
+  customer profiles, orders, the loyalty ledger, and rules. The
+  flexible document model represents each entity in the structure it
+  requires, and multi-document ACID transactions keep the balance and
+  its ledger consistent.
+
+- **Change Streams and Atlas Triggers replace custom integration code**:
+  Change Streams push committed changes to the customer's screen without
+  polling or a separate message broker. Atlas Triggers manage each
+  session's data inside Atlas.
+
+- **Tiers and campaigns as data keep the loyalty program flexible**:
+  Tiers and campaigns are documents, so marketing updates a multiplier
+  without a release. The next order uses the updated multiplier.
+
+Authors
+-------
+
+- Abhinav Singh, MongoDB
+- Angie Guemes, MongoDB
+- Rodrigo Leal, MongoDB
+- Daniel Jamir, MongoDB
+
+Learn More
+----------
+
+- `MongoDB for Retail Innovation
+  <https://www.mongodb.com/solutions/industries/retail>`__
+
+- `How Real-Time Rewards Drive 2.5x Higher Customer Spend
+  <https://www.mongodb.com/company/blog/innovation/how-real-time-rewards-drive-2-5x-higher-customer-spend>`__
