@@ -2140,7 +2140,7 @@ metrics
          },
          updateLookup: {
             enrichBatchesStarted: Long("<num>"),
-            sbe: {
+            aggregation: {
                found: Long("<num>"),
                latencyMicros: {
                   <histogram buckets>,
@@ -2150,6 +2150,15 @@ metrics
                notHandled: Long("<num>")
             },
             express: {
+               found: Long("<num>"),
+               latencyMicros: {
+                  <histogram buckets>,
+                  totalCount: Long("<num>")
+               },
+               notFound: Long("<num>"),
+               notHandled: Long("<num>")
+            },
+            sbe: {
                found: Long("<num>"),
                latencyMicros: {
                   <histogram buckets>,
@@ -3100,51 +3109,61 @@ metrics
 
    .. versionadded:: 9.0.4
 
-.. serverstatus:: metrics.changeStreams.updateLookup.sbe
+.. serverstatus:: metrics.changeStreams.updateLookup.aggregation
 
-   A document that reports metrics for ``updateLookup`` lookups handled
-   by the slot-based execution engine (SBE). Change streams on a single
-   collection use SBE for lookups when the optimized ``updateLookup``
-   behavior is enabled. If SBE can't handle a lookup, the server
-   handles the lookup with the aggregation executor instead.
+   A document that reports metrics for ``updateLookup`` operations that
+   the aggregation executor handles. The aggregation executor performs a
+   targeted read that matches the document key, and can perform any
+   lookup.
 
-   Compare these values with the metrics for the other executors to see
-   how lookups are distributed across engines.
+   When the optimized ``updateLookup`` behavior is disabled, the
+   aggregation executor handles every lookup. When the optimized
+   behavior is enabled, the aggregation executor handles only the
+   lookups that |sbe-short| or Express can't handle. On a replica set,
+   |sbe-short| and Express are expected to handle every lookup. On a
+   sharded cluster, some lookups can still reach the aggregation executor.
 
-   .. versionadded:: 9.0
-
-.. serverstatus:: metrics.changeStreams.updateLookup.sbe.found
-
-   The number of SBE lookups that found the document.
-
-   .. versionadded:: 9.0
-
-.. serverstatus:: metrics.changeStreams.updateLookup.sbe.notFound
-
-   The number of SBE lookups that ran and didn't find the document.
+   While the optimized behavior is enabled, a consistently high share
+   of lookups handled by the aggregation executor indicates that |sbe-short|
+   and Express can't handle those lookups.
 
    .. versionadded:: 9.0
 
-.. serverstatus:: metrics.changeStreams.updateLookup.sbe.notHandled
+.. serverstatus:: metrics.changeStreams.updateLookup.aggregation.found
 
-   The number of lookups that SBE declined to handle. SBE declines a
-   lookup when it can't guarantee a correct result, for example when
-   the ``_id`` value has an unsupported shape. A declined lookup isn't
-   an error. The server handles the lookup with the aggregation
-   executor instead.
+   The number of ``updateLookup`` operations that the aggregation executor
+   performed and returned a document.
 
    .. versionadded:: 9.0
 
-.. serverstatus:: metrics.changeStreams.updateLookup.sbe.latencyMicros
+.. serverstatus:: metrics.changeStreams.updateLookup.aggregation.notFound
 
-   A histogram of the time, in microseconds, that SBE lookups took. The
-   histogram records only lookups that SBE ran, so it excludes
-   lookups counted in
-   :serverstatus:`metrics.changeStreams.updateLookup.sbe.notHandled`.
+   The number of ``updateLookup`` operations that the
+   aggregation executor performed and did not return a document.
 
-   The latency covers the entire lookup, including any routing refresh
-   and retry that follows a stale shard configuration, not only the
-   final index lookup.
+   For example, this counter increments when a document is deleted
+   after an update, but before the lookup runs. Lookups on a dropped
+   collection or database also increment this counter.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.aggregation.notHandled
+
+   The number of ``updateLookup`` operations that the aggregation
+   executor declined. Because the aggregation executor is the final
+   fallback, it doesn't decline lookups, and this value remains at 0.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.aggregation.latencyMicros
+
+   A histogram of the time, in microseconds, that each ``updateLookup``
+   operation takes when run on the aggregation executor.
+
+   The histogram only includes lookups that increment
+   :serverstatus:`metrics.changeStreams.updateLookup.aggregation.found`
+   or
+   :serverstatus:`metrics.changeStreams.updateLookup.aggregation.notFound`.
 
    .. versionadded:: 9.0
 
@@ -3190,6 +3209,54 @@ metrics
    the lookups that
    :serverstatus:`metrics.changeStreams.updateLookup.express.notHandled`
    counts.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.sbe
+
+   A document that reports metrics for ``updateLookup`` operations handled
+   by the |sbe| (|sbe-short|). When the optimized ``updateLookup``
+   behavior is enabled, change streams on a single collection use
+   |sbe-short| for lookups. If SBE can't handle a lookup, the server
+   handles the lookup with the aggregation executor instead.
+
+   Compare these values with the metrics for the other executors to see
+   how lookups are distributed across engines.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.sbe.found
+
+   The number of |sbe-short| lookups that found the document.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.sbe.notFound
+
+   The number of |sbe-short| lookups that ran and didn't find the document.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.sbe.notHandled
+
+   The number of lookups that |sbe-short| declined to handle. |sbe-short|
+   declines a lookup if it can't guarantee a correct result. For example, 
+   |sbe-short| declines a lookup if the ``_id`` value has an unsupported shape.
+   A declined lookup doesn't indicate an error. The server handles the lookup
+   with the aggregation executor instead.
+
+   .. versionadded:: 9.0
+
+.. serverstatus:: metrics.changeStreams.updateLookup.sbe.latencyMicros
+
+   A histogram of the time, in microseconds, that |sbe-short| lookups took. The
+   histogram records only lookups that |sbe-short| ran, so it excludes
+   lookups counted in
+   :serverstatus:`metrics.changeStreams.updateLookup.sbe.notHandled`.
+
+   The latency covers the entire lookup, including any routing refresh
+   and retry that follows a stale shard configuration, not only the
+   final index lookup.
 
    .. versionadded:: 9.0
 
