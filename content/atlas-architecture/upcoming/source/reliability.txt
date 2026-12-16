@@ -70,9 +70,65 @@ configurable frequency, point-in-time recovery, and multi-region
 distribution. These require manual intervention to restore but protect
 against data integrity issues that replicate across all nodes.
 
+**Intelligent Workload Management - Automatic Overload Protection**
+
+High availability and disaster recovery address infrastructure failures
+and data loss. Intelligent Workload Management (IWM) addresses a third
+failure mode: overload, which occurs when a cluster receives more
+operations than its resources can process. {+service+} applies IWM to
+all {+Dedicated-clusters+} running MongoDB 9.0 or later. IWM monitors
+workload and resource pressure in real time and applies safeguards that
+keep the cluster responsive until auto-scaling or your own remediation
+takes effect. IWM includes the following protections:
+
+- **Always-on protections** queue, slow, and prioritize operations so
+  that they don't overwhelm the cluster. These protections include:
+  
+  - Ingress queueing
+  - Execution control prioritization
+  - Cache eviction and memory tuning
+  - Connection rate limiting
+  - Write-blocking
+
+  You can't disable these protections.
+- **Load Shedding** rejects incoming operations during sustained
+  overload after the always-on protections can't relieve enough
+  pressure. This protection is optional. {+service+} returns an
+  overload error for each operation that it rejects.
+
+Execution control prioritization changes the latency profile of mixed
+workloads. During overload, {+service+} favors short-running reads and
+writes, so long-running queries and background tasks take longer
+regardless of their business importance. Plan for this behavior when
+you run analytics or bulk operations alongside transactional traffic.
+
+{+service+} applies a subset of these protections to each cluster based
+on the cluster's tier, topology, MongoDB version, and Load Shedding
+configuration. To learn which protections apply to your cluster and how
+to configure Load Shedding, see :ref:`intelligent-workload-management`.
+
+Size your clusters and configure :ref:`auto-scaling <cluster-autoscaling>`
+for your expected workload, and rely on IWM to absorb the spikes that
+exceed that workload. IWM cannot substitute for capacity planning.
+If you enable Load Shedding, confirm that your application handles
+the resulting overload errors with bounded retries, exponential
+backoff, and jitter. To learn more about these
+errors and the client library versions that recognize them, see
+:ref:`atlas-overload-errors`. To test how your application responds
+before you enable Load Shedding in production, see
+:ref:`test-load-shedding`.
+
+{+service+} enables IWM alerts by default on these clusters and manages
+their conditions and thresholds, so no setup is required. Confirm that
+the correct recipients receive these notifications, and review the
+:ref:`Operation Rate Limiting <metrics-operation-rate-limiting>` and
+:ref:`Connection Rate Limiting <metrics-connection-rate-limiting>`
+metrics to see when protections engage. To learn about each alert, see
+:ref:`alert-conditions-iwm`.
+
 **Your Comprehensive Plan**
 
-Combine both approaches in a business continuity plan that documents
+Combine these approaches in a business continuity plan that documents
 your recovery objectives, deployment architecture, backup strategy,
 testing procedures, and response plans for different failure scenarios.
 
