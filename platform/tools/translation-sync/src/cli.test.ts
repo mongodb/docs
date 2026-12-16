@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, parseArgs, parseExclude, parseScopes, syncOptions, validateScope } from './cli.js';
+import { main, parseArgs, parseExclude, parseScopes, syncOptions, tocOptions, validateScope } from './cli.js';
 import { TOC_PATH } from './toc.js';
 
 describe('parseArgs', () => {
@@ -192,18 +192,8 @@ describe('main sync', () => {
     expect(stderr).toBe('');
   });
 
-  it('prints a toc line when the source has a TOC', async () => {
-    const { code, stdout } = await runCli(TOC);
-    expect(code).toBe(0);
-    expect(stdout).toMatch(/^toc: translated=1 reused=0 removed=0 failed=0$/m);
-  });
-
-  it('omits the toc line when the source has no TOC', async () => {
-    expect((await runCli()).stdout).not.toMatch(/^toc:/m);
-  });
-
   it('prints a usage line when the run recorded usage', async () => {
-    const { code, stdout } = await runCli(TOC);
+    const { code, stdout } = await runCli();
     expect(code).toBe(0);
     expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
   });
@@ -229,11 +219,94 @@ describe('main sync', () => {
     expect(await run(['--exclude', ''])).toMatch(/^translated=2 /m);
   });
 
-  it('counts a TOC failure in the content summary, prints a TOC FAIL line, and exits 1', async () => {
-    const { code, stdout, stderr } = await runCli('{}');
+  it('leaves the TOC alone even when the source has one', async () => {
+    const { code, stdout } = await runCli(TOC);
+    expect(code).toBe(0);
+    expect(stdout).not.toMatch(/^toc:/m);
+  });
+});
+
+describe('tocOptions', () => {
+  const base = { source: '/src', target: '/dst' };
+
+  it('defaults to the Spanish locale, incremental mode and a real run', () => {
+    expect(tocOptions(base)).toEqual({
+      sourceRoot: '/src',
+      targetRoot: '/dst',
+      locale: 'es',
+      mode: 'incremental',
+      dryRun: false,
+    });
+  });
+
+  it('takes the locale, mode, backend, model and dry run', () => {
+    expect(
+      tocOptions({ ...base, locale: 'ja-jp', mode: 'full', backend: 'stub', model: 'm', 'dry-run': true }),
+    ).toMatchObject({ locale: 'ja-jp', mode: 'full', backend: 'stub', model: 'm', dryRun: true });
+  });
+
+  it('rejects a bad mode or backend', () => {
+    expect(() => tocOptions({ ...base, mode: 'sometimes' })).toThrow(/--mode must be incremental or full/);
+    expect(() => tocOptions({ ...base, backend: 'nope' })).toThrow(/--backend must be one of/);
+  });
+});
+
+describe('main toc', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function runCli(
+    toc: string | undefined,
+    extra: string[] = [],
+  ): Promise<{ code: number; stdout: string; stderr: string; target: string }> {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-toc-'));
+    const source = path.join(base, 'source');
+    const target = path.join(base, 'target');
+    fs.mkdirSync(path.join(source, 'content-mdx/voyageai'), { recursive: true });
+    fs.writeFileSync(path.join(source, 'content-mdx/voyageai/index.mdx'), '# Hello');
+    if (toc !== undefined) {
+      fs.mkdirSync(path.join(source, 'table-of-contents'), { recursive: true });
+      fs.writeFileSync(path.join(source, TOC_PATH), toc);
+    }
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const code = await main(['toc', '--source', source, '--target', target, '--backend', 'stub', ...extra]);
+    const text = (spy: typeof stdout) => spy.mock.calls.map(([chunk]) => String(chunk)).join('');
+    return { code, stdout: text(stdout), stderr: text(stderr), target };
+  }
+
+  it('translates the TOC and prints the toc and usage lines', async () => {
+    const { code, stdout, stderr, target } = await runCli(JSON.stringify([{ label: 'Get Started' }, { label: 'find' }]));
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/^toc: translated=1 reused=0 removed=0 failed=0$/m);
+    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
+    expect(stdout).not.toMatch(/^translated=/m);
+    expect(stderr).toBe('');
+    expect(fs.existsSync(path.join(target, TOC_PATH))).toBe(true);
+    expect(fs.existsSync(path.join(target, 'content-mdx'))).toBe(false);
+  });
+
+  it('says so when the source has no TOC', async () => {
+    const { code, stdout } = await runCli(undefined);
+    expect(code).toBe(0);
+    expect(stdout).toBe(`toc: skipped (the source has no ${TOC_PATH})\n`);
+  });
+
+  it('writes nothing on a dry run', async () => {
+    const { code, target } = await runCli(JSON.stringify([{ label: 'Get Started' }]), ['--dry-run']);
+    expect(code).toBe(0);
+    expect(fs.existsSync(path.join(target, TOC_PATH))).toBe(false);
+  });
+
+  it('prints a FAIL line and exits 1 for an unreadable TOC', async () => {
+    const { code, stderr } = await runCli('{}');
     expect(code).toBe(1);
-    expect(stdout).toMatch(/^translated=1 copied=1 removed=1 failed=1$/m);
     expect(stderr).toBe(`FAIL ${TOC_PATH}: ${TOC_PATH} must be a JSON array of TOC items\n`);
+  });
+
+  it('requires --source and --target', async () => {
+    await expect(main(['toc', '--source', '/src'])).rejects.toThrow(/--source and --target are required/);
   });
 });
 
@@ -288,6 +361,21 @@ describe('main merge-manifest', () => {
       'content-mdx/b/i.mdx',
       'content-mdx/c/i.mdx',
     ]);
+  });
+
+  it('skips a shard whose manifest has no changes and says so', async () => {
+    const base = manifest({ 'content-mdx/c/i.mdx': entry('c1') });
+    const finished = {
+      ...manifest({ 'content-mdx/c/i.mdx': entry('c1'), 'content-mdx/a/i.mdx': entry('a1') }),
+      sourceCommit: 'def',
+    };
+    const { target, shardFiles } = setup(base, [finished, base]);
+    const { code, stdout } = await run(['--target', target, '--locale', 'es', '--shards', shardFiles.join(',')]);
+    expect(code).toBe(0);
+    expect(stdout).toBe('merged shards=2 added=1 changed=0 removed=0 unchanged=1\n');
+    const merged = JSON.parse(fs.readFileSync(path.join(target, 'translation-manifest.json'), 'utf8'));
+    expect(merged.sourceCommit).toBe('def');
+    expect(Object.keys(merged.files).sort()).toEqual(['content-mdx/a/i.mdx', 'content-mdx/c/i.mdx']);
   });
 
   it('creates the target manifest when the locale repo has none yet', async () => {

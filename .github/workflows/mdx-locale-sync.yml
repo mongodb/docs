@@ -1,7 +1,11 @@
 name: Sync MDX to a locale repo
 
 # Mirrors docs-mdx-en-us into a per-locale repo, translating only files that
-# changed since the last run. Operator notes: .github/scripts/README.md.
+# changed since the last run. `plan` checks the scope list and splits any scope
+# too big for one job into shards, `translate` runs the shards in parallel and
+# uploads what each one changed, `toc` translates the table of contents once
+# beside them, and `publish` applies every upload and makes one commit and push.
+# Operator notes: .github/scripts/README.md.
 
 on:
   workflow_dispatch:
@@ -11,9 +15,13 @@ on:
         type: string
         default: es
       scope:
-        description: 'Content paths under content-mdx/, comma-separated (blank = all)'
+        description: 'Content paths under content-mdx/, comma-separated. dir/* = only the files directly in dir.'
         type: string
         default: voyageai
+      exclude:
+        description: 'Directory names to skip under each docset, comma-separated (blank = skip none)'
+        type: string
+        default: upcoming
       mode:
         description: 'incremental (changed files only) or full (every file in scope)'
         type: choice
@@ -21,6 +29,10 @@ on:
           - incremental
           - full
         default: incremental
+      max_parallel:
+        description: 'Shards to run at once (1-20)'
+        type: string
+        default: '10'
       dry_run:
         description: 'Translate but write nothing'
         type: boolean
@@ -47,17 +59,29 @@ env:
   SOURCE_REPO_NAME: docs-mdx-en-us
   PNPM_VERSION: '10.27.0'
 
+# One run per locale at a time, so two runs never write the same manifest. A
+# dry run gets its own group so it cannot cancel a queued real run, and a pull
+# request run gets its own so it never waits behind a real one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('mdx-locale-sync-pr-{0}', github.ref) || format('mdx-locale-sync-{0}{1}', inputs.locale || 'es', inputs.dry_run == true && '-dry-run' || '') }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  sync:
+  plan:
+    name: Plan shards
     # When workflow_run is enabled, append:
     #   && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     if: github.repository == '10gen/docs-mongodb-internal' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: Copy To Public
-    timeout-minutes: 360
-    concurrency:
-      group: mdx-locale-sync-${{ inputs.locale || 'es' }}
-      cancel-in-progress: false
+    outputs:
+      matrix: ${{ steps.shards.outputs.matrix }}
+      shard_count: ${{ steps.shards.outputs.shard_count }}
+      source_sha: ${{ steps.source.outputs.sha }}
+      target_sha: ${{ steps.pin_target.outputs.sha }}
+      tool_sha: ${{ steps.tool.outputs.sha }}
+      target_repo: ${{ steps.target.outputs.repo }}
+      target_repo_name: ${{ steps.target.outputs.repo_name }}
     steps:
       # DOP-* branches pass the environment's protected-branch rule so they can
       # dry run, which also lets GitHub start a real run from them. A branch can
@@ -73,11 +97,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Every job resets to this one commit of main, so a run that takes hours
+      # does not mix CLI versions if main moves.
       - name: Reset to tip of main
+        id: tool
         run: |
           set -euo pipefail
           git fetch origin main
-          git reset --hard origin/main
+          sha="$(git rev-parse origin/main)"
+          git reset --hard "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -108,7 +137,7 @@ jobs:
           set -euo pipefail
           REPO="$(pnpm exec tsx src/cli.ts resolve-target --locale "$LOCALE")"
           echo "repo=$REPO" >> "$GITHUB_OUTPUT"
-          # repositories: takes the bare name; the clone URLs below use owner/name.
+          # repositories: takes the bare name; the clone URLs use owner/name.
           echo "repo_name=${REPO##*/}" >> "$GITHUB_OUTPUT"
 
       - name: Mint installation token
@@ -120,33 +149,326 @@ jobs:
           owner: 10gen
           repositories: ${{ env.SOURCE_REPO_NAME }},${{ steps.target.outputs.repo_name }}
 
-      - name: Clone source and target
+      # The shards fetch this exact commit, so they all translate the same
+      # source even if the English mirror moves while the run is going.
+      - name: Clone source
+        id: source
         env:
           TOKEN: ${{ steps.token.outputs.token }}
         run: |
           set -euo pipefail
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${SOURCE_REPO}.git" "$RUNNER_TEMP/source"
-          git clone "https://x-access-token:${TOKEN}@github.com/${{ steps.target.outputs.repo }}.git" "$RUNNER_TEMP/target"
-          cd "$RUNNER_TEMP/target"
-          git config user.name 'github-actions[bot]'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          if git ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
-            git checkout -B main origin/main
-            echo "target_has_main=true" >> "$GITHUB_ENV"
+          echo "sha=$(git -C "$RUNNER_TEMP/source" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Every shard starts from this commit of the locale repo and publish
+      # builds on it. merge-manifest treats a key a shard lacks as removed, so
+      # the manifests it merges must all come from the same target commit.
+      # Empty when the locale repo has no main yet.
+      - name: Pin target commit
+        id: pin_target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          TARGET_REPO: ${{ steps.target.outputs.repo }}
+        run: |
+          set -euo pipefail
+          # Outside the workspace, whose git config holds checkout's token and
+          # would override the one in the URL.
+          cd "$RUNNER_TEMP"
+          sha="$(git ls-remote "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" refs/heads/main | cut -f1)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # A shard that cannot finish inside the 6 hour job limit pushes nothing,
+      # so a scope that is too big for one is split by directory here, before any
+      # model call is made.
+      - name: Plan shards
+        id: shards
+        env:
+          SCOPE: ${{ inputs.scope }}
+          EXCLUDE: ${{ inputs.exclude }}
+          MAX_PARALLEL: ${{ inputs.max_parallel }}
+          SOURCE_ROOT: ${{ runner.temp }}/source
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          // Scopes bigger than the target are split by directory so the pieces run in
+          // parallel and a failed shard loses little (about 3 hours of work at the
+          // measured 0.8 MB or 150 files an hour). A piece that cannot be split
+          // further, such as one directory of many files, may grow to the max.
+          const TARGET_BYTES = 2.4 * 1024 * 1024;
+          const TARGET_FILES = 400;
+          const MAX_BYTES = 4 * 1024 * 1024;
+          const MAX_FILES = 800;
+          const MAX_SHARDS = 256;
+
+          const fail = (...messages) => {
+            for (const message of messages) console.log(`::error::${message}`);
+            process.exit(1);
+          };
+          const list = (value) => [...new Set((value || '').split(',').map((s) => s.trim()).filter(Boolean))];
+          const mb = (bytes) => (bytes / 1048576).toFixed(1);
+
+          const maxParallel = Number(process.env.MAX_PARALLEL);
+          if (!Number.isInteger(maxParallel) || maxParallel < 1 || maxParallel > 20) {
+            fail(`max_parallel must be a whole number from 1 to 20; got "${process.env.MAX_PARALLEL}"`);
+          }
+
+          // `dir` is a directory and everything under it. `dir/*` is only the files
+          // directly in `dir`, so a loose file next to subdirectories can be its own
+          // shard. These are the two forms the sync command takes.
+          const parse = (scope) =>
+            scope.endsWith('/*')
+              ? { scope, dir: scope.slice(0, -2), shallow: true }
+              : { scope, dir: scope, shallow: false };
+          const scopes = list(process.env.SCOPE).map(parse);
+          const exclude = list(process.env.EXCLUDE);
+          if (scopes.length === 0) {
+            fail('A blank scope is not supported. List the scopes to sync, comma-separated; one that is too big for a shard is split automatically.');
+          }
+          if (scopes.length > MAX_SHARDS) fail(`${scopes.length} scopes is more than the ${MAX_SHARDS}-job matrix limit`);
+
+          const root = path.join(process.env.SOURCE_ROOT, 'content-mdx');
+          // Sizes count what the sync command would translate: .mdx and
+          // _references.json. The excluded directories directly under a docset are
+          // left out, as the sync command leaves them out.
+          const entriesOf = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+          const subdirsOf = (dir) =>
+            entriesOf(dir)
+              .filter((e) => e.isDirectory() && !(!dir.includes('/') && exclude.includes(e.name)))
+              .map((e) => `${dir}/${e.name}`);
+          const looseSize = (dir) => {
+            let files = 0;
+            let bytes = 0;
+            for (const e of entriesOf(dir)) {
+              if (e.isFile() && (e.name.endsWith('.mdx') || e.name === '_references.json')) {
+                files++;
+                bytes += fs.statSync(path.join(root, dir, e.name)).size;
+              }
+            }
+            return { files, bytes };
+          };
+          const deepCache = new Map();
+          const deepSize = (dir) => {
+            if (!deepCache.has(dir)) {
+              const total = looseSize(dir);
+              for (const sub of subdirsOf(dir)) {
+                const part = deepSize(sub);
+                total.files += part.files;
+                total.bytes += part.bytes;
+              }
+              deepCache.set(dir, total);
+            }
+            return deepCache.get(dir);
+          };
+          const fits = ({ files, bytes }) => bytes <= TARGET_BYTES && files <= TARGET_FILES;
+          const tooBig = ({ files, bytes }) => bytes > MAX_BYTES || files > MAX_FILES;
+
+          for (const { scope, dir } of scopes) {
+            if (!/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/.test(dir) || dir.split('/').some((p) => p === '.' || p === '..')) {
+              fail(`Scope "${scope}" must be a relative path under content-mdx/, optionally ending in "/*" for only the files directly in it`);
+            }
+            const second = dir.split('/')[1];
+            if (second !== undefined && exclude.includes(second)) {
+              fail(`Scope "${scope}" is under "${second}", which exclude skips. Clear exclude to include it.`);
+            }
+            if (!fs.existsSync(path.join(root, dir)) || !fs.statSync(path.join(root, dir)).isDirectory()) {
+              fail(`Scope "${scope}" is not a directory in the source at ${process.env.SOURCE_SHA}`);
+            }
+          }
+
+          // A scope without `/*` covers its whole directory, so any scope in that
+          // directory or below it names files that scope already has. `dir/*`
+          // does not cover subdirectories, so it sits beside `dir/sub` fine.
+          for (const a of scopes) {
+            for (const b of scopes) {
+              if (a !== b && !b.shallow && (a.dir === b.dir || a.dir.startsWith(`${b.dir}/`))) {
+                fail(`Scopes "${a.scope}" and "${b.scope}" overlap: "${b.scope}" already includes every file "${a.scope}" names. Both shards would translate the same files; keep only "${b.scope}".`);
+              }
+            }
+          }
+
+          // A shard is the scopes that run together in one job, with their combined
+          // size. Splitting a directory gives each subdirectory its own piece and
+          // the files directly in it a `dir/*` piece, which together cover the
+          // directory once. Pieces that fit are packed together, so a directory of
+          // many small subdirectories does not become many tiny shards.
+          const pack = (pieces) => {
+            const bins = [];
+            for (const piece of [...pieces].sort((a, b) => b.bytes - a.bytes)) {
+              const bin = bins.find((b) => fits({ files: b.files + piece.files, bytes: b.bytes + piece.bytes }));
+              if (bin) {
+                bin.scopes.push(...piece.scopes);
+                bin.files += piece.files;
+                bin.bytes += piece.bytes;
+              } else {
+                bins.push({ scopes: [...piece.scopes], files: piece.files, bytes: piece.bytes });
+              }
+            }
+            return bins;
+          };
+          const split = (dir) => {
+            const whole = deepSize(dir);
+            const subdirs = subdirsOf(dir);
+            if (fits(whole) || subdirs.length === 0) return [{ scopes: [dir], ...whole }];
+            const small = entriesOf(dir).some((e) => e.isFile()) ? [{ scopes: [`${dir}/*`], ...looseSize(dir) }] : [];
+            const large = [];
+            for (const sub of subdirs) {
+              const parts = split(sub);
+              if (parts.length === 1 && fits(parts[0])) small.push(parts[0]);
+              else large.push(...parts);
+            }
+            return [...large, ...pack(small)];
+          };
+
+          const shards = [];
+          for (const { scope, dir, shallow } of scopes) {
+            const parts = shallow ? [{ scopes: [scope], ...looseSize(dir) }] : split(dir);
+            for (const part of parts) shards.push({ ...part, from: scope });
+          }
+
+          // What is left over cannot be split by directory: one directory holding
+          // too many files, or the files directly in a directory.
+          const oversize = shards.filter(tooBig);
+          if (oversize.length > 0) {
+            fail(
+              ...oversize.map(
+                (s) =>
+                  `"${s.scopes.join(',')}" has ${s.files} files (${mb(s.bytes)} MB) and cannot be split further by directory. ` +
+                  `One shard can translate about ${mb(MAX_BYTES)} MB or ${MAX_FILES} files inside the 6 hour job limit, ` +
+                  'and a shard that is killed pushes nothing.',
+              ),
+            );
+          }
+          if (shards.length > MAX_SHARDS) {
+            fail(`${scopes.length} scopes make ${shards.length} shards, more than the ${MAX_SHARDS}-job matrix limit. Dispatch fewer scopes at a time.`);
+          }
+
+          // Biggest first: the run takes as long as its slowest shard, so the
+          // longest ones should start first.
+          shards.sort((a, b) => b.bytes - a.bytes);
+          const include = [];
+          const rows = [];
+          for (const [i, shard] of shards.entries()) {
+            const index = String(i + 1).padStart(3, '0');
+            const scope = shard.scopes.join(',');
+            const label = shard.scopes.length === 1 ? scope : `${shard.scopes[0]} and ${shard.scopes.length - 1} more`;
+            include.push({ index, scope, label });
+            rows.push(`| ${index} | ${shard.scopes.map((s) => `\`${s}\``).join(', ')} | ${shard.files} | ${mb(shard.bytes)} |`);
+          }
+          const perScope = scopes.map((s) => ({ scope: s.scope, shards: shards.filter((x) => x.from === s.scope).length }));
+          const splitNote = perScope.filter((s) => s.shards > 1).map((s) => `\`${s.scope}\` into ${s.shards} shards`);
+          console.log(`${scopes.length} scope(s) make ${shards.length} shard(s)`);
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\nshard_count=${include.length}\n`);
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(
+              process.env.GITHUB_STEP_SUMMARY,
+              [
+                '## Shards',
+                '',
+                `Skipping: \`${exclude.join(', ') || 'nothing'}\``,
+                ...(splitNote.length ? ['', `Split by directory: ${splitNote.join('; ')}.`] : []),
+                '',
+                '| Shard | Scope | Files | MB |',
+                '|---|---|---|---|',
+                ...rows,
+                '',
+              ].join('\n'),
+            );
+          }
+          EOF
+
+  translate:
+    name: Translate ${{ matrix.index }} ${{ matrix.label }}
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: Copy To Public
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max_parallel || '10') }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reset to the planned commit of main
+        env:
+          TOOL_SHA: ${{ needs.plan.outputs.tool_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git reset --hard "$TOOL_SHA"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: platform/pnpm-lock.yaml
+
+      - name: Install sync tooling
+        working-directory: platform
+        run: pnpm install --filter translation-sync --filter translation-mdx-adapter --filter @mongodb-docs/translation-service --no-frozen-lockfile
+
+      - name: Build adapter
+        working-directory: platform
+        run: pnpm --filter translation-mdx-adapter build
+
+      - name: Mint installation token
+        id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
+          owner: 10gen
+          repositories: ${{ env.SOURCE_REPO_NAME }},${{ needs.plan.outputs.target_repo_name }}
+
+      - name: Clone source and target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/source"
+          git -C "$RUNNER_TEMP/source" remote add origin "https://x-access-token:${TOKEN}@github.com/${SOURCE_REPO}.git"
+          git -C "$RUNNER_TEMP/source" fetch -q --depth 1 origin "$SOURCE_SHA"
+          git -C "$RUNNER_TEMP/source" checkout -q FETCH_HEAD
+          if [ -n "$TARGET_SHA" ]; then
+            git init -q "$RUNNER_TEMP/target"
+            git -C "$RUNNER_TEMP/target" remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
+            git -C "$RUNNER_TEMP/target" fetch -q --depth 1 origin "$TARGET_SHA"
+            git -C "$RUNNER_TEMP/target" checkout -q FETCH_HEAD
           else
-            git checkout -b main
-            echo "target_has_main=false" >> "$GITHUB_ENV"
+            git clone -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
           fi
 
+      # Stopped short of the 6 hour job limit so the steps after it can still
+      # upload whatever finished.
       - name: Run translation sync
         id: sync
         continue-on-error: true
+        timeout-minutes: 330
         working-directory: platform/tools/translation-sync
         env:
           GROVE_API_KEY: ${{ secrets.GROVE_API_KEY }}
           LOCALE: ${{ inputs.locale }}
-          SCOPE: ${{ inputs.scope }}
+          SCOPE: ${{ matrix.scope }}
+          EXCLUDE: ${{ inputs.exclude }}
           MODE: ${{ inputs.mode }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
           # A request carries up to 16K characters of a page (translation-service
           # splits longer pages), which the 30s client default aborts before
           # the gateway replies.
@@ -166,40 +488,430 @@ jobs:
           ANTHROPIC_MAX_TOKENS: '64000'
         run: |
           set -euo pipefail
-          SOURCE_COMMIT="$(git -C "$RUNNER_TEMP/source" rev-parse HEAD)"
-          echo "SOURCE_COMMIT=$SOURCE_COMMIT" >> "$GITHUB_ENV"
-          pnpm exec tsx src/cli.ts sync \
-            --source "$RUNNER_TEMP/source" \
-            --target "$RUNNER_TEMP/target" \
-            --locale "$LOCALE" \
-            --scope "$SCOPE" \
-            --mode "$MODE" \
-            --model claude-sonnet-5-5 \
-            --source-commit "$SOURCE_COMMIT" \
-            ${{ inputs.dry_run == true && '--dry-run' || '' }}
+          args=(
+            --source "$RUNNER_TEMP/source"
+            --target "$RUNNER_TEMP/target"
+            --locale "$LOCALE"
+            --scope "$SCOPE"
+            --exclude "$EXCLUDE"
+            --mode "$MODE"
+            --model claude-sonnet-5-5
+            --source-commit "$SOURCE_SHA"
+          )
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          pnpm exec tsx src/cli.ts sync "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/sync.log"
 
-      # Installation tokens expire after an hour, and a long sync outlives the
-      # one minted at the start, so mint a fresh one for the push.
-      - name: Mint push token
-        if: inputs.dry_run != true
-        id: push-token
+      # What this shard changed in the locale repo, as files rather than a
+      # commit: the manifest is kept apart because publish merges it, and
+      # deletions are listed because a tar cannot hold them.
+      - name: Collect changes
+        if: always() && inputs.dry_run != true
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/shard"
+          mkdir -p "$out"
+          cd "$RUNNER_TEMP/target"
+          git add -A
+          git diff --cached --name-only --diff-filter=AM --no-renames -z -- . ':!translation-manifest.json' ':!translation-manifest.json.tmp' > "$out/changed.z"
+          git diff --cached --name-only --diff-filter=D --no-renames -- . ':!translation-manifest.json' ':!translation-manifest.json.tmp' > "$out/deleted.txt"
+          if [ -s "$out/changed.z" ]; then tar --null -T "$out/changed.z" -czf "$out/changes.tar.gz"; fi
+          rm -f "$out/changed.z"
+          if [ -f translation-manifest.json ]; then cp translation-manifest.json "$out/manifest.json"; fi
+          printf '%s\n' "$SCOPE" > "$out/scope.txt"
+          if [ -f "$RUNNER_TEMP/sync.log" ]; then
+            grep -E '^(translated=|usage:)' "$RUNNER_TEMP/sync.log" > "$out/summary.txt" || true
+            grep '^FAIL ' "$RUNNER_TEMP/sync.log" > "$out/failures.txt" || true
+          fi
+
+      - name: Upload shard
+        if: always() && inputs.dry_run != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.index }}
+          overwrite: true
+          path: ${{ runner.temp }}/shard
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Summary
+        if: always()
+        env:
+          SCOPE: ${{ matrix.scope }}
+          INDEX: ${{ matrix.index }}
+          MODE: ${{ inputs.mode }}
+          EXCLUDE: ${{ inputs.exclude }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          log="$RUNNER_TEMP/sync.log"
+          {
+            echo "### Shard $INDEX: \`$SCOPE\`"
+            echo ""
+            echo "- Mode: \`$MODE\`, skipping: \`${EXCLUDE:-nothing}\`, dry run: \`$DRY_RUN\`"
+            if [ -f "$log" ]; then
+              grep -E '^(translated=|usage:)' "$log" | sed 's/^/- `/; s/$/`/' || true
+              failed="$(grep -c '^FAIL ' "$log" || true)"
+              if [ "${failed:-0}" -gt 0 ]; then
+                echo ""
+                echo "Failed files ($failed):"
+                echo '```'
+                grep '^FAIL ' "$log" | head -100
+                echo '```'
+              fi
+            else
+              echo "- The sync did not start or printed nothing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The sync step above is allowed to fail so the steps after it still run,
+      # which makes GitHub show it as passed. This step is where the failure
+      # shows up, so it repeats the failed files here and as annotations.
+      - name: Fail on translation errors
+        if: steps.sync.outcome == 'failure'
+        run: |
+          log="$RUNNER_TEMP/sync.log"
+          if [ -f "$log" ] && grep -q '^FAIL ' "$log"; then
+            echo "Failed files:" >&2
+            grep '^FAIL ' "$log" | head -20 | while IFS= read -r line; do
+              echo "$line" >&2
+              echo "::error title=Translation failed::$line"
+            done
+          else
+            echo "The sync stopped before it printed any failed file (a crash or the step time limit). Last lines of its output:" >&2
+            tail -n 5 "$log" >&2 || true
+          fi
+          exit 1
+
+  # The table of contents is one file for the whole site, so it is translated
+  # here, once per run, and not in any shard.
+  toc:
+    name: Translate the table of contents
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: Copy To Public
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reset to the planned commit of main
+        env:
+          TOOL_SHA: ${{ needs.plan.outputs.tool_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git reset --hard "$TOOL_SHA"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: platform/pnpm-lock.yaml
+
+      - name: Install sync tooling
+        working-directory: platform
+        run: pnpm install --filter translation-sync --filter translation-mdx-adapter --filter @mongodb-docs/translation-service --no-frozen-lockfile
+
+      - name: Build adapter
+        working-directory: platform
+        run: pnpm --filter translation-mdx-adapter build
+
+      - name: Mint installation token
+        id: token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
           owner: 10gen
-          repositories: ${{ steps.target.outputs.repo_name }}
+          repositories: ${{ env.SOURCE_REPO_NAME }},${{ needs.plan.outputs.target_repo_name }}
 
-      - name: Commit and push
-        if: inputs.dry_run != true
+      - name: Clone source and target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/source"
+          git -C "$RUNNER_TEMP/source" remote add origin "https://x-access-token:${TOKEN}@github.com/${SOURCE_REPO}.git"
+          git -C "$RUNNER_TEMP/source" fetch -q --depth 1 origin "$SOURCE_SHA"
+          git -C "$RUNNER_TEMP/source" checkout -q FETCH_HEAD
+          if [ -n "$TARGET_SHA" ]; then
+            git init -q "$RUNNER_TEMP/target"
+            git -C "$RUNNER_TEMP/target" remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
+            git -C "$RUNNER_TEMP/target" fetch -q --depth 1 origin "$TARGET_SHA"
+            git -C "$RUNNER_TEMP/target" checkout -q FETCH_HEAD
+          else
+            git clone -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
+          fi
+
+      # Stopped short of the job limit so the steps after it can still upload
+      # whatever finished.
+      - name: Run TOC translation
+        id: toc
+        continue-on-error: true
+        timeout-minutes: 210
+        working-directory: platform/tools/translation-sync
+        env:
+          GROVE_API_KEY: ${{ secrets.GROVE_API_KEY }}
+          LOCALE: ${{ inputs.locale }}
+          MODE: ${{ inputs.mode }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ANTHROPIC_TIMEOUT_MS: '232000'
+          OPENAI_TIMEOUT_MS: '232000'
+          ANTHROPIC_MAX_TOKENS: '64000'
+        run: |
+          set -euo pipefail
+          args=(
+            --source "$RUNNER_TEMP/source"
+            --target "$RUNNER_TEMP/target"
+            --locale "$LOCALE"
+            --mode "$MODE"
+            --model claude-sonnet-5-5
+          )
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          pnpm exec tsx src/cli.ts toc "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/toc.log"
+
+      - name: Collect changes
+        if: always() && inputs.dry_run != true
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/tocout"
+          mkdir -p "$out"
+          cd "$RUNNER_TEMP/target"
+          git add -A
+          git diff --cached --name-only --diff-filter=AM --no-renames -z > "$out/changed.z"
+          git diff --cached --name-only --diff-filter=D --no-renames > "$out/deleted.txt"
+          if [ -s "$out/changed.z" ]; then tar --null -T "$out/changed.z" -czf "$out/changes.tar.gz"; fi
+          rm -f "$out/changed.z"
+          if [ -f "$RUNNER_TEMP/toc.log" ]; then
+            grep -E '^(toc:|usage:)' "$RUNNER_TEMP/toc.log" > "$out/summary.txt" || true
+            grep '^FAIL ' "$RUNNER_TEMP/toc.log" > "$out/failures.txt" || true
+          fi
+
+      - name: Upload TOC
+        if: always() && inputs.dry_run != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: toc
+          overwrite: true
+          path: ${{ runner.temp }}/tocout
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Summary
+        if: always()
+        env:
+          MODE: ${{ inputs.mode }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          log="$RUNNER_TEMP/toc.log"
+          {
+            echo "### Table of contents"
+            echo ""
+            echo "- Mode: \`$MODE\`, dry run: \`$DRY_RUN\`"
+            if [ -f "$log" ]; then
+              grep -E '^(toc:|usage:)' "$log" | sed 's/^/- `/; s/$/`/' || true
+              if grep -q '^FAIL ' "$log"; then
+                echo ""
+                echo '```'
+                grep '^FAIL ' "$log" | head -20
+                echo '```'
+              fi
+            else
+              echo "- The TOC translation did not start or printed nothing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The step above is allowed to fail so the steps after it still run,
+      # which makes GitHub show it as passed.
+      - name: Fail on translation errors
+        if: steps.toc.outcome == 'failure'
+        run: |
+          log="$RUNNER_TEMP/toc.log"
+          if [ -f "$log" ] && grep -q '^FAIL ' "$log"; then
+            grep '^FAIL ' "$log" | head -20 | while IFS= read -r line; do
+              echo "$line" >&2
+              echo "::error title=TOC translation failed::$line"
+            done
+          else
+            echo "The TOC translation stopped before it printed any failure (a crash or the step time limit). Last lines of its output:" >&2
+            tail -n 5 "$log" >&2 || true
+          fi
+          exit 1
+
+  publish:
+    name: Publish
+    needs: [plan, translate, toc]
+    # Runs after failed shards so the ones that finished still land, but not
+    # after a cancelled run.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.dry_run != true }}
+    runs-on: ubuntu-latest
+    environment: Copy To Public
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reset to the planned commit of main
+        env:
+          TOOL_SHA: ${{ needs.plan.outputs.tool_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git reset --hard "$TOOL_SHA"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: platform/pnpm-lock.yaml
+
+      - name: Install sync tooling
+        working-directory: platform
+        run: pnpm install --filter translation-sync --filter translation-mdx-adapter --filter @mongodb-docs/translation-service --no-frozen-lockfile
+
+      - name: Build adapter
+        working-directory: platform
+        run: pnpm --filter translation-mdx-adapter build
+
+      # Minted here, not in plan: the shards can run for hours and an
+      # installation token lasts one.
+      - name: Mint push token
+        id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
+          owner: 10gen
+          repositories: ${{ needs.plan.outputs.target_repo_name }}
+
+      - name: Clone target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          git clone -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
+          cd "$RUNNER_TEMP/target"
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          # Start from the commit the shards started from, not from whatever the
+          # branch is now, so the manifest merge sees the manifest they saw.
+          if [ -n "$TARGET_SHA" ]; then
+            git checkout -q -B main "$TARGET_SHA"
+          else
+            git checkout -q -b main
+          fi
+          if git ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
+            echo "target_has_branch=true" >> "$GITHUB_ENV"
+          else
+            echo "target_has_branch=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download shards
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+
+      - name: Download TOC
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: toc
+          path: ${{ runner.temp }}/tocout
+
+      # Shards are applied in order, so for a file two shards both wrote (which
+      # plan rejects) the later one wins, here and in the manifest merge.
+      - name: Apply shards
+        working-directory: platform/tools/translation-sync
         env:
           LOCALE: ${{ inputs.locale }}
-          TOKEN: ${{ steps.push-token.outputs.token }}
-          TARGET_REPO: ${{ steps.target.outputs.repo }}
+          SHARD_COUNT: ${{ needs.plan.outputs.shard_count }}
+          TRANSLATE_RESULT: ${{ needs.translate.result }}
+          TOC_RESULT: ${{ needs.toc.result }}
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/target"
+          shards="$RUNNER_TEMP/shards"
+          tocdir="$RUNNER_TEMP/tocout"
+          dirs=()
+          if [ -d "$shards" ]; then
+            while IFS= read -r dir; do dirs+=("$dir"); done < <(find "$shards" -mindepth 1 -maxdepth 1 -type d -name 'shard-*' | sort)
+          fi
+
+          manifests=()
+          for dir in ${dirs[@]+"${dirs[@]}"}; do
+            if [ -f "$dir/changes.tar.gz" ]; then tar -xzf "$dir/changes.tar.gz" -C "$target"; fi
+            if [ -s "$dir/deleted.txt" ]; then
+              while IFS= read -r file; do rm -f -- "$target/$file"; done < "$dir/deleted.txt"
+            fi
+            if [ -f "$dir/manifest.json" ]; then manifests+=("$dir/manifest.json"); fi
+          done
+
+          # No shard writes the TOC files, so this cannot overlap a shard.
+          if [ -f "$tocdir/changes.tar.gz" ]; then tar -xzf "$tocdir/changes.tar.gz" -C "$target"; fi
+          if [ -s "$tocdir/deleted.txt" ]; then
+            while IFS= read -r file; do rm -f -- "$target/$file"; done < "$tocdir/deleted.txt"
+          fi
+
+          merge="No shard produced a manifest, so there was nothing to merge."
+          if [ "${#manifests[@]}" -gt 0 ]; then
+            merge="$(pnpm exec tsx src/cli.ts merge-manifest --target "$target" --locale "$LOCALE" --shards "$(IFS=,; echo "${manifests[*]}")")"
+          fi
+
+          {
+            echo "## Publish"
+            echo ""
+            echo "- Shards with an upload: ${#dirs[@]} of $SHARD_COUNT (translate job result: \`$TRANSLATE_RESULT\`)"
+            echo "- \`$merge\`"
+            echo "- Table of contents (toc job result: \`$TOC_RESULT\`): \`$(cat "$tocdir/summary.txt" 2>/dev/null | head -1 || true)\`"
+            echo ""
+            echo "| Shard | Scope | Result |"
+            echo "|---|---|---|"
+            for dir in ${dirs[@]+"${dirs[@]}"}; do
+              scope="$(cat "$dir/scope.txt" 2>/dev/null || echo '?')"
+              line="$(grep -m1 '^translated=' "$dir/summary.txt" 2>/dev/null || echo 'no summary: the shard stopped before it finished')"
+              echo "| $(basename "$dir") | \`$scope\` | \`$line\` |"
+            done
+            failures="$(for dir in ${dirs[@]+"${dirs[@]}"}; do cat "$dir/failures.txt" 2>/dev/null || true; done; cat "$tocdir/failures.txt" 2>/dev/null || true)"
+            if [ -n "$failures" ]; then
+              echo ""
+              echo "Failed files ($(printf '%s\n' "$failures" | wc -l | tr -d ' ')); dispatch again with the same inputs and mode incremental to retry only these:"
+              echo '```'
+              printf '%s\n' "$failures" | head -200
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit and push
+        env:
+          LOCALE: ${{ inputs.locale }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/target"
-          git remote set-url origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
           git add -A
           if git diff --cached --quiet; then
             echo "Locale mirror already up to date"
@@ -207,38 +919,15 @@ jobs:
           fi
           toc=""
           git diff --cached --quiet -- table-of-contents || toc=" and TOC"
-          git commit -m "Sync $LOCALE content-mdx${toc} from ${SOURCE_REPO}@${SOURCE_COMMIT::12} [skip ci]"
+          git commit -q -m "Sync $LOCALE content-mdx${toc} from ${SOURCE_REPO}@${SOURCE_SHA::12} [skip ci]"
           for attempt in 1 2 3; do
-            if [ "${target_has_main:-false}" = "true" ]; then
+            if [ "${target_has_branch:-false}" = "true" ]; then
               git rebase --abort 2>/dev/null || true
               git pull --rebase --autostash origin main || { sleep $((attempt * 5)); continue; }
             fi
-            if git push origin HEAD:main; then target_has_main=true; exit 0; fi
+            if git push origin HEAD:main; then target_has_branch=true; exit 0; fi
             sleep $((attempt * 5))
           done
-          exit 1
-
-      - name: Summary
-        if: always()
-        env:
-          LOCALE: ${{ inputs.locale }}
-          SCOPE: ${{ inputs.scope }}
-          MODE: ${{ inputs.mode }}
-        run: |
-          {
-            echo "## Locale MDX sync"
-            echo ""
-            echo "- Locale: \`$LOCALE\`"
-            echo "- Target: \`${{ steps.target.outputs.repo }}\`"
-            echo "- Scope: \`$SCOPE\`"
-            echo "- Mode: \`$MODE\`"
-            echo "- Dry run: \`${{ inputs.dry_run }}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Fail on translation errors
-        if: steps.sync.outcome == 'failure'
-        run: |
-          echo "Translation sync reported one or more failed files; see the FAIL lines above." >&2
           exit 1
 
   test:

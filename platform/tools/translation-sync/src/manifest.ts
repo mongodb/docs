@@ -18,14 +18,22 @@ export function readManifest(file: string, fallback: Manifest): Manifest {
   return JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest;
 }
 
+/**
+ * Writes to a temporary file and renames it over the manifest, so a process
+ * killed mid-write leaves the old manifest or the whole new one, never half of it.
+ */
 export function writeManifest(file: string, manifest: Manifest): void {
-  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.renameSync(tmp, file);
 }
 
 export interface MergeStats {
   added: number;
   changed: number;
   removed: number;
+  /** Shards whose manifest is exactly the base: they stopped early or had nothing to do. */
+  unchanged: number;
 }
 
 /**
@@ -75,19 +83,42 @@ export function mergeManifests(
   shards: Manifest[],
   names: string[] = shards.map((_, i) => `shard ${i + 1}`),
 ): { manifest: Manifest; stats: MergeStats } {
-  const first = shards[0];
-  if (!first) throw new Error('merge-manifest needs at least one shard manifest');
+  if (shards.length === 0) throw new Error('merge-manifest needs at least one shard manifest');
   for (const [i, shard] of shards.entries()) {
     if (shard.targetLocale !== base.targetLocale) {
       throw new Error(
         `${names[i]} is for locale "${shard.targetLocale}", but the target is "${base.targetLocale}"`,
       );
     }
-    if (shard.sourceRepository !== first.sourceRepository) {
+    if (shard.sourceRepository !== shards[0]!.sourceRepository) {
       throw new Error(
-        `Shards synced from different source repositories (${first.sourceRepository} and ${shard.sourceRepository})`,
+        `Shards synced from different source repositories (${shards[0]!.sourceRepository} and ${shard.sourceRepository})`,
       );
     }
+  }
+
+  // A sync writes its manifest only when it finishes, so a shard that was killed
+  // or crashed uploads the manifest it started from. It carries the old source
+  // commit and would fail the commit check below, which would stop every other
+  // shard from being published. A shard that finished with nothing to change
+  // (a retry at the same source commit) writes the same manifest, so the two
+  // cannot be told apart here. Skipping either is right, since neither adds
+  // anything; the publish table shows which shards printed no summary.
+  const hasNoChanges = (shard: Manifest): boolean =>
+    shard.sourceRepository === base.sourceRepository &&
+    shard.sourceCommit === base.sourceCommit &&
+    isDeepStrictEqual(shard.files, base.files);
+  const finished = shards.map((shard, i) => ({ shard, i })).filter(({ shard }) => !hasNoChanges(shard));
+  const unchanged = shards.length - finished.length;
+
+  const first = finished[0]?.shard;
+  if (!first) {
+    return {
+      manifest: { ...base, files: { ...base.files } },
+      stats: { added: 0, changed: 0, removed: 0, unchanged },
+    };
+  }
+  for (const { shard } of finished) {
     if (shard.sourceCommit !== first.sourceCommit) {
       throw new Error(
         `Shards synced from different source commits (${first.sourceCommit} and ${shard.sourceCommit}); ` +
@@ -97,7 +128,7 @@ export function mergeManifests(
   }
 
   const files = { ...base.files };
-  const stats: MergeStats = { added: 0, changed: 0, removed: 0 };
+  const stats: MergeStats = { added: 0, changed: 0, removed: 0, unchanged };
   const touchedBy = new Map<string, number>();
   const touch = (rel: string, shard: number): void => {
     const other = touchedBy.get(rel);
@@ -110,7 +141,7 @@ export function mergeManifests(
     touchedBy.set(rel, shard);
   };
 
-  for (const [i, shard] of shards.entries()) {
+  for (const { shard, i } of finished) {
     for (const [rel, entry] of Object.entries(shard.files)) {
       const before = base.files[rel];
       if (before !== undefined && isDeepStrictEqual(before, entry)) continue;

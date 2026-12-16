@@ -37,6 +37,26 @@ describe('manifest', () => {
     expect(readManifest(file, emptyManifest('es', 'x', null))).toEqual(manifest);
   });
 
+  it('writes through a temporary file and leaves none behind', () => {
+    const dir = tmp();
+    const file = path.join(dir, 'translation-manifest.json');
+    fs.writeFileSync(`${file}.tmp`, 'half of a manifest from an earlier crash');
+    const manifest = emptyManifest('es', '10gen/docs-mdx-en-us', 'abc');
+    writeManifest(file, manifest);
+    expect(fs.readdirSync(dir)).toEqual(['translation-manifest.json']);
+    expect(readManifest(file, emptyManifest('es', 'x', null))).toEqual(manifest);
+  });
+
+  it('keeps the old manifest when the new one cannot be written', () => {
+    const dir = tmp();
+    const file = path.join(dir, 'translation-manifest.json');
+    const old = emptyManifest('es', '10gen/docs-mdx-en-us', 'old');
+    writeManifest(file, old);
+    fs.mkdirSync(`${file}.tmp`);
+    expect(() => writeManifest(file, emptyManifest('es', '10gen/docs-mdx-en-us', 'new'))).toThrow();
+    expect(readManifest(file, emptyManifest('es', 'x', null))).toEqual(old);
+  });
+
   it('hashes file contents deterministically', () => {
     const dir = tmp();
     const file = path.join(dir, 'a.txt');
@@ -69,14 +89,14 @@ describe('mergeManifests', () => {
     const shardB = manifest({ [C]: entry('c1'), [B]: entry('b1') });
     const { manifest: merged, stats } = mergeManifests(base, [shardA, shardB]);
     expect(Object.keys(merged.files).sort()).toEqual([A, B, C]);
-    expect(stats).toEqual({ added: 2, changed: 0, removed: 0 });
+    expect(stats).toEqual({ added: 2, changed: 0, removed: 0, unchanged: 0 });
   });
 
   it('replaces an entry whose source changed', () => {
     const base = manifest({ [A]: entry('a1') });
     const { manifest: merged, stats } = mergeManifests(base, [manifest({ [A]: entry('a2') })]);
     expect(merged.files[A]!.sourceSha256).toBe('a2');
-    expect(stats).toEqual({ added: 0, changed: 1, removed: 0 });
+    expect(stats).toEqual({ added: 0, changed: 1, removed: 0, unchanged: 0 });
   });
 
   it('drops a key a shard removed without dropping keys other shards added', () => {
@@ -85,7 +105,49 @@ describe('mergeManifests', () => {
     const shardC = manifest({ [A]: entry('a1'), [B]: entry('b1'), [C]: entry('c1') });
     const { manifest: merged, stats } = mergeManifests(base, [shardA, shardC]);
     expect(Object.keys(merged.files).sort()).toEqual([B, C]);
-    expect(stats).toEqual({ added: 1, changed: 0, removed: 1 });
+    expect(stats).toEqual({ added: 1, changed: 0, removed: 1, unchanged: 0 });
+  });
+
+  describe('a shard whose manifest has no changes (stopped early, or nothing to do)', () => {
+    // Its manifest is the one it started from: the old commit and the base's files.
+    const stopped = (base: Manifest): Manifest => ({ ...base, files: { ...base.files } });
+
+    it('is ignored, so the finished shards still merge', () => {
+      const base = manifest({ [A]: entry('a1') }, 'old');
+      const finished = manifest({ [A]: entry('a1'), [B]: entry('b1') }, 'new');
+      const { manifest: merged, stats } = mergeManifests(base, [finished, stopped(base)]);
+      expect(Object.keys(merged.files).sort()).toEqual([A, B]);
+      expect(merged.sourceCommit).toBe('new');
+      expect(stats).toEqual({ added: 1, changed: 0, removed: 0, unchanged: 1 });
+    });
+
+    it('is ignored when it is listed first, and the merged commit still comes from a finished shard', () => {
+      const base = manifest({ [A]: entry('a1') }, 'old');
+      const finished = manifest({ [A]: entry('a1'), [C]: entry('c1') }, 'new');
+      const { manifest: merged } = mergeManifests(base, [stopped(base), finished]);
+      expect(merged.sourceCommit).toBe('new');
+      expect(Object.keys(merged.files).sort()).toEqual([A, C]);
+    });
+
+    it('does not drop the keys it never reached', () => {
+      const base = manifest({ [A]: entry('a1'), [B]: entry('b1') }, 'old');
+      const { manifest: merged } = mergeManifests(base, [manifest({ [A]: entry('a1'), [B]: entry('b1'), [C]: entry('c1') }, 'new'), stopped(base)]);
+      expect(Object.keys(merged.files).sort()).toEqual([A, B, C]);
+    });
+
+    it('leaves the base as it was when every shard stopped', () => {
+      const base = manifest({ [A]: entry('a1') }, 'old');
+      const { manifest: merged, stats } = mergeManifests(base, [stopped(base), stopped(base)]);
+      expect(merged).toEqual(base);
+      expect(stats).toEqual({ added: 0, changed: 0, removed: 0, unchanged: 2 });
+    });
+
+    it('still fails when two finished shards disagree on the source commit', () => {
+      const base = manifest({ [A]: entry('a1') }, 'old');
+      expect(() =>
+        mergeManifests(base, [manifest({ [A]: entry('a1'), [B]: entry('b1') }, 'one'), manifest({ [A]: entry('a1'), [C]: entry('c1') }, 'two'), stopped(base)]),
+      ).toThrow(/different source commits/);
+    });
   });
 
   it('fails, naming both shards, when two shards changed the same key', () => {
@@ -117,7 +179,7 @@ describe('mergeManifests', () => {
       manifest({ [C]: entry('c1'), [A]: entry('a1') }),
       manifest({ [C]: entry('c1'), [B]: entry('b1') }),
     ]);
-    expect(stats).toEqual({ added: 2, changed: 0, removed: 0 });
+    expect(stats).toEqual({ added: 2, changed: 0, removed: 0, unchanged: 0 });
   });
 
   it('rejects shards from different source repositories', () => {

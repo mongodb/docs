@@ -79,15 +79,61 @@ secrets. The token is scoped to the target repo with `owner: 10gen` and
 
 `mdx-locale-sync.yml` mirrors `10gen/docs-mdx-en-us` into a per-locale repo,
 translating only the files that changed since the last run. Dispatch it with
-the target locale and the content path to translate:
+the target locale and the content paths to translate, comma-separated:
 
-    gh workflow run mdx-locale-sync.yml --ref main -f locale=es -f scope=voyageai
+    gh workflow run mdx-locale-sync.yml --ref main -f locale=es -f scope="atlas-government,sql-interface"
 
-`mode: incremental` (the default) translates only files whose source hash
-changed since the previous run. `mode: full` translates every file in scope,
-ignoring the manifest; it is the backfill for a new locale repo and the
-repair lever after a failed run. Use `-f dry_run=true` to translate and
-report without writing anything to the target repo.
+The `plan` job turns the list into shards, the `translate` job runs the shards
+in parallel (`-f max_parallel=10` by default, up to 20) and uploads what each
+one changed, and the `publish` job applies every upload and makes one commit
+and one push. Nothing reaches the locale repo until `publish` runs, and a shard
+that is killed by the 6 hour job limit uploads nothing, so `plan` keeps shards
+small: a scope with more than about 2.4 MB or 400 files is split by directory
+(each subdirectory, plus `dir/*` for the files directly in the directory), and
+small pieces from the same directory are packed into one shard. A scope that
+fits stays one shard. The job summary lists every shard, biggest first. A piece
+that cannot be split further, such as one directory with more than 800 files or
+4 MB, is refused. You can name `dir/*` or a subdirectory yourself; `atlas/*`
+and `atlas/reference` do not overlap. Overlapping scopes (`atlas` and
+`atlas/reference`, or `atlas` and `atlas/*`) and a blank scope are refused.
+
+`exclude` (default `upcoming`) skips directories with that name under each
+docset; clear it to include them. `mode: incremental` (the default)
+translates only files whose source hash changed since the previous run.
+`mode: full` translates every file in scope, ignoring the manifest; it is the
+backfill for a new locale repo and the repair lever after a failed run. Use
+`-f dry_run=true` to translate and report without writing anything to the
+target repo.
+
+The table of contents is not part of any shard. A `toc` job runs beside the
+shards, translates it once with the `toc` command (`mode` applies to it too),
+and uploads `toc.json` and `toc-strings.json`, which `publish` applies with the
+shards. A failed `toc` job does not stop the shards' pages from being pushed;
+the next run retries the TOC. The `toc` command is read from `main`'s CLI, so a
+branch run before it is on `main` fails that job with `Unknown command: toc`
+and its shards still translate the TOC themselves.
+
+`plan` pins the commit of the English mirror and the commit of the locale
+repo's `main`, and every shard and `publish` start from those, so a push to
+either repo while a run is going does not change what the run works from. If
+the locale repo's `main` moves anyway, `publish` rebases its commit onto it,
+and fails instead of dropping anything if the manifest changed in the meantime.
+
+Every shard writes its counts to its job summary, and `publish` collects them
+with the list of failed files. To retry only what failed, dispatch again with
+the same inputs and `mode: incremental`: files that already have a manifest
+entry are skipped. One locale runs one workflow at a time; a second dispatch
+for it waits, and a third replaces the one that is waiting.
+
+A shard that is killed mid-run (for example at the step time limit) or that
+crashes pushes its finished files but not their manifest entries, because a
+sync writes its manifest only when it ends. The next run therefore
+retranslates those files even though nothing changed. `publish` leaves such a
+shard's manifest out of the merge so the other shards still land. The merge line
+in its summary says `unchanged=N` for shards with no manifest changes, which is
+a shard that stopped early or one that had nothing to do (such as a retry); the
+table below it lists each shard's counts, and a shard that stopped early shows
+no summary.
 
 The target repo is resolved from the locale by
 `platform/tools/translation-sync/src/locale-targets.ts`, which maps each
@@ -118,6 +164,9 @@ any run from a `DOP-*` branch that does not set `dry_run`. That step is in the
 workflow file, so a branch can remove it: it catches a mistaken dispatch, not
 a deliberate one. GitHub refuses a run from any branch that is neither
 protected nor `DOP-*`.
+
+A dry run skips `publish`, so a branch run cannot exercise the uploads, the
+manifest merge or the push. Those run for the first time from `main`.
 
 ### Prerequisites
 

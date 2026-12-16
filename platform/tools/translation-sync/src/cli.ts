@@ -10,7 +10,10 @@ import {
   readManifestStrict,
   writeManifest,
 } from './manifest.js';
+import { runToc, type TocRunOptions } from './run-toc.js';
 import { runSync, type SyncOptions } from './sync.js';
+import { TOC_PATH } from './toc.js';
+import type { FileUsage } from './types.js';
 
 export interface ParsedArgs {
   command: string;
@@ -112,7 +115,9 @@ export function parseExclude(raw: string): string[] {
  * and the backend supplies its default model. A default here overrides that
  * routing, which is how a `claude-*` model ended up on the OpenAI path.
  */
-export function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
+function translationOptions(
+  flags: Record<string, string | boolean>,
+): Pick<SyncOptions, 'mode' | 'backend' | 'model'> {
   const backendRaw = optional(flags, 'backend');
   if (backendRaw !== undefined && !isBackendName(backendRaw)) {
     throw new Error(`--backend must be one of: ${BACKEND_NAMES.join(', ')}; got "${backendRaw}"`);
@@ -123,18 +128,41 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
     throw new Error(`--mode must be incremental or full; got "${modeRaw}"`);
   }
   return {
+    mode: modeRaw,
+    ...(backendRaw === undefined ? {} : { backend: backendRaw as BackendName }),
+    ...(model === undefined ? {} : { model }),
+  };
+}
+
+export function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
+  return {
     sourceRoot: str(flags, 'source', ''),
     targetRoot: str(flags, 'target', ''),
     locale: str(flags, 'locale', 'es'),
     scopes: parseScopes(str(flags, 'scope', 'voyageai')),
     exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
-    mode: modeRaw,
-    ...(backendRaw === undefined ? {} : { backend: backendRaw as BackendName }),
-    ...(model === undefined ? {} : { model }),
+    ...translationOptions(flags),
     sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
     sourceCommit: str(flags, 'source-commit', '') || null,
     dryRun: flags['dry-run'] === true,
   };
+}
+
+export function tocOptions(flags: Record<string, string | boolean>): TocRunOptions {
+  return {
+    sourceRoot: str(flags, 'source', ''),
+    targetRoot: str(flags, 'target', ''),
+    locale: str(flags, 'locale', 'es'),
+    ...translationOptions(flags),
+    dryRun: flags['dry-run'] === true,
+  };
+}
+
+function usageLine(usage: FileUsage): string {
+  return (
+    `usage: calls=${usage.calls} input=${usage.input} output=${usage.output}` +
+    `${usage.attempts !== usage.calls ? ` attempts=${usage.attempts}` : ''}\n`
+  );
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -154,25 +182,31 @@ export async function main(argv: string[]): Promise<number> {
         `removed=${summary.removed.length} failed=${summary.failures.length}\n`,
     );
 
-    const { toc, usage } = summary;
-    if (toc?.status === 'synced') {
-      process.stdout.write(
-        `toc: translated=${toc.translated} reused=${toc.reused} ` +
-          `removed=${toc.removed} failed=${toc.failures.length}\n`,
-      );
-    }
-
-    if (usage) {
-      process.stdout.write(
-        `usage: calls=${usage.calls} input=${usage.input} output=${usage.output}` +
-          `${usage.attempts !== usage.calls ? ` attempts=${usage.attempts}` : ''}\n`,
-      );
-    }
+    if (summary.usage) process.stdout.write(usageLine(summary.usage));
 
     for (const failure of summary.failures) {
       process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
     }
     return summary.failures.length > 0 ? 1 : 0;
+  }
+  if (command === 'toc') {
+    const options = tocOptions(flags);
+    if (!options.sourceRoot || !options.targetRoot) {
+      throw new Error('--source and --target are required');
+    }
+    const { toc, failures, usage } = await runToc(options);
+    if (toc.status === 'synced') {
+      process.stdout.write(
+        `toc: translated=${toc.translated} reused=${toc.reused} removed=${toc.removed} failed=${toc.failures.length}\n`,
+      );
+    } else if (failures.length === 0) {
+      process.stdout.write(`toc: skipped (the source has no ${TOC_PATH})\n`);
+    }
+    if (usage) process.stdout.write(usageLine(usage));
+    for (const failure of failures) {
+      process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
+    }
+    return failures.length > 0 ? 1 : 0;
   }
   if (command === 'merge-manifest') {
     const target = str(flags, 'target', '');
@@ -195,11 +229,11 @@ export async function main(argv: string[]): Promise<number> {
     writeManifest(manifestPath, manifest);
     process.stdout.write(
       `merged shards=${shards.length} added=${stats.added} changed=${stats.changed} ` +
-        `removed=${stats.removed}\n`,
+        `removed=${stats.removed}${stats.unchanged > 0 ? ` unchanged=${stats.unchanged}` : ''}\n`,
     );
     return 0;
   }
-  process.stderr.write(`Unknown command: "${command}". Commands: sync, merge-manifest, resolve-target\n`);
+  process.stderr.write(`Unknown command: "${command}". Commands: sync, toc, merge-manifest, resolve-target\n`);
   return 2;
 }
 

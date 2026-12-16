@@ -1,51 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { translateMdx, type TranslateFn } from 'translation-mdx-adapter';
-import type { BackendName, TranslationBackend, Usage } from '@mongodb-docs/translation-service';
+import type { BackendName, TranslationBackend } from '@mongodb-docs/translation-service';
 import { resolveBackendName, resolveModel, selectBackend } from './backend.js';
 import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
 import { planSync } from './detect.js';
 import { MANIFEST_FILENAME, emptyManifest, readManifest, sha256File, writeManifest } from './manifest.js';
 import { translateReferencesJson } from './references.js';
-import { TOC_PATH, makeTocTranslateFn, syncToc, tocTranslateFnFrom, type TocTranslateFn } from './toc.js';
 import type { FileUsage, ManifestEntry, SyncSummary } from './types.js';
-
-const EMPTY_FILE_USAGE: FileUsage = {
-  input: 0,
-  output: 0,
-  cache_read: 0,
-  cache_write: 0,
-  attempts: 0,
-  calls: 0,
-  calls_with_usage: 0,
-};
-
-/** A bucket that accumulates the usage of calls made while it is current. */
-class UsageBucket {
-  totals: FileUsage = { ...EMPTY_FILE_USAGE };
-
-  add(usage: Usage | undefined): void {
-    this.totals.calls++;
-    if (usage === undefined) return;
-    this.totals.calls_with_usage++;
-    this.totals.input += usage.input;
-    this.totals.output += usage.output;
-    this.totals.cache_read += usage.cache_read ?? 0;
-    this.totals.cache_write += usage.cache_write ?? 0;
-    this.totals.attempts += usage.attempts ?? 1;
-  }
-}
-
-function mergeFileUsage(into: FileUsage, from: FileUsage): FileUsage {
-  into.calls += from.calls;
-  into.calls_with_usage += from.calls_with_usage;
-  into.input += from.input;
-  into.output += from.output;
-  into.cache_read += from.cache_read;
-  into.cache_write += from.cache_write;
-  into.attempts += from.attempts;
-  return into;
-}
+import { EMPTY_FILE_USAGE, UsageBucket, mergeFileUsage } from './usage.js';
 
 export interface SyncOptions {
   sourceRoot: string;
@@ -66,7 +29,6 @@ export interface SyncOptions {
 
 export interface SyncDeps {
   translateFn?: TranslateFn;
-  tocTranslateFn?: TocTranslateFn;
   now?: () => Date;
 }
 
@@ -180,38 +142,6 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     if (!options.dryRun) fs.rmSync(path.join(options.targetRoot, rel), { force: true });
     delete files[rel];
     summary.removed.push(rel);
-  }
-
-  // `exclude` deliberately does not reach the TOC. It is one file for the whole
-  // site and almost every entry is shared with a version we do translate, so
-  // the few entries that exist only for an excluded path are translated too.
-  // A locale site that serves those paths would link to pages the mirror lacks.
-  const tocTranslateFn =
-    deps.tocTranslateFn ?? (backend ? makeTocTranslateFn(backend, options.locale) : tocTranslateFnFrom(translateFn));
-  try {
-    fileBucket.totals = { ...EMPTY_FILE_USAGE };
-    summary.toc = await syncToc(
-      {
-        sourceRoot: options.sourceRoot,
-        targetRoot: options.targetRoot,
-        locale: options.locale,
-        mode: options.mode,
-        dryRun: options.dryRun,
-      },
-      tocTranslateFn,
-    );
-    mergeFileUsage(runUsage, recordFileUsage());
-    const failed = summary.toc.failures;
-    if (failed.length > 0) {
-      const first = failed[0]!;
-      summary.failures.push({
-        file: TOC_PATH,
-        error: `${failed.length} strings failed to translate; first: "${first.source}" ${first.error}`,
-      });
-    }
-  } catch (error) {
-    mergeFileUsage(runUsage, recordFileUsage());
-    summary.failures.push({ file: TOC_PATH, error: error instanceof Error ? error.message : String(error) });
   }
 
   if (!options.dryRun) {

@@ -83,13 +83,22 @@ translation time, the backend and model used, and the usage the provider
 reported for that file's calls — tokens, absent when nothing reported. The next run reads this file to
 decide what is unchanged; a scoped run keeps the entries of content outside
 its scope. The sync's stdout also prints run-wide usage totals
-(`usage: calls=… input=… output=…`), covering the TOC pass as well.
+(`usage: calls=… input=… output=…`).
 
 ## Table of contents
 
-Every sync, whatever its `--scope`, also translates the unified TOC. It reads
-`table-of-contents/toc.json` from the source clone `10gen/docs-mdx-en-us` and
-writes two files to the target.
+The `toc` command translates the unified TOC, and `sync` never does. The TOC is
+one file for the whole site, so a run that splits `sync` into shards runs `toc`
+once beside them, not once per shard. It reads `table-of-contents/toc.json`
+from the source clone `10gen/docs-mdx-en-us` and writes two files to the
+target:
+
+```
+pnpm exec tsx src/cli.ts toc --source /tmp/source --target /tmp/target --locale es
+```
+
+It takes `--source`, `--target`, `--locale`, `--mode`, `--backend`, `--model`
+and `--dry-run`, and has no `--scope`.
 
 `toc.json` is not checked in to this repo. It is the English TOC built from
 `content/table-of-contents/` (`pnpm build` there writes `output/toc.json`). The
@@ -126,7 +135,7 @@ Identifiers stay in English:
 
 In an incremental run, a string that fails to translate is written in English
 and left out of the memory, so the next run retries it. If the source has no `toc.json`, the pass
-is skipped and the target's TOC files are left alone. The CLI prints a `toc:`
+is skipped and the target's TOC files are left alone. The `toc` command prints a `toc:`
 line with `translated`, `reused` (strings taken from the memory without a call), `removed`, and
 `failed`.
 
@@ -158,9 +167,9 @@ Flags:
 | `--source` | Yes | — | Root of the English source clone (the repo that contains `content-mdx/`). |
 | `--target` | Yes | — | Root of the locale mirror clone. The manifest is written here. |
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
-| `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. `dir/*` means only the files directly in `dir`. The TOC is synced regardless. |
+| `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. `dir/*` means only the files directly in `dir`. The TOC is not part of `sync`; run `toc`. |
 | `--exclude` | No | `upcoming` | Comma-separated directory names to skip directly under a docset, on both trees. `""` excludes nothing. |
-| `--mode` | No | `incremental` | `incremental` translates only changed files and TOC strings; `full` translates everything in scope and every TOC string. |
+| `--mode` | No | `incremental` | `incremental` translates only changed files (and, for `toc`, new strings); `full` translates everything in scope (for `toc`, every string). |
 | `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, or `stub`. Pass it explicitly to use `stub`, or to force a model onto a different wire path. |
 | `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `stub`, which records no model in the manifest. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |
@@ -186,8 +195,15 @@ key, the command fails and names both shard files, and writes nothing. It also
 stops if a shard file is not a manifest (the error names the file), if the
 shards were synced from different source repositories or commits, or if a
 shard or the target's manifest is for a different locale than `--locale`. A
-target with no manifest yet starts from an empty one. The summary line is
-`merged shards=… added=… changed=… removed=…`.
+target with no manifest yet starts from an empty one. A shard whose manifest
+is exactly the target's (same source commit, same files) is skipped. A sync
+writes its manifest only when it finishes, so that is either a shard that was
+killed or crashed and uploaded the manifest it started from, or one that
+finished with nothing to change, such as a retry at the same source commit; the
+two look the same here. The summary line is
+`merged shards=… added=… changed=… removed=…`, with `unchanged=…` added when a
+shard was skipped, counting shards with no manifest changes (stopped early or
+nothing to do).
 
 | Flag | Required | Description |
 |---|---|---|

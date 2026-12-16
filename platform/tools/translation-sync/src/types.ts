@@ -1,5 +1,3 @@
-import type { TocSummary } from './toc.js';
-
 /** Provider-reported usage for one file's translation; totals of its calls. */
 export interface FileUsage {
   input: number;
@@ -44,7 +42,6 @@ export interface SyncSummary {
   copied: string[];
   removed: string[];
   failures: SyncFailure[];
-  toc?: TocSummary;
-  /** Run-wide usage totals across every translated file and the TOC pass. */
+  /** Run-wide usage totals across every translated file. */
   usage?: FileUsage;
 }
