@@ -188,6 +188,8 @@ AKO generates CRD reference pages from the Kubernetes API. After each release, r
 
 ## MongoDB Controllers for Kubernetes (MCK)
 
+Every `X.Y` bump — minor or major, e.g. 1.16 → 1.17 or 2.0 → 2.1 — gets its own archived directory, catalog entry, and the ToC/redirect updates below; only an `X.Y.Z` patch bump skips all of this.
+
 ### Version Constants
 
 In addition to the standard snooty.toml update (Step 4):
@@ -200,6 +202,14 @@ In addition to the standard snooty.toml update (Step 4):
 ### Compatibility Table
 
 Update `kubernetes/upcoming/source/tutorial/plan-k8s-op-compatibility.txt` for each release to reflect the new MCK version and any Kubernetes / MongoDB Server / Ops Manager support changes. Confirm the exact values with engineering in `#docs-kubernetes` before publishing.
+
+### ToC Version Gates
+
+Required every minor or major release — see **L2-Data Version Gates** in `references/toc-updates.md` for the exact `mck.ts`/`mck-upcoming.ts` edits. Skipping this step leaves the newly archived version 404ing on its own staging build.
+
+### Redirect Backfill
+
+Check every `current`/`upcoming`-scoped entry in `kubernetes-redirects.json` for a legacy-slug counterpart tied to a historical page rename, and carry it forward to the newly archived version if the destination page still exists there — see the MCK section of `references/nextjs-redirects-updates.md`. Do not assume the flip needs no redirect changes without checking.
 
 ### Support Lifecycle (Major Releases Only)
 
@@ -218,17 +228,11 @@ Code example updates for MCK typically come via upstream PRs from the engineerin
 
 ### Minor and Patch: Backport Release Notes
 
-After merging to `main`, backport the release notes changes to the active major version branch (e.g., `v1.4`) using the backport tool.
+MCK has no active major-version branch to backport onto. Release notes backports use the directory-based mechanism documented in Step 6 (`.backportrc.json`, `sourceDirectoryChoices` = `upcoming` only) — there is no separate backport-tool step for MCK.
 
 ### Major Release: Tracking Branch
 
-On a major release, set the upstream tracking branch for the new `current` directory:
-
-```bash
-git branch -u origin/vX.x content/kubernetes/current
-```
-
-Replace `vX.x` with the new major version alias.
+Not applicable to MCK. Branches in this repo track `origin/main` or a feature branch (see root `CLAUDE.md`), not a per-major-version upstream — no tracking-branch step is needed here.
 
 ---
 

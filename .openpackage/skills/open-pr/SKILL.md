@@ -18,11 +18,11 @@ Check `$ARGUMENTS` for a `--base <branch>` flag:
 
 ## Step 1 — Gather context
 
-Run these in parallel:
+Run these in parallel, using the PR base branch from Step 0 so the local diff matches what the PR will show:
 
 - `git branch --show-current` — get the current branch name
-- `git log --oneline $(git merge-base HEAD origin/HEAD)..HEAD` — list commits on this branch
-- `git diff --name-only $(git merge-base HEAD origin/HEAD)..HEAD` — list all changed files
+- `git log --oneline $(git merge-base HEAD <base>)..HEAD` — list commits on this branch
+- `git diff --name-only $(git merge-base HEAD <base>)..HEAD` — list all changed files
 
 ## Step 1b — Check for documentation files
 
@@ -56,7 +56,9 @@ Use the format: `DOCSP-NNNNN <short description of the change>` — same pattern
 
 ## Step 4 — Write the Description section
 
-Based on the commit messages, changed files, and any extra context provided in `$ARGUMENTS`, write a clear prose summary of what the PR does. Focus on *what changed and why*, not just listing files. Concise bullet points under a short introductory sentence work well for multi-page changes.
+Based on the commit messages, changed files, and any extra context provided in `$ARGUMENTS`, write a clear prose summary of what the PR does. Focus on *what changed and why*, not just listing files. Concise bullet points under a short introductory sentence work well for multi-page changes. Example of the expected tone and content:
+
+    DOCSP-55497 clarifies when `$mergeObjects` drops fields versus overwrites them. Adds a note to the `$set` pipeline page explaining that missing fields are omitted from the output, and updates two examples that previously showed conflicting behavior.
 
 ## Step 4b — Choose a PR template
 
@@ -98,7 +100,7 @@ Capture the PR number from the output URL (the integer at the end of the URL).
 
 If `HAS_DOC_FILES` is false, skip this step and set the staging links content to `N/A`. Continue to Step 7.
 
-If `HAS_DOC_FILES` is true, invoke the `staging-preview` skill, passing `PR_NUMBER` as the input. The skill will poll for the builder-bot deploy preview comment and construct page-specific staging URLs for all changed files. Use the output as the staging links content for Step 7.
+If `HAS_DOC_FILES` is true, invoke the `staging-preview` skill, passing `PR_NUMBER` as the input. The skill will poll for the builder-bot deploy preview comment and construct page-specific staging URLs for all changed files. Use the output as the staging links content for Step 7. This step depends on the `staging-preview` skill being present in the repository; if it is not available, do not attempt to construct staging links manually. Instead, set the staging links content to `N/A — see the Netlify deploy preview comment on the PR` and tell the user why.
 
 ## Step 7 — Assemble the final PR body
 
@@ -122,17 +124,12 @@ If `HAS_DOC_FILES` is true, invoke the `staging-preview` skill, passing `PR_NUMB
 
 ## Step 8 — Update the PR body
 
-Use the GitHub REST API to update the body (avoid `gh pr edit`, which fails in this repo due to a Projects classic GraphQL deprecation error):
+Update the PR body with `gh pr edit`:
 
 ```bash
-body=$(cat <<'EOF'
+gh pr edit <PR_NUMBER> --body-file - <<'EOF'
 <final body from Step 7>
 EOF
-)
-gh api repos/10gen/docs-mongodb-internal/pulls/<PR_NUMBER> \
-  --method PATCH \
-  --field body="$body" \
-  --jq '.number'
 ```
 
 Ask the user whether they want the PR marked as ready for review or kept as a draft. If they choose ready for review, run:

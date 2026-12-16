@@ -327,6 +327,28 @@ file on disk. Ignore it: per platform team guidance (Matt Meigs,
 moved off Snooty/Netlify-serving, and redirects are no longer edited in
 `netlify.toml` regardless of whether the file still exists in the repo.
 
+**After editing any `<slug>-redirects.json`, regenerate the aggregate.**
+docs-site serves soft redirects (no `force: true`) from a generated
+flat aggregate — `all-redirects.json` — read directly by the Netlify
+edge function at request time; the per-project JSON files are not read
+at runtime. Editing `<slug>-redirects.json` alone has no effect in
+production, and nothing in the pipeline errors when this step is
+skipped. Run from `platform/docs-site/`:
+
+```bash
+pnpm generate:redirects
+```
+
+This regenerates `src/redirects/all-redirects.ts` and
+`src/redirects/all-redirects.json`. Do not hand-edit either — always
+regenerate via the script. A normal commit's pre-commit hook does this
+automatically when a `*-redirects.json` is staged; run it yourself to
+verify before committing, or if committing with `--no-verify`. Include
+both regenerated files in the PR. `pnpm dlx tsx scripts/generate-all-redirects.ts`
+(what the script runs under the hood) needs no `NPM_AWS_AUTH` — it only
+pulls the public `tsx` package, so it works even when a private
+CodeArtifact install would fail.
+
 ## Step 9: MongoCLI Submodule Update
 
 **This step applies to MongoCLI only.** Skip for all other docsets.

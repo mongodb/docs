@@ -19,7 +19,7 @@ Get Started with the MongoDB <Framework> Integration
 ====================================================
 
 .. meta::
-   :description: <150-200 char unique meta description>
+   :description: <120-160 char unique meta description>
 
 .. contents:: On this page
    :local:

@@ -24,7 +24,7 @@ If the text you are adding contradicts something already on the page, do not rec
 
 ## When the ticket asks for a whole new page
 
-Do not create it silently. A new page needs a unique H1, a 30–60 character title, a 150–200 character meta description, a TOC entry via `unified-toc`, and possibly a redirect. Propose it, name those requirements, and stop for the writer's decision.
+Do not create it silently. A new page needs a unique H1, a 30–60 character title, a 120–160 character meta description, a TOC entry via `unified-toc`, and possibly a redirect. Propose it, name those requirements, and stop for the writer's decision.
 
 ## Verifying rather than guessing
 

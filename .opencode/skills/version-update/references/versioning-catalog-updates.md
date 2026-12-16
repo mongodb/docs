@@ -93,9 +93,11 @@ The `upcoming` entry carries no label and needs no change.
 
 ## MongoDB Controllers for Kubernetes (MCK)
 
-**Patch and minor release**: No catalog changes. MCK only creates a new docs version on major releases.
+Every `X.Y` bump — minor or major, e.g. 1.16 → 1.17 or 2.0 → 2.1 — gets its own archived directory and catalog entry; only an `X.Y.Z` patch bump skips this.
 
-**Major release**: Follow the **Standard Drivers — Major release** steps above. MCK labels every entry with its exact patch version (`{ name: "v1.12", label: "v1.12.0" }`), so give the archived entry a `label` as well as a `name`.
+**Patch release**: No catalog changes.
+
+**Minor or major release**: Follow the **Standard Drivers — Major release** steps above. MCK labels every entry with its exact patch version (`{ name: "v1.12", label: "v1.12.0" }`), so give the archived entry a `label` as well as a `name`.
 
 ## Kafka Connector
 

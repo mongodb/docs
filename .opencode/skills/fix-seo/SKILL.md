@@ -94,8 +94,8 @@ Wait for the writer to choose before making any changes.
 ### Meta descriptions (`seo-meta-missing`, `seo-meta-length`, `seo-meta-duplicate`)
 
 - If the linter reported `seo-meta-duplicate`, resolve it before any other fixes. If the descriptions are identical, remove the later one (or the non-`.. meta::` one if the formats differ). If they conflict, remove the one that fits the page's content least. When removing, delete only the `:description:` line; delete the enclosing `.. meta::` block only if the description was its sole option. Re-check the length on the remaining description before continuing.
-- If a description exists and is valid (not a null/undefined placeholder), check that it is unique and between 150–200 chars. If it meets both criteria, leave it unchanged. If it is too short or too long, edit it in place — do not rewrite it from scratch.
-- If no description exists or the existing value is a null/undefined placeholder, generate one 150–200 chars from page content: read the first body paragraph after the H1 (skip directives, headings, and blank lines to reach prose; if the opening content is code-heavy or table-heavy, scan further). Lead with what the page helps the reader accomplish. Do not start with "This page" or repeat the title verbatim. Target 160 chars — leaves a buffer on both sides of the range.
+- If a description exists and is valid (not a null/undefined placeholder), check that it is unique and between 120–160 chars. If it meets both criteria, leave it unchanged. If it is too short or too long, edit it in place — do not rewrite it from scratch.
+- If no description exists or the existing value is a null/undefined placeholder, generate one 120–160 chars from page content: read the first body paragraph after the H1 (skip directives, headings, and blank lines to reach prose; if the opening content is code-heavy or table-heavy, scan further). Lead with what the page helps the reader accomplish. Do not start with "This page" or repeat the title verbatim. Target 140 chars — leaves a buffer on both sides of the range.
 
 ---
 

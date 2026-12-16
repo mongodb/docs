@@ -160,6 +160,18 @@ Add or update the release notes entries in the `L2-data/release-notes.ts` file. 
 
 ---
 
+## L2-Data Version Gates (`content/table-of-contents/L2-data/`)
+
+Some docsets gate whole TOC subtrees by version with `versions: { includes: [...] }` / `versions: { excludes: [...] }` on `TocItem` entries — a different mechanism from the version-arrays and docset-data files above. These are plain, hand-maintained arrays of version names: a newly archived version that isn't added gets silently hidden (`includes`) or silently shown via the wrong branch (`excludes`), with no build error either way.
+
+**MCK** (`L2-data/mck.ts`, `mck-upcoming.ts`): required every minor or major release.
+1. `mck.ts` has two top-level groups: a legacy-nav group gated by `excludes` and a modern-nav group gated by `includes`. Add the newly archived version to **both** arrays.
+2. `mck-upcoming.ts` also has per-item gates on individual pages added partway through MCK's life, shaped like `versions: { includes: ['upcoming', 'current', 'v1.15'] }`. Search for `includes: ['upcoming', 'current',` and add the newly archived version to every match whose page still exists in the new version's directory.
+
+Not verified for the other per-minor archive docsets (Entity Framework, Atlas CLI, AKO, Kafka Connector) — check for an equivalent `L2-data/*.ts` file with the same pattern before trusting "no ToC changes" for them below.
+
+---
+
 ## Docsets with no ToC changes on release
 
 The following docsets require no changes to any file in `content/table-of-contents/` on any regular release:
@@ -168,7 +180,6 @@ The following docsets require no changes to any file in `content/table-of-conten
 - `golang`, `ruby`, `php-library`, `swift`: no version array; no hardcoded API URL in docset-data
 - `terraform`, `cloudformation`: standard per-major providers; no API URL in docset-data
 - `atlas-operator` (AKO): `L2-data/atlas-k8s.ts` has no version-specific content; no version array
-- `kubernetes` (MCK): `L2-data/mck.ts` structure uses `mck-legacy.ts` and `mck-upcoming.ts`; no version array; no changes observed in release commits
 - `atlas-cli`: no version array; no hardcoded API URL in docset-data
 - `spark-connector`: no version array; no hardcoded API URL in docset-data
 - `mongocli`: patch-only; no archives; no version array
