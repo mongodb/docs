@@ -1,0 +1,40 @@
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoDatabase;
+import java.util.List;
+import org.bson.Document;
+
+public class MultiTypeLexicalQuery {
+    public static void main(String[] args) {
+        // connect to your Atlas deployment
+        String uri = "<connection-string>";
+
+        try (MongoClient mongoClient = MongoClients.create(uri)) {
+            // set namespace
+            MongoDatabase database = mongoClient.getDatabase("sample_mflix");
+            MongoCollection<Document> collection = database.getCollection("movies");
+
+            // define query
+            Document search = new Document("index", "<index-name>")
+                    .append("vectorSearch", new Document("path", "plot")
+                            .append("query", new Document("text", "crime, friendship, and redemption"))
+                            .append("filter", new Document("text", new Document("path", "plot")
+                                    .append("query", "reluctant hero")))
+                            .append("numCandidates", 100)
+                            .append("limit", 10));
+
+            Document project = new Document("_id", 0)
+                    .append("title", 1)
+                    .append("genres", 1)
+                    .append("plot", 1);
+
+            List<Document> pipeline = List.of(
+                    new Document("$search", search),
+                    new Document("$project", project));
+
+            // run query and print results
+            collection.aggregate(pipeline).forEach(doc -> System.out.println(doc.toJson()));
+        }
+    }
+}
