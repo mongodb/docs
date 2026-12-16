@@ -34,9 +34,11 @@ describeWithSampleData("mongosh 2dsphere index granularity tests", () => {
       ])
       .withDbName(dbName)
       // 2dsphereIndexVersion defaults to 3 before MongoDB 8.3 and 4 from 8.3
-      // on, so ignore it rather than pinning the suite to one server version.
+      // on. output-v3.sh matches this suite's CI server; output-v4.sh is the
+      // hand-maintained 8.3+ presentation variant for docs and isn't
+      // asserted here, so still ignore the field as a guard either way.
       .withIgnoredFields("2dsphereIndexVersion")
-      .shouldMatch("indexes/2dsphere/create-granularity-index/output.sh");
+      .shouldMatch("indexes/2dsphere/create-granularity-index/output-v3.sh");
   });
 
 }, dbName);
