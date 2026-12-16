@@ -1,6 +1,6 @@
-=================================================================
-Install MongoDB Community on Red Hat or CentOS using .tgz Tarball
-=================================================================
+=======================================================
+Install MongoDB Community on Red Hat using .tgz Tarball
+=======================================================
 
 .. |arrow| unicode:: U+27A4
 .. |edition| replace:: Community
