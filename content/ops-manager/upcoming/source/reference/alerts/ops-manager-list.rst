@@ -127,8 +127,11 @@ Backup
      - Scopes
      - Alertable?
 
-   * - .. alert:: BAD_CLUSTERSHOTS 
-     - Backup has possibly inconsistent cluster snapshots
+   * - .. alert:: BAD_CLUSTERSHOTS
+     - Backup has possibly inconsistent cluster snapshots.
+       Configure this alert for possibly inconsistent cluster
+       snapshots. A :alert:`GOOD_CLUSTERSHOT` event resolves this
+       alert.
      - Project, Global
      - yes
 
@@ -177,10 +180,12 @@ Backup
      - Project, Global
      - yes
 
-   * - .. alert:: GOOD_CLUSTERSHOT 
-     - Backup has a good clustershot
+   * - .. alert:: GOOD_CLUSTERSHOT
+     - Backup has a good clustershot. This event resolves the
+       :alert:`BAD_CLUSTERSHOTS` alert. You can't configure it as
+       a separate alert.
      - Project, Global
-     - yes
+     - no
 
    * - .. alert:: INCONSISTENT_BACKUP_CONFIGURATION 
      - Inconsistent backup configuration has been detected
