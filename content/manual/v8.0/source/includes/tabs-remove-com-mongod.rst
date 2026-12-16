@@ -10,7 +10,7 @@ To remove MongoDB Community Server:
    .. tab:: RHEL/Amazon
       :tabid: rhel
 
-      To remove MongoDB Community Server from RHEL, CentOS, Alma
+      To remove MongoDB Community Server from RHEL, Alma
       Linux, Oracle, Rocky, and Amazon Linux, run the following
       command:
 

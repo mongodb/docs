@@ -10,7 +10,7 @@ To remove the Community ``mongos``:
    .. tab:: RHEL/Amazon
       :tabid: rhel
 
-      To remove the Community ``mongos`` from RHEL, CentOS, Alma
+      To remove the Community ``mongos`` from RHEL, Alma
       Linux, Oracle, Rocky, and Amazon Linux, run the following
       command:
 
