@@ -146,6 +146,16 @@ The following complete example creates a local |service| deployment
 with persistent data. Create the ``docker-compose.yaml`` file in the
 same directory that you run Docker Compose from.
 
+The example reads the root credentials from environment variables
+instead of hardcoding them. Create a ``.env`` file in the same
+directory as the ``docker-compose.yaml`` file. Docker Compose loads
+this file and substitutes the values into the Compose file:
+
+.. code-block:: sh
+
+   MONGODB_INITDB_ROOT_USERNAME=<username>
+   MONGODB_INITDB_ROOT_PASSWORD=<password>
+
 .. code-block:: yaml
    :linenos:
 
@@ -154,8 +164,8 @@ same directory that you run Docker Compose from.
        image: mongodb/mongodb-atlas-local
        hostname: mongodb
        environment:
-         - MONGODB_INITDB_ROOT_USERNAME=user
-         - MONGODB_INITDB_ROOT_PASSWORD=pass
+         - MONGODB_INITDB_ROOT_USERNAME=${MONGODB_INITDB_ROOT_USERNAME:?error}
+         - MONGODB_INITDB_ROOT_PASSWORD=${MONGODB_INITDB_ROOT_PASSWORD:?error}
        ports:
          - 27017:27017
        volumes:
@@ -204,9 +214,16 @@ Environment
 The ``MONGODB_INITDB_ROOT_USERNAME`` and
 ``MONGODB_INITDB_ROOT_PASSWORD`` environment variables set the
 initial root username and password for the local |service|
-deployment. For simplicity, this example defines the credentials in
-the Docker Compose file itself, but you can abstract the credentials
-into environment variables.
+deployment. The example reads these values from the ``.env`` file.
+The ``:?error`` suffix makes Docker Compose exit with an error if a
+variable is missing or empty.
+
+.. warning::
+
+   Don't hardcode credentials in a Docker Compose file. If you copy
+   the file into source control, anyone with access to the repository
+   can read the credentials. Don't commit the ``.env`` file to source
+   control. For example, add it to your ``.gitignore`` file.
 
 *Optional*
 
@@ -426,8 +443,8 @@ Compose YAML file:
        ports:
          - 27017:27017
        environment:
-         - MONGODB_INITDB_ROOT_USERNAME=user
-         - MONGODB_INITDB_ROOT_PASSWORD=pass
+         - MONGODB_INITDB_ROOT_USERNAME=${MONGODB_INITDB_ROOT_USERNAME:?error}
+         - MONGODB_INITDB_ROOT_PASSWORD=${MONGODB_INITDB_ROOT_PASSWORD:?error}
        volumes:
          - data:/data/db
          - config:/data/configdb
