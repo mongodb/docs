@@ -42,6 +42,12 @@ Connection Settings
 
       mmsBaseUrl=http://example.com:8080
 
+   .. note::
+
+      This example uses unencrypted |http|. To encrypt connections to
+      the |application|, see
+      :ref:`configure-tls-connections-ops-manager`.
+
 HTTP Proxy Settings
 ```````````````````
 

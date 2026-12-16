@@ -11,6 +11,12 @@
    .. code-block:: ini
    
       http://mms.example.com:8080
+
+   .. note::
+
+      These examples use unencrypted |http|. To encrypt connections to
+      the |application|, see
+      :ref:`configure-tls-connections-ops-manager`.
    
    Corresponds to :setting:`mms.centralUrl`.
 
