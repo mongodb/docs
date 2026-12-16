@@ -91,6 +91,8 @@ Use the following commands to create the users from {+mongosh+}:
      }
    )
 
+.. include:: /includes/note-mongodb-agent-additional-roles.rst
+
 To learn what access is required, see
 :doc:`/reference/required-access-mongodb-agent`.
 
