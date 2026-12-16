@@ -86,6 +86,168 @@ Instead, use :ref:`one collection for all tenants
 to migrate from a collection-per-tenant model to a single
 collection model, see :ref:`multi-tenancy-migrate`.
 
+.. _avs-multi-tenancy-user-access:
+
+Filter Semantic Search by User Access
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The same pre-filter pattern that isolates tenants also scopes
+semantic search to what an individual user can see. To limit the
+scope for individual users, store an owner or access-list field on
+each document and index it as the ``filter`` type. When you query
+the data, pass the authenticated user's identity in the ``filter``
+option of your :pipeline:`$vectorSearch` query. You can choose the
+filter field based on your app's data and access model, using
+whichever user identifier matches your use case. Because {+avs+}
+applies the filter in the same query as similarity matching, results
+are both semantically relevant and restricted to what the user can
+access.
+
+For tenant-level isolation, use the ``tenant_id`` pre-filter described
+in :ref:`one collection for all tenants
+<avs-multi-tenancy-one-collection>`.
+
+Define the Index
+''''''''''''''''
+
+For example, the following index definition on the
+``sample_airbnb.listingsAndReviews`` collection indexes the
+``summary`` field as the ``autoEmbed`` type and the ``host.host_id``
+field as the ``filter`` type. The ``autoEmbed`` type generates
+embeddings from the ``summary`` text.
+
+.. code-block:: json
+   :caption: Example: Index with Owner Filter
+
+   {
+     "fields": [
+       {
+         "type": "autoEmbed",
+         "modality": "text",
+         "path": "summary",
+         "model": "voyage-4"
+       },
+       {
+         "type": "filter",
+         "path": "host.host_id"
+       }
+     ]
+   }
+
+Use a Filtered Query
+''''''''''''''''''''
+
+The following query searches the ``summary`` field for listings
+similar in meaning to the query text and returns only listings owned
+by the authenticated host:
+
+.. io-code-block::
+   :copyable: true
+   :caption: Example: Query Filtered by Owner
+
+   .. input::
+      :language: javascript
+      :linenos:
+
+      db.listingsAndReviews.aggregate([
+        {
+          $vectorSearch: {
+            index: "autoembed_index",
+            query: {
+              text: "a quiet apartment near restaurants and public transit"
+            },
+            path: "summary",
+            filter: {
+              "host.host_id": { "$eq": "1282196" }
+            },
+            limit: 10
+          }
+        },
+        {
+          $project: {
+            "_id": 1,
+            "name": 1,
+            "summary": 1,
+            "host.host_id": 1,
+            "score": { $meta: "vectorSearchScore" }
+          }
+        }
+      ]);
+
+   .. output::
+      :language: javascript
+      :visible: false
+
+      [
+        {
+          _id: '10009999',
+          name: 'Horto flat with small garden',
+          summary: 'One bedroom + sofa-bed in quiet and bucolic neighbourhood right next to the Botanical Garden. Small garden, outside shower, well equipped kitchen and bathroom with shower and tub. Easy for transport with many restaurants and basic facilities in the area.',
+          host: { host_id: '1282196' },
+          score: 0.7304254174232483
+        }
+      ]
+
+To scope results to multiple users instead of one owner, use the
+:query:`$in` operator. In production, store the users who can access
+each document in an access-list field and filter on that field. The
+following example uses ``host.host_id`` to return listings owned by
+either host:
+
+.. io-code-block::
+   :copyable: true
+   :caption: Example: Query Filtered by Multiple Hosts
+
+   .. input::
+      :language: javascript
+      :linenos:
+
+      db.listingsAndReviews.aggregate([
+        {
+          $vectorSearch: {
+            index: "autoembed_index",
+            query: {
+              text: "a quiet apartment near restaurants and public transit"
+            },
+            path: "summary",
+            filter: {
+              "host.host_id": { $in: [ "1282196", "51399391" ] }
+            },
+            limit: 10
+          }
+        },
+        {
+          $project: {
+            "_id": 1,
+            "name": 1,
+            "summary": 1,
+            "host.host_id": 1,
+            "score": { $meta: "vectorSearchScore" }
+          }
+        }
+      ]);
+
+   .. output::
+      :language: javascript
+      :visible: false
+
+      [
+        {
+          _id: '10009999',
+          name: 'Horto flat with small garden',
+          summary: 'One bedroom + sofa-bed in quiet and bucolic neighbourhood right next to the Botanical Garden. Small garden, outside shower, well equipped kitchen and bathroom with shower and tub. Easy for transport with many restaurants and basic facilities in the area.',
+          host: { host_id: '1282196' },
+          score: 0.7304254174232483
+        },
+        {
+          _id: '10006546',
+          name: 'Ribeira Charming Duplex',
+          summary: 'Fantastic duplex apartment with three bedrooms, located in the historic area of Porto, Ribeira (Cube) - UNESCO World Heritage Site. Centenary building fully rehabilitated, without losing their original character.',
+          host: { host_id: '51399391' },
+          score: 0.684255063533783
+        }
+      ]
+
 Considerations
 --------------
 
