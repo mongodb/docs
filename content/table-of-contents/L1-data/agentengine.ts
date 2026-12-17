@@ -159,6 +159,11 @@ const tocData: TocItem[] = [
         url: '/docs/agentengine/add-features/openapi-tools',
       },
       {
+        label: 'Configure Delegated Access for Agent Tools',
+        contentSite: 'agentengine',
+        url: '/docs/agentengine/add-features/delegated-access',
+      },
+      {
         label: 'Add Custom Stream Output to Your Agent',
         contentSite: 'agentengine',
         url: '/docs/agentengine/add-features/custom-output',

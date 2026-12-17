@@ -1,0 +1,379 @@
+.. _agent-engine-delegated-access:
+
+==========================================
+Configure Delegated Access for Agent Tools
+==========================================
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta::
+   :description: Learn how to register an OAuth credential provider on the Atlas Agent Engine so that agent tools can access external services, such as GitHub, on behalf of a user.
+   :keywords: delegated access, oauth, 3lo, three-legged oauth, credential provider, elicitation, mcp, api, code example
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Overview
+--------
+
+Use delegated access to allow an agent tool to call an external service,
+such as GitHub, on behalf of the user who invoked the agent. Delegated
+access uses the Three-legged OAuth (3LO) flow. In this flow, the user
+authorizes the invoked agent to access an external service. The
+{+platform-short+} obtains and manages the credential for the service.
+
+With delegated access, you don't store access tokens for your users
+or pass these tokens into your agent. The {+platform-short+}
+stores the tokens securely and never passes them into the agent
+sandbox.
+
+To enable delegated access, register the external service's OAuth app
+as a credential provider in your {+platform-short+} project. Each
+credential provider stores the following details:
+
+- Client ID and client secret of the OAuth app
+- Authorization endpoint and token endpoint of the external service
+- Callback URL that the {+platform-short+} generates when you register
+  the provider
+
+If a tool attempts to use an external service on behalf of a user who
+hasn't authorized access, the {+platform-short+} suspends the agent
+execution. The suspend context includes an ``authorization_url`` for the
+external service. After the user authorizes access, the
+{+platform-short+} continues the execution.
+To learn more about invoking agents and handling suspended executions,
+see :ref:`agent-engine-invoke-agent` and
+:ref:`agent-engine-human-in-the-loop`.
+
+Consider the following limitations before authorizing delegated access:
+
+- Tools that request delegated credentials can run only in the tool
+  sandbox.
+- A project can have a maximum of 100 credential providers. To learn
+  more about resource limits, see :ref:`agent-engine-limitations`.
+- The API responses for credential providers don't include the client
+  secret.
+
+.. _agent-engine-delegated-access-sign-in:
+
+Delegated Access Sign In
+------------------------
+
+Delegated access involves three identities: the end user, your
+application, and the external service. For example, the following
+steps cover the process when employee asks an internal chatbot to
+list their private GitHub repositories:
+
+1. The employee signs in to the chatbot through your company's
+   existing login, such as single sign-on. The employee doesn't need
+   an {+platform-short+} account or project membership.
+
+#. The chatbot's backend calls the {+platform-short+} by using a
+   service account, which is a credential for the application server.
+   The backend passes the employee's stable ID as the ``user_id``
+   identifier, taken from the signed-in session. The service account
+   identifies the application that makes the call. The ``user_id``
+   identifies the person that the agent acts for.
+
+#. The employee grants GitHub access when the tool first needs it.
+   GitHub sends the browser back through the {+platform-short+} to the
+   application's return page, which is stored in the ``verifier_url``
+   value. The backend checks that the same employee is signed in,
+   confirms the authorization, and resumes the run. To learn more, see
+   :ref:`agent-engine-delegated-access-oauth-return`.
+
+The {+platform-short+} playground is a separate case. Its built-in
+return page uses the developer's {+platform-short+} login. If your
+application's users don't have {+platform-short+} accounts, your
+application must provide its own return page.
+
+Prerequisites
+-------------
+
+- Create an OAuth app on the external service, such as GitHub
+  developer settings. Save the client ID and client secret securely
+  in a password manager.
+- Find the authorization endpoint and token endpoint for the external
+  service.
+- Get the ID of your {+platform-short+} project by running the
+  ``agentengine project list`` command. To learn more, see
+  :ref:`agentengine_project_list`.
+- Get an access token for the {+platform-short+} API. To learn how to
+  request a service account access token, see
+  :ref:`agent-engine-service-account-token`.
+
+.. _agent-engine-delegated-access-register:
+
+Procedure
+---------
+
+Complete the following steps to register an external service's OAuth
+app as a credential provider:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Register the credential provider.
+
+      Send a ``POST`` request to the
+      ``/api/v1/projects/{id}/credential-providers`` endpoint. The
+      following example registers a GitHub OAuth app as a credential
+      provider:
+
+      .. code-block:: bash
+
+         curl -s "https://agentengine.mongodb.com/api/v1/projects/$PROJECT_ID/credential-providers" \
+           -X POST \
+           -H "Authorization: Bearer $ACCESS_TOKEN" \
+           -H "Content-Type: application/json" \
+           -d '{
+                 "provider": "github",
+                 "client_id": "<client-id>",
+                 "client_secret": "<client-secret>",
+                 "authorization_endpoint": "https://github.com/login/oauth/authorize",
+                 "token_endpoint": "https://github.com/login/oauth/access_token",
+                 "verifier_url": "https://app.example.com/auth/complete"
+               }'
+
+      To learn about each field, see
+      :ref:`agent-engine-credential-provider-fields`.
+
+      A successful request returns a ``201`` status code and a
+      response that resembles the following output:
+
+      .. code-block:: json
+         :copyable: false
+
+         {
+           "provider_id": "<provider-id>",
+           "callback_url": "<callback-url>"
+         }
+
+   .. step:: Register the callback URL with the external service.
+
+      In the settings for your OAuth app on the external service, add
+      the ``callback_url`` value from the previous response as an
+      authorized redirect URI.
+
+      For example, if you registered a GitHub OAuth app, paste the
+      ``callback_url`` value into the :guilabel:`Authorization callback
+      URL` field in the app's settings.
+
+.. _agent-engine-delegated-access-oauth-return:
+
+Handle the OAuth Return
+-----------------------
+
+After the user authorizes the agent to access the external service on
+their behalf, the suspended execution doesn't automatically resume. Your
+application must confirm the user's authorization and then resume the
+run. The flow uses two URLs:
+
+- ``callback_url``: The URL that the {+platform-short+} generates when
+  you register the credential provider. The external service, such as
+  GitHub, redirects the user's browser to this URL after the user
+  grants or denies access. The authorization code from the external
+  service stays with the {+platform-short+}.
+- ``verifier_url``: The URL of an endpoint in your application. The
+  {+platform-short+} redirects the browser to this URL after it
+  receives the callback.
+
+The {+platform-short+} redirects the browser to your ``verifier_url``
+and adds query parameters to it. For example, if your ``verifier_url``
+is ``https://app.example.com/auth/complete``, the browser sends the
+following request to your application:
+
+.. code-block:: text
+   :copyable: false
+
+   GET /auth/complete?flow_id=<flow-id>
+
+The redirect can include the following parameters:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Parameter
+     - Description
+
+   * - ``flow_id``
+     - Identifies the saved consent flow.
+
+   * - ``error``
+     - Present if the user denied access or the external service
+       failed. The value is ``access_denied`` or ``oauth_error``.
+
+   * - ``completion_code``
+     - Applies to local developer consent only.
+
+When your application receives a redirect, complete these steps:
+
+.. procedure::
+   :style: normal
+
+   .. step:: Handle errors.
+
+      If the redirect includes an ``error`` parameter, show the user
+      that delegated access failed. Don't confirm the flow or resume the
+      run.
+
+   .. step:: Verify the signed-in user.
+
+      Check that the saved flow belongs to the user who is signed in
+      to your application. This check binds the consent to the user
+      who started the flow.
+
+   .. step:: Confirm the consent.
+
+      Send a ``POST`` request to the
+      ``/api/v1/projects/{id}/oauth/confirm`` endpoint with the
+      ``flow_id`` from the redirect and the ``user_id`` from the
+      user's session.
+
+   .. step:: Resume the suspended run.
+
+      After the confirmation succeeds, resume the suspended run. To
+      learn more, see :ref:`agent-engine-human-in-the-loop`.
+
+If you omit ``verifier_url``, the {+platform-short+} returns a JSON
+status from the callback instead of redirecting the browser.
+
+.. _agent-engine-credential-provider-fields:
+
+Credential Provider Fields
+--------------------------
+
+The ``create`` request accepts the following fields:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 15 60
+
+   * - Field
+     - Type
+     - Description
+
+   * - ``provider``
+     - string
+     - Identifier of the external service, such as ``github``
+
+   * - ``client_id``
+     - string
+     - Client ID of the OAuth app that you created on the external
+       service
+
+   * - ``client_secret``
+     - string
+     - Client secret of the OAuth app that you created on the external
+       service
+
+   * - ``authorization_endpoint``
+     - string
+     - Authorization endpoint of the external service
+
+   * - ``token_endpoint``
+     - string
+     - Token endpoint of the external service
+
+   * - ``verifier_url``
+     - string
+     - Optional. URL of the endpoint in your application that the
+       {+platform-short+} redirects the browser to after it receives
+       the callback. To learn more, see
+       :ref:`agent-engine-delegated-access-oauth-return`.
+
+.. _agent-engine-credential-provider-manage:
+
+Manage Credential Providers
+---------------------------
+
+Use the following endpoints to manage the credential providers in a
+project. Each request requires the same ``Authorization`` header as
+the ``create`` request.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Request
+     - Description
+
+   * - ``GET /api/v1/projects/{id}/credential-providers``
+     - Lists the credential providers in the project.
+
+   * - ``GET /api/v1/projects/{id}/credential-providers/{provider_id}``
+     - Returns a single credential provider.
+
+   * - ``PUT /api/v1/projects/{id}/credential-providers/{provider_id}``
+     - Updates a credential provider. You can update the
+       ``authorization_endpoint``, ``client_id``, ``client_secret``,
+       and ``token_endpoint`` fields.
+
+   * - ``DELETE /api/v1/projects/{id}/credential-providers/{provider_id}``
+     - Deletes a credential provider. A successful request returns a
+       ``204`` status code.
+
+If a credential provider already exists, the create request returns a
+``409`` status code.
+
+Access the Delegated Credential in Tool Code
+--------------------------------------------
+
+In the Python SDK, register the tool with the ``provider`` and
+``scopes`` arguments that it needs. Set the ``provider`` value to the
+identifier of the credential provider that you registered, and set the
+``scopes`` values to the OAuth scopes that the tool requests from the
+user. Because tools that request delegated credentials run only in the
+tool sandbox, set the ``is_local`` argument to ``False``.
+
+Inside the tool, call the ``get_current_authorization()`` function to
+retrieve the delegated credential for the current execution. The
+function returns ``None`` if no credential is available, so check for a
+``None`` value before you use the token.
+
+The following example registers a tool that lists a user's GitHub
+repositories. The ``repo`` scope allows the tool to read the user's
+private repositories.
+
+.. code-block:: python
+
+   import httpx
+   from agent_engine_runner_shared.context import get_current_authorization
+   from agent_engine_sdk_langgraph import App
+
+   app = App(app_name="Repository Agent")
+
+   @app.tool(is_local=False, provider="github", scopes=["repo"])
+   def list_repositories(owner: str) -> str:
+       """List a user's repositories."""
+       authorization = get_current_authorization()
+       if authorization is None:
+           return "No GitHub credential is available for this execution."
+
+       response = httpx.get(
+           f"https://api.github.com/users/{owner}/repos",
+           headers={"Authorization": f"Bearer {authorization.token}"},
+       )
+       response.raise_for_status()
+       return ", ".join(repo["name"] for repo in response.json())
+
+To learn more, see the following SDK reference pages:
+
+- :ref:`get_current_authorization <python-packages-agent-engine-runner-shared-docs-api-agent_engine_runner_shared.context.get_current_authorization>`
+- :ref:`ToolAuthorization <python-packages-agent-engine-runner-shared-docs-api-agent_engine_runner_shared.models.toolauthorization>`
+
+Learn More
+----------
+
+To learn more about related tool features and project limits, see the
+following pages:
+
+- :ref:`agent-engine-remote-mcp`
+- :ref:`agent-engine-openapi-tools`
+- :ref:`agent-engine-limitations`
