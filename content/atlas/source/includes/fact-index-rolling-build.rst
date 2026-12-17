@@ -8,17 +8,14 @@
    conditions to succeed. To ensure your index build succeeds, avoid the following design
    patterns that commonly trigger a restart loop:
 
-   - Index key exceeds the :manual:`index key limit 
-     </reference/limits/#mongodb-limit-Index-Key-Limit>`
-   - :manual:`Index name </indexes/#index-names>` already exists
-   - Index on :manual:`more than one array field 
-     </core/index-multikey/#compound-multikey-indexes>`
+   - :ref:`Index name <index-names>` already exists
+   - Index on :ref:`more than one array field
+     <compound_multikey_indexes>`
    - Index on collection that has the 
-     :manual:`maximum number of text indexes 
-     </reference/limits/#mongodb-limit-Number-of-Indexes-per-Collection>`
+     :ref:`maximum number of text indexes
+     <limit-number-of-indexes-per-collection>`
    - Text index on collection that has the
-     :manual:`maximum number of text indexes 
-     </core/index-text/#one-text-index-per-collection>`
+     :ref:`maximum number of text indexes <text-index-restrictions>`
 
 .. note::
 
@@ -52,14 +49,12 @@ with the following information:
 - Organization that contains the project
 - Link to the :ref:`activity feed event <view-activity-feed>`
 
-To learn more about rebuilding indexes, see :manual:`Build Indexes on
-Replica Sets </tutorial/build-indexes-on-replica-sets>`.
+To learn more about rebuilding indexes, see :ref:`Build Indexes on
+Replica Sets <index-build-on-replica-sets>`.
 
 .. note::
 
-   :manual:`Unique 
-   </reference/method/db.collection.createIndex#options-for-all-index-types>` 
-   :manual:`index options 
-   </reference/method/db.collection.createIndex/#options>` are 
+   :ref:`Unique <createIndex-options>`
+   :ref:`index options <createIndex-options>` are
    incompatible with building indexes in a rolling fashion. If you specify ``unique`` in the :guilabel:`Options`
    pane, |service| rejects your configuration with an error message.
