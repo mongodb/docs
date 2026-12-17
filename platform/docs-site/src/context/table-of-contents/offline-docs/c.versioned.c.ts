@@ -314,6 +314,24 @@ export const toc: L1TocItem[] = [
                 contentSite: 'c',
                 url: '/docs/languages/c/c-driver/:version/reference/upgrade',
               },
+              {
+                label: 'API & ABI Versioning',
+                contentSite: 'c',
+                collapsible: true,
+                url: '/docs/languages/c/c-driver/:version/reference/api-abi-versioning',
+                items: [
+                  {
+                    label: 'API Versioning',
+                    contentSite: 'c',
+                    url: '/docs/languages/c/c-driver/:version/reference/api-abi-versioning/api-versioning',
+                  },
+                  {
+                    label: 'ABI Versioning',
+                    contentSite: 'c',
+                    url: '/docs/languages/c/c-driver/:version/reference/api-abi-versioning/abi-versioning',
+                  },
+                ],
+              },
             ],
           },
           {

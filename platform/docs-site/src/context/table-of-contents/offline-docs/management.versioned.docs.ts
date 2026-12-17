@@ -399,6 +399,11 @@ export const toc: L1TocItem[] = [
                         url: '/docs/atlas/cluster-autoscaling-compute-infinite',
                       },
                       {
+                        label: 'Auto-Scaling for Search Node Tiers',
+                        contentSite: 'cloud-docs',
+                        url: '/docs/atlas/cluster-autoscaling-search-nodes',
+                      },
+                      {
                         label: 'Auto-Scaling for Cluster Storage',
                         contentSite: 'cloud-docs',
                         url: '/docs/atlas/cluster-autoscaling-storage',
@@ -1320,6 +1325,11 @@ export const toc: L1TocItem[] = [
                     url: '/docs/atlas/atlas-ui/documents/delete-multiple',
                   },
                 ],
+              },
+              {
+                label: 'Import and Export Data',
+                contentSite: 'cloud-docs',
+                url: '/docs/atlas/atlas-ui/import-export',
               },
               {
                 label: 'Query',
@@ -2561,6 +2571,9 @@ export const toc: L1TocItem[] = [
                     contentSite: 'docs',
                     collapsible: true,
                     url: '/docs/:version/administration/tcmalloc-performance',
+                    versions: {
+                      excludes: ['v7.0'],
+                    },
                     items: [
                       {
                         label: 'Disable Transparent Huge Pages',
@@ -2641,16 +2654,25 @@ export const toc: L1TocItem[] = [
                         label: 'auditConfig',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/cluster-parameters/auditConfig',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'changeStreamOptions',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/cluster-parameters/changeStreamOptions',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'defaultMaxTimeMS',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/cluster-parameters/defaultMaxTimeMS',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'fleDisableSubstringPreviewParameterLimits',
@@ -2744,21 +2766,33 @@ export const toc: L1TocItem[] = [
                         label: 'Start with Sharded Clusters',
                         contentSite: 'docs',
                         url: '/docs/:version/core/sharding-start-with-sharding',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'Manage Unsharded Collections',
                         contentSite: 'docs',
                         url: '/docs/:version/core/sharding-manage-unsharded-collections',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'Distribute Collection Data',
                         contentSite: 'docs',
                         url: '/docs/:version/core/sharding-distribute-collection-data',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'Consolidate Collection Data',
                         contentSite: 'docs',
                         url: '/docs/:version/core/sharding-consolidate-collection-data',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                     ],
                   },
@@ -2808,6 +2842,9 @@ export const toc: L1TocItem[] = [
                         label: 'Convert a Replica Set to a Sharded Cluster with an Embedded Config Server',
                         contentSite: 'docs',
                         url: '/docs/:version/tutorial/convert-replica-set-to-embedded-config-server',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                     ],
                   },
@@ -2929,6 +2966,9 @@ export const toc: L1TocItem[] = [
                         label: 'CollectionAuxiliaryMetadataMismatch',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/inconsistency-type/CollectionAuxiliaryMetadataMismatch',
+                        versions: {
+                          excludes: ['v7.0', 'v8.0'],
+                        },
                       },
                       {
                         label: 'CollectionOptionsMismatch',
@@ -2984,6 +3024,9 @@ export const toc: L1TocItem[] = [
                         label: 'MissingLocalCollection',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/inconsistency-type/MissingLocalCollection',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'MissingRoutingTable',
@@ -2999,6 +3042,9 @@ export const toc: L1TocItem[] = [
                         label: 'RangeDeletionMissingShardKeyIndex',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/inconsistency-type/RangeDeletionMissingShardKeyIndex',
+                        versions: {
+                          excludes: ['v7.0', 'v8.0'],
+                        },
                       },
                       {
                         label: 'RoutingTableMissingMaxKey',
@@ -3048,11 +3094,17 @@ export const toc: L1TocItem[] = [
                         label: 'TrackedUnshardedCollectionHasInvalidKey',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/inconsistency-type/TrackedUnshardedCollectionHasInvalidKey',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'TrackedUnshardedCollectionHasMultipleChunks',
                         contentSite: 'docs',
                         url: '/docs/:version/reference/inconsistency-type/TrackedUnshardedCollectionHasMultipleChunks',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                       {
                         label: 'ZonesRangeOverlap',
@@ -3546,6 +3598,9 @@ export const toc: L1TocItem[] = [
                         label: 'LDAP Alternatives',
                         contentSite: 'docs',
                         url: '/docs/:version/core/LDAP-deprecation',
+                        versions: {
+                          excludes: ['v7.0'],
+                        },
                       },
                     ],
                   },

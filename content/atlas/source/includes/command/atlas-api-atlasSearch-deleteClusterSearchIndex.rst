@@ -12,7 +12,7 @@ atlas api atlasSearch deleteClusterSearchIndex
    :depth: 1
    :class: singlecol
 
-Removes one Atlas Search index that you identified with its unique ID.
+Removes one MongoDB Search index that you identified with its unique ID.
 
 The atlas api sub-command is automatically generated from the MongoDB Atlas Admin API and offers full coverage of the Admin API.
 Admin API capabilities have their own release lifecycle, which you can check via the provided API endpoint documentation link.
@@ -65,7 +65,7 @@ Options
    * - --indexId
      - string
      - true
-     - Unique 24-hexadecimal digit string that identifies the Atlas Search index. Use the [Get All Atlas Search Indexes for a Collection API](https://docs.atlas.mongodb.com/reference/api/fts-indexes-get-all/) endpoint to find the IDs of all Atlas Search indexes.
+     - Unique 24-hexadecimal digit string that identifies the MongoDB Search index. Use the [Get All MongoDB Search Indexes for a Collection API](https://docs.atlas.mongodb.com/reference/api/fts-indexes-get-all/) endpoint to find the IDs of all MongoDB Search indexes.
    * - -o, --output
      - string
      - false

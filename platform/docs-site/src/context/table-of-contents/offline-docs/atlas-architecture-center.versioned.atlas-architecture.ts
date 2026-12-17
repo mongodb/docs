@@ -896,6 +896,11 @@ export const toc: L1TocItem[] = [
                     url: '/docs/atlas/architecture/:version/solutions-library/retail-as-you-type-suggestions',
                   },
                   {
+                    label: 'Instant Loyalty Rewards for Retail',
+                    contentSite: 'atlas-architecture',
+                    url: '/docs/atlas/architecture/:version/solutions-library/retail-instant-loyalty',
+                  },
+                  {
                     label: 'Real-Time Customer Retention',
                     contentSite: 'atlas-architecture',
                     url: '/docs/atlas/architecture/:version/solutions-library/customer-retention',

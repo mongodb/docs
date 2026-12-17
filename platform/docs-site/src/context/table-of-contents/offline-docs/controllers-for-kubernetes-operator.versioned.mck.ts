@@ -12,7 +12,7 @@ export const toc: L1TocItem[] = [
         group: true,
         versionDropdown: true,
         versions: {
-          excludes: ['upcoming', 'current', 'v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13', 'v1.14', 'v1.15'],
+          excludes: ['upcoming', 'current', 'v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13', 'v1.14', 'v1.15', 'v1.16'],
         },
         items: [
           {
@@ -953,7 +953,7 @@ export const toc: L1TocItem[] = [
         group: true,
         versionDropdown: true,
         versions: {
-          includes: ['upcoming', 'current', 'v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13', 'v1.14', 'v1.15'],
+          includes: ['upcoming', 'current', 'v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13', 'v1.14', 'v1.15', 'v1.16'],
         },
         items: [
           {
@@ -1155,7 +1155,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'mck',
                 url: '/docs/kubernetes/:version/tutorial/deploy-om-external-appdb-multi-cluster',
                 versions: {
-                  includes: ['upcoming', 'current', 'v1.15'],
+                  includes: ['upcoming', 'current', 'v1.15', 'v1.16'],
                 },
               },
               {
@@ -1297,7 +1297,7 @@ export const toc: L1TocItem[] = [
                 contentSite: 'mck',
                 url: '/docs/kubernetes/:version/tutorial/migrate-standalone-to-replica-set',
                 versions: {
-                  includes: ['upcoming', 'current', 'v1.15'],
+                  includes: ['upcoming', 'current', 'v1.15', 'v1.16'],
                 },
               },
               {
@@ -1420,6 +1420,47 @@ export const toc: L1TocItem[] = [
                 label: 'Outside Kubernetes',
                 contentSite: 'mck',
                 url: '/docs/kubernetes/:version/tutorial/connect-from-outside-k8s',
+              },
+            ],
+          },
+          {
+            label: 'Operator-Managed Certificates',
+            contentSite: 'mck',
+            collapsible: true,
+            url: '/docs/kubernetes/:version/operator-managed-certificates',
+            versions: {
+              excludes: ['v1.9', 'v1.10', 'v1.11', 'v1.12', 'v1.13'],
+            },
+            items: [
+              {
+                label: 'MongoDB Resources',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-mdb-resources',
+              },
+              {
+                label: 'Ops Manager Resources',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-om-resources',
+              },
+              {
+                label: 'Application Client Certificates',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-client-certs',
+              },
+              {
+                label: 'Migrate to Operator-Managed Certificates',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-migration',
+              },
+              {
+                label: 'Rotate Certificate Authorities',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/tutorial/operator-managed-certificates-rotation',
+              },
+              {
+                label: 'FAQ',
+                contentSite: 'mck',
+                url: '/docs/kubernetes/:version/operator-managed-certificates-faq',
               },
             ],
           },

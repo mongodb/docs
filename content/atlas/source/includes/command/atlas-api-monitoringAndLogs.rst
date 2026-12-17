@@ -58,15 +58,15 @@ Related Commands
 * :ref:`atlas-api-monitoringAndLogs-getDatabase` - Returns one database running on the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-getDatabaseMeasurements` - Returns the measurements of one database for the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-getGroupProcess` - Returns the processes for the specified host for the specified project.
-* :ref:`atlas-api-monitoringAndLogs-getIndexMeasurements` - Returns the Atlas Search metrics data series within the provided time range for one namespace and index name on the specified process.
+* :ref:`atlas-api-monitoringAndLogs-getIndexMeasurements` - Returns the MongoDB Search metrics data series within the provided time range for one namespace and index name on the specified process.
 * :ref:`atlas-api-monitoringAndLogs-getProcessDisk` - Returns measurement details for one disk or partition for the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-getProcessDiskMeasurements` - Returns the measurements of one disk or partition for the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-getProcessMeasurements` - Returns disk, partition, or host measurements per process for the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-listDatabases` - Returns the list of databases running on the specified host for the specified project.
 * :ref:`atlas-api-monitoringAndLogs-listGroupProcesses` - Returns details of all processes for the specified project.
-* :ref:`atlas-api-monitoringAndLogs-listHostFtsMetrics` - Returns all Atlas Search metric types available for one process in the specified project.
-* :ref:`atlas-api-monitoringAndLogs-listIndexMeasurements` - Returns the Atlas Search index metrics within the specified time range for one namespace in the specified process.
-* :ref:`atlas-api-monitoringAndLogs-listMeasurements` - Returns the Atlas Search hardware and status data series within the provided time range for one process in the specified project.
+* :ref:`atlas-api-monitoringAndLogs-listHostFtsMetrics` - Returns all MongoDB Search metric types available for one process in the specified project.
+* :ref:`atlas-api-monitoringAndLogs-listIndexMeasurements` - Returns the MongoDB Search index metrics within the specified time range for one namespace in the specified process.
+* :ref:`atlas-api-monitoringAndLogs-listMeasurements` - Returns the MongoDB Search hardware and status data series within the provided time range for one process in the specified project.
 * :ref:`atlas-api-monitoringAndLogs-listProcessDisks` - Returns the list of disks or partitions for the specified host for the specified project.
 
 

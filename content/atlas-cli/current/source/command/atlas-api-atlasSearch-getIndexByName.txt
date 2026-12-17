@@ -47,15 +47,15 @@ Options
    * - --clusterName
      - string
      - true
-     - Name of the cluster that contains the collection with one or more Atlas Search indexes.
+     - Name of the cluster that contains the collection with one or more MongoDB Search indexes.
    * - --collectionName
      - string
      - true
-     - Name of the collection that contains one or more Atlas Search indexes.
+     - Name of the collection that contains one or more MongoDB Search indexes.
    * - --databaseName
      - string
      - true
-     - Label that identifies the database that contains the collection with one or more Atlas Search indexes.
+     - Label that identifies the database that contains the collection with one or more MongoDB Search indexes.
    * - --envelope
      - envelope
      - false
@@ -73,7 +73,7 @@ Options
    * - --indexName
      - string
      - true
-     - Name of the Atlas Search index to return.
+     - Name of the MongoDB Search index to return.
    * - -o, --output
      - string
      - false

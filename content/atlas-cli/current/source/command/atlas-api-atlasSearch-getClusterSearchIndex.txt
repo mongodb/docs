@@ -47,7 +47,7 @@ Options
    * - --clusterName
      - string
      - true
-     - Name of the cluster that contains the collection with one or more Atlas Search indexes.
+     - Name of the cluster that contains the collection with one or more MongoDB Search indexes.
    * - --envelope
      - envelope
      - false

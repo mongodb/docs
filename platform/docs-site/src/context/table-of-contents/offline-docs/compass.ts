@@ -153,6 +153,19 @@ export const toc: L1TocItem[] = [
                 ],
               },
               {
+                label: 'Connection Folders',
+                contentSite: 'compass',
+                collapsible: true,
+                url: '/docs/compass/connect/connection-folders',
+                items: [
+                  {
+                    label: 'Create and Manage Connection Folders',
+                    contentSite: 'compass',
+                    url: '/docs/compass/connect/manage-connection-folders',
+                  },
+                ],
+              },
+              {
                 label: 'Required Access',
                 contentSite: 'compass',
                 url: '/docs/compass/connect/required-access',

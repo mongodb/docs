@@ -17,7 +17,7 @@ Updates one identity provider in the specified federation.
 The atlas api sub-command is automatically generated from the MongoDB Atlas Admin API and offers full coverage of the Admin API.
 Admin API capabilities have their own release lifecycle, which you can check via the provided API endpoint documentation link.
 
-To use this resource, the requesting Service Account or API Key must have the Organization Owner role in one of the connected organizations.
+The requesting Service Account or API Key must have the Organization Owner role in every organization connected to the identity provider. If the identity provider has no connected organizations, the caller must have this role in at least one organization connected to the federation.
 
 
 Note: Changing authorization types and/or updating authorization claims can prevent current users and/or groups from accessing the database.

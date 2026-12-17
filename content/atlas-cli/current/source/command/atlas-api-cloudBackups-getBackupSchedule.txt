@@ -77,7 +77,7 @@ Options
    * - --version
      - string
      - false
-     - API version to use when calling the Atlas API endpoints [options: "2023-01-01", "2024-08-05"]. If not set by the user, defaults to the latest version or the profile's api_version config value if set. This value defaults to "2024-08-05".
+     - API version to use when calling the Atlas API endpoints [options: "2023-01-01", "2024-08-05", "preview"]. If not set by the user, defaults to the latest version or the profile's api_version config value if set. This value defaults to "2024-08-05".
 
 Inherited Options
 -----------------
@@ -98,5 +98,5 @@ Inherited Options
 Examples
 --------
 
-.. literalinclude:: /includes/examples/atlas-api-cloudBackups-getBackupSchedule-2024-08-05-default.sh
+.. literalinclude:: /includes/examples/atlas-api-cloudBackups-getBackupSchedule-preview-default.sh
    :language: shell

@@ -180,7 +180,7 @@ Related Commands
 * :ref:`atlas-api-aiModelRateLimits` - Returns, adds, edits, and removes Rate Limits for your AI Models.
 * :ref:`atlas-api-alertConfigurations` - Returns and edits the conditions that trigger alerts and how MongoDB Cloud notifies users.
 * :ref:`atlas-api-alerts` - Returns and acknowledges alerts that MongoDB Cloud triggers based on the alert conditions that you define.
-* :ref:`atlas-api-atlasSearch` - Returns, adds, edits, and removes Atlas Search indexes for the specified cluster.
+* :ref:`atlas-api-atlasSearch` - Returns, adds, edits, and removes MongoDB Search indexes for the specified cluster.
 * :ref:`atlas-api-auditing` - Returns and edits database auditing settings for MongoDB Cloud projects.
 * :ref:`atlas-api-awsClustersDns` - Returns and edits custom DNS configurations for MongoDB Cloud database deployments on AWS.
 * :ref:`atlas-api-cloudBackups` - Manages Cloud Backup snapshots, snapshot export buckets, restore jobs, and schedules.

@@ -12,7 +12,7 @@ atlas api atlasSearch deleteIndexByName
    :depth: 1
    :class: singlecol
 
-Removes one Atlas Search index that you identified with its database, collection, and name.
+Removes one MongoDB Search index that you identified with its database, collection, and name.
 
 The atlas api sub-command is automatically generated from the MongoDB Atlas Admin API and offers full coverage of the Admin API.
 Admin API capabilities have their own release lifecycle, which you can check via the provided API endpoint documentation link.
@@ -51,11 +51,11 @@ Options
    * - --collectionName
      - string
      - true
-     - Name of the collection that contains one or more Atlas Search indexes.
+     - Name of the collection that contains one or more MongoDB Search indexes.
    * - --databaseName
      - string
      - true
-     - Label that identifies the database that contains the collection with one or more Atlas Search indexes.
+     - Label that identifies the database that contains the collection with one or more MongoDB Search indexes.
    * - --envelope
      - envelope
      - false
@@ -73,7 +73,7 @@ Options
    * - --indexName
      - string
      - true
-     - Name of the Atlas Search index to delete.
+     - Name of the MongoDB Search index to delete.
    * - -o, --output
      - string
      - false

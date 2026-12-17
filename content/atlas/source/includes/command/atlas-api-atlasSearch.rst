@@ -12,7 +12,7 @@ atlas api atlasSearch
    :depth: 1
    :class: singlecol
 
-Returns, adds, edits, and removes Atlas Search indexes for the specified cluster.
+Returns, adds, edits, and removes MongoDB Search indexes for the specified cluster.
 
 The atlas api sub-command is automatically generated from the MongoDB Atlas Admin API and offers full coverage of the Admin API.
 Admin API capabilities have their own release lifecycle, which you can check via the provided API endpoint documentation link.
@@ -55,18 +55,18 @@ Related Commands
 ----------------
 
 * :ref:`atlas-api-atlasSearch-createClusterSearchDeployment` - Creates Search Nodes for the specified cluster.
-* :ref:`atlas-api-atlasSearch-createClusterSearchIndex` - Creates one Atlas Search index on the specified collection.
+* :ref:`atlas-api-atlasSearch-createClusterSearchIndex` - Creates one MongoDB Search index on the specified collection.
 * :ref:`atlas-api-atlasSearch-deleteClusterSearchDeployment` - Deletes the Search Nodes for the specified cluster.
-* :ref:`atlas-api-atlasSearch-deleteClusterSearchIndex` - Removes one Atlas Search index that you identified with its unique ID.
-* :ref:`atlas-api-atlasSearch-deleteIndexByName` - Removes one Atlas Search index that you identified with its database, collection, and name.
+* :ref:`atlas-api-atlasSearch-deleteClusterSearchIndex` - Removes one MongoDB Search index that you identified with its unique ID.
+* :ref:`atlas-api-atlasSearch-deleteIndexByName` - Removes one MongoDB Search index that you identified with its database, collection, and name.
 * :ref:`atlas-api-atlasSearch-getClusterSearchDeployment` - Returns the Search Nodes for the specified cluster.
 * :ref:`atlas-api-atlasSearch-getClusterSearchIndex` - Returns one Atlas Search index that you identified with its unique ID.
 * :ref:`atlas-api-atlasSearch-getIndexByName` - Returns one Atlas Search index that you identified with its database, collection name, and index name.
-* :ref:`atlas-api-atlasSearch-listClusterSearchIndexes` - Returns all Atlas Search indexes on the specified cluster.
-* :ref:`atlas-api-atlasSearch-listSearchIndex` - Returns all Atlas Search indexes on the specified collection.
+* :ref:`atlas-api-atlasSearch-listClusterSearchIndexes` - Returns all MongoDB Search indexes on the specified cluster.
+* :ref:`atlas-api-atlasSearch-listSearchIndex` - Returns all MongoDB Search indexes on the specified collection.
 * :ref:`atlas-api-atlasSearch-updateClusterSearchDeployment` - Updates the Search Nodes for the specified cluster.
-* :ref:`atlas-api-atlasSearch-updateClusterSearchIndex` - Updates one Atlas Search index that you identified with its unique ID.
-* :ref:`atlas-api-atlasSearch-updateIndexByName` - Updates one Atlas Search index that you identified with its database, collection name, and index name.
+* :ref:`atlas-api-atlasSearch-updateClusterSearchIndex` - Updates one MongoDB Search index that you identified with its unique ID.
+* :ref:`atlas-api-atlasSearch-updateIndexByName` - Updates one MongoDB Search index that you identified with its database, collection name, and index name.
 
 
 .. toctree::
