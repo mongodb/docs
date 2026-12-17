@@ -16,5 +16,16 @@ Nodes for a cluster with three shards, |service| deploys six Search
 Nodes (two per shard). You can also configure the number of Search
 Nodes and the amount of resources provisioned for each search node.
 
+When you deploy separate Search Nodes, |service| automatically assigns
+a ``mongod`` node as the replication source for each ``mongot``
+process. The ``mongot`` process replicates index changes from its
+assigned ``mongod`` node. You can't select a specific ``mongod`` node
+as the replication source.
+
+Search Nodes replicate from a ``mongod`` node in the same region,
+including in regions that contain only :ref:`read-only nodes
+<deploy-read-only-replicas>`. Each region where you deploy Search Nodes
+must contain at least one electable or read-only node.
+
 To learn how |fts| processes queries on this architecture, see
 :ref:`about-mongot`.

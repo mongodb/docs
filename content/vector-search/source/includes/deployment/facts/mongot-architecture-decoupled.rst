@@ -19,11 +19,17 @@ amount of resources provisioned for each search node.
 When you deploy separate Search Nodes, |service| automatically assigns a
 ``mongod`` for each ``mongot`` for indexing. The ``mongot`` communicates
 with the ``mongod`` to listen for and sync index changes for the indexes
-that it stores. |product-name| indexes and processes your queries
+that it stores. You can't select a specific ``mongod`` node as the
+replication source. |product-name| indexes and processes your queries
 similar to a deployment where both the ``mongod`` and ``mongot``
 processes run on the same node. To learn more, see |index-doc| and
 |query-doc|. To learn more about deploying Search Nodes separately, see
 :ref:`configure-search-nodes`.
+
+Search Nodes replicate from a ``mongod`` node in the same region,
+including in regions that contain only :ref:`read-only nodes
+<deploy-read-only-replicas>`. Each region where you deploy Search Nodes
+must contain at least one electable or read-only node.
 
 When you migrate to Search Nodes, |service| deploys the Search Nodes,
 but doesn't serve queries on the nodes until it successfully builds all

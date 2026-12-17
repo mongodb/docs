@@ -1,7 +1,9 @@
 For testing and prototyping environments, we recommend a node architecture
 in which MongoDB processes and |fts| processes run on the same node.
 In the following diagram of this deployment model, the |fts| ``mongot`` process runs alongside
-``mongod`` on each node in the |service| cluster and they share the same resources.
+``mongod`` on each node in the |service| cluster, including
+:ref:`read-only nodes <deploy-read-only-replicas>` and analytics nodes,
+and they share the same resources.
 
 .. image:: /includes/images/deployment/fts-architecture-diagram.png
    :alt: MongoDB Search architecture

@@ -2,7 +2,9 @@ For testing and prototyping environments, we recommend a node
 architecture in which MongoDB processes and {+fts+} processes run on the
 same node. In the following diagram of this deployment model, the {+fts+}
 ``mongot`` process runs alongside ``mongod`` on each node in the
-|service| cluster and they share the same resources.
+|service| cluster, including :ref:`read-only nodes
+<deploy-read-only-replicas>` and analytics nodes, and they share the
+same resources.
 
 .. image:: /images/deployment/fts-architecture-diagram.png
    :alt: MongoDB Search architecture
@@ -22,7 +24,7 @@ to the ``mongot`` on the same node. For sharded clusters, your cluster
 data is partitioned across ``mongod`` instances (shards) and each
 ``mongot`` process can only access the data on the ``mongod`` instance
 on the same node. Therefore, you can't run {+fts+} queries that target a
-particular  shard. ``mongos`` routes the query to all shards, making
+particular shard. ``mongos`` routes the query to all shards, making
 these *scatter gather* queries. If you use :ref:`zones <zone-sharding>` to distribute a sharded collection over a
 subset of the shards in the cluster, {+fts+} routes the query to the
 zone that contains the shards for the collection that you are querying
