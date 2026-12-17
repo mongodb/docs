@@ -69,43 +69,83 @@ following:
   <https://docs.newrelic.com/docs/apis/intro-apis/new-relic-api-keys/>`__
   key to export to New Relic.
 
+.. _otel-authentication:
+
+Authentication
+~~~~~~~~~~~~~~
+
+Custom OTLP endpoints support the following authentication methods:
+
+Header (default)
+   {+service+} sends the static HTTP headers that you configure, such
+   as API keys or bearer tokens, with each export request.
+
+OAuth
+   {+service+} obtains a short-lived bearer token from the OAuth 2.0
+   token endpoint that you provide, and uses the token to authenticate
+   export requests. The integration supports the following OAuth 2.0
+   client authentication methods:
+
+   - :guilabel:`Client Secret`: {+service+} sends the client ID and
+     client secret to your token endpoint by using HTTP Basic
+     authentication (``client_secret_basic``). {+service+} encrypts
+     the client secret at rest and never returns it after you save
+     the integration.
+
+   - :guilabel:`Private Key JWT`: {+service+} signs client assertions
+     with an ``RS256`` signing key that {+service+} manages instead of
+     a shared secret. After you save the integration, {+service+}
+     generates a :guilabel:`JWKS URL` that serves the public signing
+     keys for the integration. Register this URL with your identity
+     provider so that it can verify the signed assertions. The JWKS
+     URL remains fixed for the lifetime of the integration, and
+     {+service+} rotates the signing key without changing the URL.
+
+   OAuth authentication requires the following information:
+
+   - Token endpoint URL. The URL must use HTTPS.
+   - Client ID registered with the token endpoint.
+   - (Optional) Up to 20 scopes to request on the token.
+   - (Optional) Up to 10 additional parameters to include in the
+     token request, such as ``audience`` or ``resource``.
+
+To configure authentication programmatically, use the
+{+atlas-admin-api+} `Metric Integrations endpoints
+<https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/group/endpoint-metric-integrations/>`__.
+
 .. _otel-procedure:
 
 Procedure
 ~~~~~~~~~
 
-.. composable-tutorial::
-   :options: otel-integration-type
-   :defaults: custom
+Custom OTLP Endpoint
+^^^^^^^^^^^^^^^^^^^^
 
-   .. selected-content::
-      :selections: custom
+.. include:: /includes/steps-configure-otel-custom-integration.rst
 
-      .. include:: /includes/steps-configure-otel-custom-integration.rst
+Dynatrace
+^^^^^^^^^
 
-   .. selected-content::
-      :selections: dynatrace
+.. include:: /includes/steps-configure-otel-dynatrace-integration.rst
 
-      .. include:: /includes/steps-configure-otel-dynatrace-integration.rst
+New Relic
+^^^^^^^^^
 
-   .. selected-content::
-      :selections: newrelic
-
-      .. include:: /includes/steps-configure-otel-newrelic-integration.rst
+.. include:: /includes/steps-configure-otel-newrelic-integration.rst
 
 .. _otel-behavior:
 
 Behavior
 ~~~~~~~~
 
-The Otel integration forwards the metrics {+atlas-sp+} emits to OpenTelemetry.
-The Otel integration does not process any of these metrics. 
+The OTel integration forwards the metrics in the categories that you
+select to your OTel endpoint. The integration does not process these
+metrics.
 
-Upon creating, updating, or triggering a test of your integration,
-{+atlas-sp+} issues a test metric to validate that the integration is
-operational.
+When you create, update, or test your integration, {+service+} issues
+a test metric to validate that the integration is operational.
 
-{+atlas-sp+} can simultaneously support up to:
+{+service+} can simultaneously support up to:
 
 - One New Relic OTel sink
 - One Dynatrace OTel sink
@@ -113,3 +153,123 @@ operational.
 
 The availability of each sink type is unaffected by the usage of any
 other.
+
+.. _otel-metrics:
+
+Metrics
+~~~~~~~
+
+The OTel integration sends the metrics in the categories that you
+select when you configure the integration. To select categories through
+the API, set the ``metricSelection`` field when you use the
+{+atlas-admin-api+} `Metric Integrations endpoints
+<https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/group/endpoint-metric-integrations/>`__.
+
+The following table lists the categories in alphabetical order:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 50
+
+   * - Category
+     - API Value
+     - Description
+
+   * - :guilabel:`Atlas Stream Processing`
+     - ``ATLAS_STREAM_PROCESSING``
+     - Message throughput, processing latency, resource usage, and
+       processor status for {+atlas-sp+}.
+
+   * - :guilabel:`Database Statistics`
+     - ``DB_STATS``
+     - Data and storage sizes, average object size, and counts of
+       collections, indexes, documents, and views.
+
+   * - :guilabel:`Hardware Metrics`
+     - ``HARDWARE_METRICS``
+     - CPU, disk, memory, network, and system pressure metrics for
+       dedicated cluster hosts.
+
+   * - :guilabel:`MongoDB Metrics`
+     - ``MONGODB_METRICS``
+     - Operation, connection, replication, query execution, cache,
+       queue, and memory metrics for MongoDB processes.
+
+   * - :guilabel:`Query Shape Insights`
+     - ``QUERY_SHAPE_INSIGHTS``
+     - Query execution counts, latency, CPU usage, document statistics,
+       and index key statistics by query shape.
+
+   * - :guilabel:`Search Metrics`
+     - ``SEARCH_METRICS``
+     - Search index size, indexing and query activity, replication
+       lag, Java Virtual Machine memory, and disk metrics for {+fts+}.
+
+   * - :guilabel:`Sharding Metrics`
+     - ``SHARDING_METRICS``
+     - Balancer and shard status, chunk activity, collection counts,
+       and data distribution metrics for sharded clusters.
+
+To learn more about these metrics, see the following documentation:
+
+- :ref:`Stream Processor Metrics <atlas-sp-metrics>`
+- :ref:`MongoDB process metrics <review-mongodb-process-metrics>`
+- :ref:`Query Shape Insights <query-shape-insights>`
+- :ref:`MongoDB Search metrics <review-atlas-search-metrics>`
+- :ref:`Sharded cluster metrics <review-sharded-cluster-metrics>`
+
+Atlas Stream Processing
+^^^^^^^^^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Atlas Stream Processing` category:
+
+.. include:: /includes/otel-metrics/atlas-stream-processing.rst
+
+Database Statistics
+^^^^^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Database Statistics` category:
+
+.. include:: /includes/otel-metrics/database-statistics.rst
+
+Hardware Metrics
+^^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Hardware Metrics` category:
+
+.. include:: /includes/otel-metrics/hardware-metrics.rst
+
+MongoDB Metrics
+^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`MongoDB Metrics` category:
+
+.. include:: /includes/otel-metrics/mongodb-metrics.rst
+
+Query Shape Insights
+^^^^^^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Query Shape Insights` category:
+
+.. include:: /includes/otel-metrics/query-shape-insights.rst
+
+Search Metrics
+^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Search Metrics` category:
+
+.. include:: /includes/otel-metrics/search-metrics.rst
+
+Sharding Metrics
+^^^^^^^^^^^^^^^^
+
+The integration sends the following metrics for the
+:guilabel:`Sharding Metrics` category:
+
+.. include:: /includes/otel-metrics/sharding-metrics.rst

@@ -1,4 +1,4 @@
-To configure an {+service+} integration with Dynatrace via OTel:
+To configure an {+service+} integration with Dynatrace through OTel:
 
 .. procedure::
    :style: normal
@@ -7,8 +7,8 @@ To configure an {+service+} integration with Dynatrace via OTel:
       
    .. step:: Configure your Dynatrace provider.
 
-      a. Click :guilabel:`Configure` for the OpenTelemtry Metrics
-         integration card.
+      a. Click :guilabel:`Configure` for the :guilabel:`OpenTelemetry
+         Metrics` integration card.
       
       #. From the :guilabel:`Provider` dropdown menu, select
          :guilabel:`Dynatrace`.
@@ -17,8 +17,8 @@ To configure an {+service+} integration with Dynatrace via OTel:
 
       #. Provide your Dynatrace :guilabel:`API Token`.
 	       
-      #. (Optional) To enable {+atlas-sp+} metrics tracking, 
-         check the :guilabel:`Atlas Stream Processing` box under the
-	 :guilabel:`Select Metrics to Send` heading.
+      #. Under :guilabel:`Select Metrics to Send`, select the
+         categories of metrics to send. To view the metrics in each
+         category, see :ref:`otel-metrics`.
       
       #. Click :guilabel:`Save`.
