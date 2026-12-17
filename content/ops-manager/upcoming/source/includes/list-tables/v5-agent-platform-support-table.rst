@@ -10,14 +10,14 @@
       - 4.0
       - 3.6
     * - x86_64
-      - RHEL/Centos 7
+      - RHEL 7
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
     * -
-      - RHEL/Centos 8 
+      - RHEL 8 
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
@@ -87,7 +87,7 @@
       -
       -
     * - ARM
-      - RHEL/Centos 8
+      - RHEL 8
       - :icon:`check-circle`
       - :icon:`check-circle`
       -
@@ -101,14 +101,14 @@
       -
       -
     * - PowerPC/ ppc64le
-      - RHEL/ Centos 7
+      - RHEL 7
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`
     * - 
-      - RHEL/ Centos 8
+      - RHEL 8
       - :icon:`check-circle`
       - :icon:`check-circle`
       - :icon:`check-circle`

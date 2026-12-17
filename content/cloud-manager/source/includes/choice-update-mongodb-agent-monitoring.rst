@@ -51,18 +51,16 @@ host running your legacy Monitoring Agent.
    .. selected-content::
       :selections: rhel, None, ppc, None, rpm
 
-      Use this procedure to update to the {+mdbagent+} on RHEL /
-      CentOS (7.x) on PowerPC architecture (managing MongoDB 3.4 or
-      later deployments) using an ``rpm`` package:
+      Use this procedure to update to the {+mdbagent+} on RHEL (7.x) on PowerPC architecture (managing MongoDB
+      3.4 or later deployments) using an ``rpm`` package:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-ppc641e.rhel7-rpm.rst
 
    .. selected-content::
       :selections: rhel, None, ppc, None, tar
 
-      Use this procedure to update to the {+mdbagent+} on RHEL /
-      CentOS (7.x) on PowerPC architecture (managing MongoDB 3.4 or
-      later deployments) using a ``tar`` archive:
+      Use this procedure to update to the {+mdbagent+} on RHEL (7.x) on PowerPC architecture (managing MongoDB
+      3.4 or later deployments) using a ``tar`` archive:
 
       .. include:: /includes/steps/update-monitoring-to-mongodb-agent-rhel7-ppc64le-tar.rst
 

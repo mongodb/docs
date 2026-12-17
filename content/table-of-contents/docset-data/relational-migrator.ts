@@ -104,9 +104,9 @@ const tocData: TocItem[] = [
                 url: '/docs/relational-migrator/installation/install-on-an-unattended-server/windows-server-installation',
               },
               {
-                label: 'RHEL/CentOS Linux',
+                label: 'RHEL Linux',
                 contentSite: 'docs-relational-migrator',
-                url: '/docs/relational-migrator/installation/install-on-an-unattended-server/rhel-centos-server-installation',
+                url: '/docs/relational-migrator/installation/install-on-an-unattended-server/rhel-server-installation',
               },
               {
                 label: 'Debian Linux',

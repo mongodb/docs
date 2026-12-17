@@ -315,18 +315,16 @@ host where you are installing the {+mdbagent+}.
 
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
-      Use this procedure to install the {+mdbagent+} on RHEL /
-      CentOS 8.x on PowerPC architecture (managing MongoDB 4.2 or
-      later deployments) using an ``rpm`` package:
+      Use this procedure to install the {+mdbagent+} on RHEL 8.x on PowerPC architecture (managing MongoDB
+      4.2 or later deployments) using an ``rpm`` package:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-ppc64le.rhel8-rpm.rst
 
    .. selected-content::
       :selections: rhel, None, None, None, ppc, None, None, rhel8-tar, None
 
-      Use this procedure to install the {+mdbagent+} on RHEL /
-      CentOS 8.x on PowerPC architecture (managing MongoDB 4.2 or
-      later deployments) using a ``tar`` archive:
+      Use this procedure to install the {+mdbagent+} on RHEL 8.x on PowerPC architecture (managing MongoDB
+      4.2 or later deployments) using a ``tar`` archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel8-ppc64le-tar.rst
 
@@ -335,18 +333,16 @@ host where you are installing the {+mdbagent+}.
 
       .. include:: /includes/agents/binaries-removed-from-path.rst
 
-      Use this procedure to install the {+mdbagent+} on RHEL /
-      CentOS 9.x on PowerPC architecture (managing MongoDB 8.0.7 or
-      later deployments) using an ``rpm`` package:
+      Use this procedure to install the {+mdbagent+} on RHEL 9.x on PowerPC architecture (managing MongoDB
+      8.0.7 or later deployments) using an ``rpm`` package:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-ppc64le.rhel9-rpm.rst
 
    .. selected-content::
       :selections: rhel, None, None, None, ppc, None, None, rhel9-tar, None
 
-      Use this procedure to install the {+mdbagent+} on RHEL /
-      CentOS 9.x on PowerPC architecture (managing MongoDB 8.0.7 or
-      later deployments) using a ``tar`` archive:
+      Use this procedure to install the {+mdbagent+} on RHEL 9.x on PowerPC architecture (managing MongoDB
+      8.0.7 or later deployments) using a ``tar`` archive:
 
       .. include:: /includes/steps/install-mongodb-agent-manage-rhel9-ppc64le-tar.rst
 

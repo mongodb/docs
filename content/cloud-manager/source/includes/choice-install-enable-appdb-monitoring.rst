@@ -80,7 +80,7 @@
          .. tab:: PowerPC
             :tabid: ppc
 
-            On RHEL / CentOS (7.x) on PowerPC architecture (managing
+            On RHEL (7.x) on PowerPC architecture (managing
             MongoDB 3.4 or later deployments):
 
             .. tabs::

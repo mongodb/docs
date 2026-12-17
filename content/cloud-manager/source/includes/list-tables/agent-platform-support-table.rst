@@ -6,10 +6,10 @@
       - Distro/OS
       - 5.0
     * - x86_64
-      - RHEL/Centos 7
+      - RHEL 7
       - :icon:`check-circle`
     * -
-      - RHEL/Centos 8 
+      - RHEL 8 
       - :icon:`check-circle`
     * -
       - Amazon Linux 2
@@ -36,16 +36,16 @@
       - Ubuntu 20.x
       - :icon:`check-circle`
     * - ARM
-      - RHEL/Centos 8
+      - RHEL 8
       - :icon:`check-circle`
     * - 
       - Amazon Linux 2
       - :icon:`check-circle`
     * - PowerPC/ ppc64le
-      - RHEL/ Centos 7
+      - RHEL 7
       - :icon:`check-circle`
     * - 
-      - RHEL/ Centos 8
+      - RHEL 8
       - :icon:`check-circle`
     * - zSeries/ 390x
       - RHEL 7 
