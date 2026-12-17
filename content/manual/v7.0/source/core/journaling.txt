@@ -35,34 +35,40 @@ required to recover information that occurred after the last checkpoint.
 
    .. include:: /includes/journal-option-removed.rst
 
-With journaling, the recovery process:
+For replica set deployments, the recovery process:
 
-#. Looks in the data files to find the identifier of the last
-   checkpoint.
+#. Loads the last stable checkpoint and gets the recovery timestamp.
 
-#. Searches in the journal files for the record that
-   matches the identifier of the last checkpoint.
+#. Truncates the oplog to remove holes.
 
-#. Apply the operations in the journal files since the last checkpoint.
+#. Replays the oplog from the recovery timestamp onwards.
+
+#. Reconstructs prepared transactions and resumes replication.
+
+For standalone instances, the recovery process:
+
+#. Loads the last checkpoint.
+
+#. Replays the journal entries recorded since that checkpoint.
 
 .. _journal-process:
 
 Journaling Process
 ~~~~~~~~~~~~~~~~~~
 
-With journaling, WiredTiger creates one journal record for each client
-initiated write operation. The journal record includes any internal
-write operations caused by the initial write. For example, an update to
-a document in a collection may result in modifications to the indexes;
-WiredTiger creates a single journal record that includes both the
-update operation and its associated index modifications.
+WiredTiger journals any collection or index with ``log=(enabled=true)``
+specified at creation. For replica set deployments, WiredTiger
+journals the change log stored in the oplog collection, and most
+non-replicated local database collections. For standalone instances,
+WiredTiger journals all collections and does not create an oplog
+collection. The oplog contains entries for all replicated collections,
+so per-collection logging is only needed for collections that are not
+replicated.
 
 MongoDB configures WiredTiger to use in-memory buffering for storing
 the journal records. Threads coordinate to allocate and copy
 into their portion of the buffer. All journal records up to 128
 kB are buffered.
-
-
 
 .. include:: /includes/extracts/wt-journal-frequency.rst
 
@@ -92,17 +98,20 @@ where ``<sequence>`` is a zero-padded number starting from
 Journal Records
 ```````````````
 
-Journal files contain a record per each client initiated write operation
+WiredTiger uses a logical log that records operations. Depending on the
+deployment, journal records contain the following:
 
-- The journal record includes any internal write operations caused by
-  the initial write. For example, an update to a document in a
-  collection may result in modifications to the indexes; WiredTiger
-  creates a single journal record that includes both the update
-  operation and its associated index modifications.
+- For replica set deployments, most journal records contain inserts
+  into the oplog collection.
 
-- Each record has a unique identifier.
+- For standalone instances, journal records represent writes to all
+  collections.
 
-- The minimum journal record size for WiredTiger is 128 bytes.
+All journal records:
+
+- Have a unique identifier.
+
+- Have a minimum size of 128 bytes for WiredTiger.
 
 Compression
 ```````````
