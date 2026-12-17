@@ -41,6 +41,37 @@ identifiers stay as they are.
 
 A protected element is kept whole, children included.
 
+## Translating through a memory
+
+`translateHtml` does the whole round trip and makes sure each distinct unit is
+paid for once:
+
+```ts
+import { translateHtml } from 'translation-html-adapter';
+
+const { html, stats } = await translateHtml(page, {
+  locale: 'es',
+  translate, // (payload, tokensToKeep) => translated values; null for a unit that failed
+  memory, // anything with get(key) and set(key, value), e.g. a Map
+});
+```
+
+- Each unit is looked up in `memory` under `memoryKey(locale, unitText)`. Only
+  units that are not there are sent to `translate`, in batches (8,000
+  characters or 80 units by default, three batches at a time).
+- Pass the same `inFlight` map to pages translated at the same time and a unit
+  two pages both need is sent once.
+- `translate` reports failure per unit: return `null` for that unit, or leave
+  it out, and the rest of the batch is still used. A call that throws or
+  returns nothing fails every unit in the batch.
+- A translation that is blank, or that lost or changed a markup token, is
+  discarded and never stored. Failed units get one more attempt; after that
+  the unit keeps its original HTML and is counted in `stats.failedUnits`, and
+  the next call sends it again.
+
+The caller owns the memory (where it is kept, when it is saved) and the
+translate function (which backend, which glossary).
+
 ## Rebuilding
 
 `reconstruct(extracted, translations)` takes one translation per unit, in

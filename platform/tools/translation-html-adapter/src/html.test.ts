@@ -86,4 +86,41 @@ describe('reconstruct', () => {
       expect(reconstruct(extracted, [bad])).toBe(html);
     }
   });
+
+  describe('token order', () => {
+    const unitOf = (html: string) => extract(html).units[0]!;
+
+    it('rejects a close tag placed before its open tag', () => {
+      const unit = unitOf('<p>See the <a href="/x">docs</a>.</p>');
+      expect(tokensIntact(unit, `Ver ${T(1)}el doc${T(0)}.`)).toBe(false);
+    });
+
+    it('rejects tags that cross', () => {
+      const unit = unitOf('<p>Use <b>bold <i>both</i></b> here</p>');
+      expect(tokensIntact(unit, `Usa ${T(1)}negrita ${T(0)}ambas${T(2)}${T(3)}`)).toBe(false);
+      expect(tokensIntact(unit, `Usa ${T(0)}negrita ${T(1)}ambas${T(3)}${T(2)}`)).toBe(false);
+    });
+
+    it('keeps the original HTML when the translated order would break nesting', () => {
+      const html = '<p>See the <a href="/x">docs</a>.</p>';
+      expect(reconstruct(extract(html), [`Ver ${T(1)}el doc${T(0)}.`])).toBe(html);
+    });
+
+    it('accepts reordered sibling pairs and moved pairs', () => {
+      const unit = unitOf('<p>Click <a href="/a">one</a> or <a href="/b">two</a> now</p>');
+      expect(tokensIntact(unit, `Haz clic ${T(2)}dos${T(3)} o ${T(0)}uno${T(1)} ya`)).toBe(true);
+    });
+
+    it('lets void tags, entities and protected elements move freely', () => {
+      const unit = unitOf('<p>Run <code>ls</code> then<br>stop&copy; now</p>');
+      expect(unit.tokens).toHaveLength(3);
+      expect(tokensIntact(unit, `${T(2)} Ahora ${T(1)} ejecuta ${T(0)}`)).toBe(true);
+    });
+
+    it('does not reject a unit whose source markup is already unbalanced', () => {
+      const unit = unitOf('<p>Hello <span>one</p><div>two</span> three</div>');
+      const order = unit.tokens.map((_, n) => T(n)).join('x');
+      expect(tokensIntact(unit, order)).toBe(true);
+    });
+  });
 });

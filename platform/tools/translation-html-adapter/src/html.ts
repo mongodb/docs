@@ -317,15 +317,68 @@ const escapeText = (text: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/\u00A0/g, '&nbsp;');
 
-/** True when `translated` carries each of the unit's tokens exactly once and no others. */
+type TagKind = { open: boolean; name: string };
+
+/**
+ * Whether a token is a lone open or close tag. Anything else (void tags, comments,
+ * entities, a whole protected element) stands on its own and may move freely.
+ */
+function tagKind(raw: string): TagKind | undefined {
+  const nodes = tokenize(raw);
+  const node = nodes[0];
+  if (nodes.length !== 1 || node?.kind !== 'tag' || VOID.has(node.name) || node.selfClosing) return undefined;
+  return { open: !node.closing, name: node.name };
+}
+
+/**
+ * Pairs each close tag with the nearest open tag of the same name before it, for
+ * tokens taken in `order`. Opens that a close skips over (crossed nesting) stay unpaired.
+ */
+function pairTags(order: number[], kinds: (TagKind | undefined)[]): Map<number, number> {
+  const pairs = new Map<number, number>();
+  const stack: number[] = [];
+  for (const n of order) {
+    const kind = kinds[n];
+    if (!kind) continue;
+    if (kind.open) {
+      stack.push(n);
+      continue;
+    }
+    for (let i = stack.length - 1; i >= 0; i--) {
+      if (kinds[stack[i]!]!.name === kind.name) {
+        pairs.set(stack[i]!, n);
+        stack.length = i;
+        break;
+      }
+    }
+  }
+  return pairs;
+}
+
+/**
+ * True when `translated` carries each of the unit's tokens exactly once and no
+ * others, and its open and close tags still pair up the way they did in the
+ * source. A translator may reorder tokens to fit the target language, but
+ * `</a>` before `<a>`, or `<b><i></b></i>`, would rebuild into broken HTML.
+ */
 export function tokensIntact(unit: Unit, translated: string): boolean {
+  const order: number[] = [];
   const seen = new Set<number>();
   for (const m of translated.matchAll(ANY_TOKEN)) {
     const n = Number(m[1]);
     if (n >= unit.tokens.length || seen.has(n)) return false;
     seen.add(n);
+    order.push(n);
   }
-  return seen.size === unit.tokens.length && !/[]/.test(translated.replace(ANY_TOKEN, ''));
+  if (seen.size !== unit.tokens.length || /[\uE000\uE001]/.test(translated.replace(ANY_TOKEN, ''))) return false;
+
+  const kinds = unit.tokens.map(tagKind);
+  const expected = pairTags(
+    unit.tokens.map((_, n) => n),
+    kinds,
+  );
+  const actual = pairTags(order, kinds);
+  return expected.size === actual.size && [...expected].every(([open, close]) => actual.get(open) === close);
 }
 
 /** Rebuilds the page. A unit without a translation keeps its original HTML. */
