@@ -38,6 +38,7 @@ export const DownloadButton = () => {
           }}
         >
           <DownloadIcon slot="icon" />
+          {t('offline.download')}
         </Button>
       </TooltipTrigger>
       <Tooltip>{t('offline.download_the_docs')}</Tooltip>

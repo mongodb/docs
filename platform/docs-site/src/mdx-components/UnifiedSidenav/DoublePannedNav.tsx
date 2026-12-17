@@ -39,6 +39,7 @@ export const DoublePannedNav = ({
 }: DoublePannedNavProps) => {
   const { t } = getTranslator();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isHoverSuppressed, setIsHoverSuppressed] = useState(false);
   const l2Items = currentL2s?.items;
   const hasL2 = !!l2Items?.length;
 
@@ -82,8 +83,10 @@ export const DoublePannedNav = ({
         styles.doublePannedNav,
         hasL2 && styles.withL2,
         isCollapsed && styles.rail,
+        isHoverSuppressed && styles.hoverSuppressed,
         isAccordionOnly && styles.accordionOnly,
       )}
+      onPointerLeave={() => setIsHoverSuppressed(false)}
     >
       <div className={styles.tabs}>
         <ProductTabs slug={slug} />
@@ -91,7 +94,11 @@ export const DoublePannedNav = ({
       <div className={styles.panes}>
         <AppLayoutProvider
           isSideNavPinned={!isCollapsed}
-          onSideNavPinnedChange={(isPinned) => setIsCollapsed(!isPinned)}
+          onSideNavPinnedChange={(isPinned) => {
+            setIsCollapsed(!isPinned);
+            // The pointer is still over the nav after the toggle press, so :hover would reopen it at once.
+            setIsHoverSuppressed(!isPinned);
+          }}
         >
           <div className={styles.left}>
             <TocNavTree
