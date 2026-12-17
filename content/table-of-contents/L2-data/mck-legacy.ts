@@ -475,7 +475,7 @@ const mckLegacy: TocItem[] = [
         label: 'Install and Use with MongoDB Community Edition',
         contentSite: 'mck',
         url: '/docs/kubernetes/:version/tutorial/install-fts-vs-with-community',
-        versions: { excludes: ['v1.1', 'v1.2', 'v1.3', 'v1.4', 'v1.5'] },
+        versions: { excludes: ['v1.1', 'v1.2', 'v1.3'] },
       },
       {
         label: 'Install and Use with MongoDB Enterprise Edition',
@@ -491,7 +491,7 @@ const mckLegacy: TocItem[] = [
         label: 'Migrate External MongoDB Enterprise to Use gRPC',
         contentSite: 'mck',
         url: '/docs/kubernetes/:version/tutorial/migrate-fts-vs-with-external-mongod-to-grpc',
-        versions: { excludes: ['v1.1', 'v1.2', 'v1.3', 'v1.4', 'v1.5'] },
+        versions: { excludes: ['v1.1', 'v1.2', 'v1.3'] },
       },
       {
         label: 'Use Search & Vector Search',
