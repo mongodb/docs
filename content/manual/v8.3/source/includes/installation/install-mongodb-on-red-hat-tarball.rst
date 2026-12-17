@@ -1,6 +1,6 @@
-=================================================================
-Install MongoDB Community on Red Hat or CentOS using .tgz Tarball
-=================================================================
+=======================================================
+Install MongoDB Community on Red Hat using .tgz Tarball
+=======================================================
 
 .. |arrow| unicode:: U+27A4
 .. |edition| replace:: Community
@@ -14,7 +14,7 @@ Overview
 --------
 
 Use this tutorial to manually install MongoDB {+version+} |edition|
-Edition on Red Hat Enterprise Linux, CentOS Linux, or Oracle Linux
+Edition on Red Hat Enterprise Linux or Oracle Linux
 [#oracle-linux]_ using a downloaded ``.tgz`` tarball.
 
 MongoDB Version

@@ -1,6 +1,6 @@
 
 Use this tutorial to manually install MongoDB {+version+} |edition|
-Edition on Red Hat Enterprise Linux, CentOS Linux, or Oracle Linux using
+Edition on Red Hat Enterprise Linux or Oracle Linux using
 a downloaded ``.tgz`` tarball.
 
 .. important::

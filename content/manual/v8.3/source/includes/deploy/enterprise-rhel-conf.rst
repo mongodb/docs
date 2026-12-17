@@ -29,7 +29,7 @@ that you can install MongoDB Enterprise directly using ``yum``:
 
 You can also download the ``.rpm`` files directly from the
 `MongoDB repository <https://repo.mongodb.com/yum/redhat/>`_.
-Downloads are organized by Red Hat / CentOS
+Downloads are organized by Red Hat
 version (e.g. ``9``), then MongoDB
 :ref:`release version <release-version-numbers>`
 (e.g. ``{+version+}``), then architecture (e.g. ``x86_64``).

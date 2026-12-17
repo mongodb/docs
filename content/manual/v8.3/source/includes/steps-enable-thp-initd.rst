@@ -102,15 +102,15 @@
 
                 sudo insserv /etc/init.d/enable-transparent-hugepages
 
-         * - Red Hat, CentOS, Amazon Linux, and derivatives
+         * - Red Hat, Amazon Linux, and derivatives
 
            - .. code:: sh
 
                 sudo chkconfig --add enable-transparent-hugepages
 
 
-   .. step:: (*Optional*) Customize tuned or ktune profile 
-    
-      If you are using ``tuned`` or ``ktune`` profiles on 
-      :abbr:`RHEL (Red Hat Enterprise Linux)`/ CentOS, you must also create 
+   .. step:: (*Optional*) Customize tuned or ktune profile
+
+      If you are using ``tuned`` or ``ktune`` profiles on
+      :abbr:`RHEL (Red Hat Enterprise Linux)`, you must also create
       a custom ``tuned`` profile.
