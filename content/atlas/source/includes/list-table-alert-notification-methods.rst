@@ -223,8 +223,12 @@
 
        #. (Optional) To customize the webhook request headers and body
           content, use the :guilabel:`Webhook Headers Template` and
-          :guilabel:`Webhook Body Template` fields with FreeMarker
-          templates. When you view or edit an alert with configured
-          templates, the templates appear redacted with ``******`` and
-          can be overwritten.
+          :guilabel:`Webhook Body Template` fields to define templates
+          with ``${field}`` placeholders for alert fields and
+          ``${eventType}`` for the notification action (for example,
+          ``alert.open`` or ``alert.close``). |service| replaces
+          each placeholder with the corresponding alert value when it
+          sends the notification. When you view or edit an alert with
+          configured templates, the templates appear redacted with
+          ``******`` and can be overwritten.
   
