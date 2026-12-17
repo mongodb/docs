@@ -1,0 +1,157 @@
+.. _om-enable-encryption-at-rest:
+
+==========================================
+Enable Encryption at Rest for a Deployment
+==========================================
+
+.. meta::
+   :description: Enable encryption at rest on a managed standalone, replica set, or sharded cluster in Ops Manager using KMIP, then review and deploy the configuration.
+
+.. default-domain:: mongodb
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecols
+
+Use |mms| Advanced Configuration Options to enable MongoDB
+Encryption at Rest for a managed standalone, replica set, or sharded
+cluster. To learn more, see :ref:`Encryption at Rest for Managed
+Deployments <om-encryption-at-rest>`.
+
+Before You Begin
+----------------
+
+Before you configure encryption, verify these prerequisites:
+
+- Use MongoDB Enterprise.
+- Configure a |kmip|-compliant key manager and a valid client
+  certificate. Make the client certificate and |kmip| server CA file
+  available to each ``mongod`` process. For details, see
+  :ref:`how to encrypt using a new key <encrypt-with-new-key>`.
+
+When you enable encryption at rest, |mms| performs the following
+actions, depending on the type of deployment:
+
+- For replica sets with at least two data-bearing members, the
+  {+mdbagent+} resyncs each data-bearing member, one at a time.
+  Resyncing copies data from another member to rebuild that member's
+  data files. The rebuilt data files are encrypted. Allow time for
+  the resync, and ensure the replica set has a healthy majority and
+  at least two healthy data-bearing members. To learn more about
+  rolling initial sync, see :ref:`Perform a Rolling Initial Sync
+  <replica-set-rolling-initial-sync>` in the MongoDB Server manual.
+  |mms| performs this resync for you. You don't need to follow the
+  manual procedure.
+- For sharded clusters, the {+mdbagent+} resyncs the data-bearing
+  members of each shard replica set and any separate config-server
+  replica set as it does for replica sets with at least two
+  data-bearing members. The rebuilt data files are encrypted. For
+  any single-member replica set in the sharded cluster, the
+  {+mdbagent+} uses ``mongodump`` and ``mongorestore`` instead of
+  resyncing.
+- For standalones and single-member replica sets, the {+mdbagent+}
+  uses ``mongodump`` and ``mongorestore`` instead of resyncing to
+  rebuild the data files with encryption enabled. The {+mdbagent+}
+  creates a temporary backup directory alongside the data directory.
+  Ensure that the parent directory is writable by the {+mdbagent+}
+  user, and allow time and disk space for the temporary backup.
+
+.. important::
+
+   If you plan to back up the deployment with |mms|, use |kmip|
+   rather than local key management. See how to
+   :ref:`configure encrypted backup snapshots <encrypt-snapshots>`.
+
+Steps
+-----
+
+.. procedure::
+
+   .. step:: Open the deployment configuration.
+
+      In |mms|, go to :guilabel:`Deployment` and select
+      :guilabel:`Processes`. Click :guilabel:`MODIFY` next to a
+      process in the standalone, replica set, or sharded cluster
+      that you want to encrypt.
+
+   .. step:: Open the advanced configuration options.
+
+      Scroll to :guilabel:`Advanced Configuration Options`, then
+      click :guilabel:`Add Option`.
+
+   .. step:: Enable encryption.
+
+      Select :guilabel:`enableEncryption`
+      (:setting:`security.enableEncryption`) and click :guilabel:`Add`.
+      Set the option to ``true`` for each ``mongod`` process. For a
+      sharded cluster, set ``enableEncryption`` to ``true`` for each
+      ``mongod`` process in every shard and any separate config-server
+      replica set. Do not set ``enableEncryption`` for ``mongos``
+      processes in the sharded cluster.
+
+   .. step:: Configure the KMIP connection.
+
+      Add the following options for each ``mongod`` process on which
+      you enabled encryption:
+
+      .. list-table::
+         :widths: 20 40
+
+         * - :guilabel:`kmipServerName`
+             (:setting:`security.kmip.serverName`)
+           - Enter the hostname or IP address of the |kmip| server.
+             The name must match the server certificate.
+
+         * - :guilabel:`kmipPort`
+             (:setting:`security.kmip.port`)
+           - Enter the port on which the |kmip| server listens for
+             connections. The default port is ``5696``.
+
+         * - :guilabel:`kmipServerCAFile`
+             (:setting:`security.kmip.serverCAFile`)
+           - Enter the path to the CA certificate file that the
+             ``mongod`` processes use to verify the |kmip| server.
+             Make the file available to each ``mongod`` process.
+
+         * - :guilabel:`kmipClientCertificateFile`
+             (:setting:`security.kmip.clientCertificateFile`)
+           - Enter the path to a ``.pem`` file containing the client
+             certificate and private key that ``mongod`` uses to
+             authenticate to the |kmip| server. Make the file
+             available to each ``mongod`` process.
+
+         * - :guilabel:`kmipClientCertificatePassword`
+             (:setting:`security.kmip.clientCertificatePassword`)
+           - If the client certificate's private key is encrypted,
+             enter its password. Otherwise, omit this option.
+
+      For other security options, see :ref:`Advanced Options: Security
+      <advanced-options-security>`.
+
+   .. step:: Save the configuration.
+
+      Click :guilabel:`Save`.
+
+   .. step:: Review the changes.
+
+      Click :guilabel:`Review & Deploy` and inspect the proposed
+      configuration.
+
+   .. step:: Deploy the changes.
+
+      Click :guilabel:`Confirm & Deploy`.
+
+Next Steps
+----------
+
+To configure backups for the encrypted deployment, see how to
+:ref:`configure encrypted backup snapshots <encrypt-snapshots>`.
+
+Learn More
+----------
+
+- :ref:`Encrypt Using a New Key <encrypt-with-new-key>`
+- :ref:`Advanced Options for MongoDB Deployments
+  <om-deployment-advanced-options>`

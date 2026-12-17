@@ -2,7 +2,7 @@ The manual restore process has the following high-level stages that you
 perform with help from MongoDB Support:
 
 1. Connect to each replica set and the Config Server Replica Set (CSRS)
-   with either the legacy |mongo| shell or {+mongosh+}.
+   with either the legacy ``mongo`` shell or {+mongosh+}.
 
 2. (Optional). :v4.2:`Review the configuration file of each replica set and CSRS </tutorial/restore-sharded-cluster/#a-optional-review-replica-set-configurations>`.
    After you complete the restore process, you can reconstruct the

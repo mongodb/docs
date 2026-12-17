@@ -1018,9 +1018,22 @@ const tocData: TocItem[] = [
             url: '/docs/ops-manager/:version/tutorial/manage-two-factor-authentication',
           },
           {
-            label: 'Encrypt Snapshots',
+            label: 'Encryption at Rest for Managed Deployments',
             contentSite: 'ops-manager',
-            url: '/docs/ops-manager/:version/tutorial/encrypt-snapshots',
+            url: '/docs/ops-manager/:version/core/encryption-at-rest-for-managed-deployments',
+            collapsible: true,
+            items: [
+              {
+                label: 'Enable Encryption at Rest for a Deployment',
+                contentSite: 'ops-manager',
+                url: '/docs/ops-manager/:version/tutorial/enable-encryption-at-rest-for-a-deployment',
+              },
+              {
+                label: 'Configure Encrypted Backup Snapshots in Ops Manager',
+                contentSite: 'ops-manager',
+                url: '/docs/ops-manager/:version/tutorial/encrypt-snapshots',
+              },
+            ],
           },
           {
             label: 'Automation Config Encryption',
