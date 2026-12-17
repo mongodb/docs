@@ -5,7 +5,7 @@ mongorestore Behavior, Access, and Usage
 ============================================
 
 .. meta::
-   :description: Understand how to use `mongorestore` for restoring MongoDB data, including behavior, access requirements for self-managed and Atlas clusters, and usage in backup strategies.
+   :description: Learn how to use mongorestore to restore MongoDB data, including behavior, access requirements for self-managed and Atlas clusters, and backup strategy use.
 
 .. default-domain:: mongodb
 
@@ -154,8 +154,8 @@ it with :option:`--oplogFile <mongorestore --oplogFile>`, ``mongodump``
 can't detect the FCV change, so check that the range you restore
 doesn't span a conversion.
 
-Using ``mongorestore`` on Atlas Free and Flex  Clusters 
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Using ``mongorestore`` on Atlas Free and Flex Clusters
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 On free (``M0``) and Flex clusters, the
 following limitations apply:
@@ -203,6 +203,25 @@ Crash Behavior
 .. |data-action| replace:: restored
 
 .. include:: /includes/fact-target-cluster-rollbacks.rst
+
+Handling Partial Restores
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If ``mongorestore`` fails during a restore and oplog replay is enabled,
+drop all of the collections in the dump and rerun the restore. The data
+in those collections does not represent a consistent point in time.
+In MongoDB 8.0, this failure can also leave time series collections
+in a state where queries return errors.
+
+If oplog replay is not enabled, any fully restored collection is
+usable, but it is not consistent with partially restored collections.
+The ``mongorestore`` tool prints a message as it starts and finishes
+restoring each collection. Use that output to identify the fully
+restored collections, and drop any other collections that the restore
+updated.
+
+To drop and restore in a single pass, run ``mongorestore`` with the
+:option:`--drop <mongorestore --drop>` option .
 
 .. _mongorestore-required-access:
 
