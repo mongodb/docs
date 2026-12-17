@@ -28,6 +28,11 @@ export const toc: L1TocItem[] = [
                 url: '/docs/atlas/app-connections/credential-rotation-webhook',
               },
               {
+                label: 'Upgrade or Create a Paid Atlas Cluster',
+                contentSite: 'cloud-docs',
+                url: '/docs/atlas/app-connections/upgrade-create-paid-cluster',
+              },
+              {
                 label: 'Manage App Access',
                 contentSite: 'cloud-docs',
                 url: '/docs/atlas/app-connections/manage-app-access',

@@ -1,0 +1,456 @@
+.. _partner-upgrade-create-paid-cluster:
+
+======================================
+Upgrade or Create a Paid Atlas Cluster
+======================================
+
+.. default-domain:: mongodb
+
+.. meta::
+   :keywords: partner api, app connections, upgrade cluster, paid cluster, m0, tenant upgrade, billing, oauth
+   :description: Upgrade a customer's free M0 cluster to a paid tier or create a new paid Atlas cluster from your partner application by using Atlas App Connections delegated OAuth access.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+.. banner::
+   :variant: info
+
+   This guide is for approved design partners. To become a
+   partner, submit the
+   `Become a Partner <https://www.mongodb.com/company/partners/>`__
+   form and include "Partner API" in the
+   :guilabel:`More Information` field.
+
+Atlas App Connections integrations let your customers start on a
+{+Free-cluster+} (``M0``) from inside your product. The free tier
+lets customers prototype and experiment at no cost. When they
+outgrow it, they can upgrade to a paid cluster (``M10`` and above)
+and get past the free-tier limits. A paid cluster provides 10 GB to
+4 TB of storage instead of 512 MB. Paid clusters also support any
+region on |aws|, |gcp|, or |azure| and cross-region deployments for
+high availability or local reads. They include VPC peering, full
+metrics and alerts, and managed backups. MongoDB recommends
+``M30`` and larger tiers for production workloads.
+
+This guide explains how approved design partners can implement
+paid-cluster creation and upgrade flows in their products by using
+|service| App Connections. It covers both paths:
+
+- A customer who outgrows a {+Free-cluster+} can upgrade it to a
+  paid cluster.
+- A customer who already knows they need a paid cluster can create
+  one.
+
+In both flows, the customer is directed to pricing information
+and confirms the tier, provider, and region before anything is
+charged. MongoDB bills the customer's |service| organization
+directly, so your application never handles payment details.
+
+.. note::
+
+   This guide is technical guidance only. Building these flows
+   doesn't by itself qualify you for partner incentives. Separate
+   written terms cover incentives.
+
+Before You Begin
+----------------
+
+Before you start, plan for the following:
+
+- Complete the OAuth 2.1 integration described in
+  :ref:`partner-integration-guide`. Your application uses the
+  customer-delegated access token from that flow for every request
+  in this guide.
+- Submit your disclosure implementation to MongoDB for approval
+  before you offer this functionality to customers, including
+  screenshots or access to a test environment that shows the
+  wording, placement, and user flow of your confirmation screen.
+  To learn more, see :ref:`partner-customer-disclosure`.
+
+.. _partner-upgrade-free-cluster:
+
+Upgrade a Free Cluster to a Paid Cluster
+------------------------------------------
+
+.. procedure::
+   :style: normal
+
+   .. step:: Select the customer's existing {+Free-cluster+} to
+      upgrade.
+
+      In your product's database or integration settings, let the
+      customer select the connected |service| organization,
+      project, and existing ``M0`` cluster. Show the current tier
+      and make clear that they are upgrading that cluster, not
+      creating a new one. Present the customer's available
+      destination tiers and configuration options before they
+      proceed.
+
+      If the customer hasn't connected |service| yet, complete the
+      :ref:`OAuth 2.1 Authorization Code flow with PKCE
+      <partner-oauth-flow>`.
+
+   .. step:: Discover the customer's {+Free-cluster+}.
+
+      Using the delegated bearer token, call the following
+      endpoints:
+
+      - ``GET /api/atlas/v2/orgs`` to list the organizations
+        available to your integration.
+      - ``GET /api/atlas/v2/orgs/{orgId}/groups`` to list the
+        projects in the selected organization.
+      - ``GET /api/atlas/v2/groups/{groupId}/clusters`` to list
+        the clusters and identify the customer's ``M0`` cluster.
+
+      Confirm that the selected cluster is a {+Free-cluster+} and
+      capture its cluster name and project ID (``groupId``).
+
+      If the request returns no organizations, guide the customer
+      to ask an :authrole:`Organization Owner` to enable
+      third-party app connections. For the upgrade, the
+      authorizing user needs at
+      least :authrole:`Project Cluster Manager` access on the
+      project.
+
+   .. step:: Explain the paid change and obtain confirmation.
+
+      Before you make a billable call, present a confirmation
+      screen that meets the MongoDB disclosure requirements. For
+      the requirements and the approval process, see
+      :ref:`partner-customer-disclosure`.
+
+      .. important::
+
+         Require the customer's explicit confirmation before you
+         trigger the upgrade. Never let an AI agent silently
+         initiate a paid upgrade.
+
+   .. step:: Check billing readiness.
+
+      A payment method is configured at the |service|
+      organization level. The {+atlas-admin-api+} doesn't redirect
+      the customer's browser to |service| Billing. If the
+      customer's organization has no payment method on file, the
+      upgrade request returns the following error:
+
+      .. code-block:: json
+
+         {
+           "error": 402,
+           "reason": "Payment Required",
+           "detail": "No payment information was found for group <GROUP_ID>. Go to https://cloud.mongodb.com/v2#/org/<ORG_ID>/checkout?type=editPayment to add a payment method in Atlas.",
+           "errorCode": "NO_PAYMENT_INFORMATION_FOUND"
+         }
+
+      Your product must detect this error and direct the customer
+      to |service|. |service| doesn't do this for you. For the
+      full handling flow, see :ref:`partner-billing-readiness`.
+
+   .. step:: Submit the upgrade request.
+
+      After billing readiness and explicit confirmation, call the
+      :oas-bump-atlas-op:`tenant upgrade endpoint
+      <upgradegroupclustertenantupgrade>`:
+
+      .. code-block:: http
+
+         POST https://cloud.mongodb.com/api/atlas/v2/groups/{groupId}/clusters/tenantUpgrade
+         Authorization: Bearer <ACCESS_TOKEN>
+         Accept: application/vnd.atlas.2023-01-01+json
+         Content-Type: application/json
+
+      Use the request body defined by the
+      :oas-bump-atlas-op:`Upgrade One Shared-Tier Cluster
+      <upgradegroupclustertenantupgrade>` schema, including the
+      existing ``M0`` cluster identity and the target ``M10``
+      configuration. This endpoint requires the
+      :authrole:`Project Cluster Manager` role. Don't reuse a
+      create-cluster payload: this is the tenant upgrade
+      operation.
+
+   .. step:: Track the upgrade and recover from failures.
+
+      Use the response and the :oas-bump-atlas-op:`cluster status
+      <getgroupcluster>` endpoint to show progress and determine
+      when the upgrade completes. Handle failures in your
+      product's UI:
+
+      - ``401 Unauthorized``: the access token expired or was
+        revoked. Use the refresh token to obtain a new access
+        token, or prompt the customer to re-authorize.
+      - ``403 Forbidden``: the customer's organization disabled
+        third-party app connections, the endpoint isn't available
+        through delegated access, or the authorizing user lacks
+        the required role. Inform the customer and direct them to
+        their :authrole:`Organization Owner`.
+      - Validation errors: show the error detail so the
+        customer can correct the configuration and confirm again
+        before you resubmit.
+      - Billing errors: if the request returns
+        ``NO_PAYMENT_INFORMATION_FOUND``, direct the customer to
+        |service| Billing as described in
+        :ref:`partner-billing-readiness`, then let them explicitly
+        retry from your product.
+
+      For the full list of authorization scenarios and recommended
+      actions, see Error Scenarios in
+      :ref:`partner-integration-guide`.
+
+      |service| migrates the cluster's live data during the
+      upgrade. After the upgrade finishes, prompt the customer to
+      restart their application clients, check the connection,
+      and verify the application before resuming writes.
+
+.. _partner-create-paid-cluster:
+
+Create a New Paid Cluster
+-------------------------
+
+.. procedure::
+   :style: normal
+
+   .. step:: Select the organization and project.
+
+      If the customer hasn't connected |service| yet, complete the
+      :ref:`OAuth 2.1 Authorization Code flow with PKCE
+      <partner-oauth-flow>`. Using the delegated bearer
+      token, call the following endpoints:
+
+      - ``GET /api/atlas/v2/orgs`` to list the organizations
+        available to your integration.
+      - ``GET /api/atlas/v2/orgs/{orgId}/groups`` to list the
+        projects in the selected organization.
+
+      If the request returns no organizations, guide the customer
+      to ask an :authrole:`Organization Owner` to enable
+      third-party app connections. The authorizing user needs at
+      least :authrole:`Project Cluster Manager` access on the
+      project.
+
+      Let the customer select a project and configure the new
+      cluster's name, tier, provider, region, and other supported
+      settings. For the full set of options, see the
+      :oas-bump-atlas-op:`Create One Cluster in One Project
+      <creategroupcluster>` schema.
+
+   .. step:: Show pricing and obtain confirmation.
+
+      Before you make a billable call, show the customer the
+      selected tier, provider, region, and configuration, a link
+      to `MongoDB Pricing <https://www.mongodb.com/pricing/>`__,
+      and a clear statement that MongoDB bills charges directly to
+      the customer's |service| organization.
+
+      Present a confirmation screen that meets the MongoDB
+      disclosure requirements and obtain the customer's explicit
+      confirmation immediately before you submit the request.
+      Never let an AI agent silently create a paid cluster. For
+      the requirements and the approval process, see
+      :ref:`partner-customer-disclosure`.
+
+   .. step:: Check billing readiness.
+
+      A payment method must be configured at the |service|
+      organization level. The {+atlas-admin-api+} doesn't redirect
+      the customer's browser to |service| Billing. If the create
+      request returns the
+      :ref:`missing-payment-information error
+      <partner-billing-readiness>`, stop the flow and don't retry
+      automatically. Direct the customer to |service| Billing for
+      the selected organization, then let them return and confirm
+      again before you resubmit.
+
+   .. step:: Create the cluster.
+
+      After billing readiness and explicit confirmation, submit
+      the :oas-bump-atlas-op:`Create One Cluster in One Project
+      <creategroupcluster>` request:
+
+      .. code-block:: http
+
+         POST https://cloud.mongodb.com/api/atlas/v2/groups/{groupId}/clusters
+         Authorization: Bearer <ACCESS_TOKEN>
+         Accept: application/vnd.atlas.2023-01-01+json
+         Content-Type: application/json
+
+      This endpoint creates a new cluster. Don't use the tenant
+      upgrade endpoint, which upgrades an existing shared-tier
+      cluster.
+
+   .. step:: Track creation.
+
+      Use the response and the :oas-bump-atlas-op:`cluster status
+      <getgroupcluster>` endpoint to show progress and determine
+      when creation completes. Handle failures in your product's
+      UI: refresh the access token or prompt the customer to
+      re-authorize on ``401 Unauthorized``, direct the customer to
+      their :authrole:`Organization Owner` on ``403 Forbidden``,
+      show validation errors so the customer can correct the
+      configuration and confirm again, and direct the customer
+      to |service| Billing on a ``NO_PAYMENT_INFORMATION_FOUND``
+      error. For the full list of authorization scenarios and
+      recommended actions, see Error Scenarios in
+      :ref:`partner-integration-guide`. After creation, guide the
+      customer through connecting to the new cluster and
+      validating their application.
+
+      MongoDB bills usage to the customer's |service|
+      organization.
+
+.. _partner-billing-readiness:
+
+Handle Missing Payment Information
+----------------------------------
+
+When you receive a ``NO_PAYMENT_INFORMATION_FOUND`` error, do the
+following:
+
+#. Stop the flow and don't retry the request automatically.
+   Retrying doesn't succeed until the customer adds a payment
+   method.
+
+#. Show the customer a clear message that a payment method is
+   required to complete the operation, and that they add it in
+   |service|, not in your product.
+
+#. Provide a link that opens |service| Billing for the customer's
+   organization
+   (``https://cloud.mongodb.com/v2#/org/<ORG_ID>/checkout?type=editPayment``),
+   and point them to the :ref:`Atlas billing documentation
+   <atlas-billing>` for steps to add or change a payment method.
+
+   Managing a payment method requires the
+   :authrole:`Organization Owner` or
+   :authrole:`Organization Billing Admin` role. To add one, go to
+   :guilabel:`Organization` > :guilabel:`Billing` >
+   :guilabel:`Payment Method` > :guilabel:`Edit` >
+   :guilabel:`Save Payment Method`. If the customer can't view the
+   payment method, instruct them to ask their
+   :authrole:`Organization Owner` to add or update their
+   permissions.
+
+#. Give the customer a way to return and resume. When they come
+   back to your product, take them to the same screen with their
+   selections preserved, and require them to confirm again before
+   you resubmit the request.
+
+Your product must never collect or store card details. The
+customer enters payment information only in |service|.
+
+.. _partner-implementation-checklist:
+
+Implementation Checklist
+------------------------
+
+Use the following checklist to validate your implementation:
+
+- Use the customer-delegated OAuth token. Never collect the
+  customer's |service| password or payment card details in your
+  application.
+- Validate organization delegation and
+  :authrole:`Project Cluster Manager` permissions before you
+  submit the paid request.
+- Present the selected tier, configuration, and pricing
+  information, state that MongoDB bills the customer's |service|
+  organization, and obtain explicit confirmation immediately
+  before the billable request.
+- Handle missing billing by directing the customer to |service|
+  Billing. When you receive a ``NO_PAYMENT_INFORMATION_FOUND``
+  error, stop the flow without automatic retries, direct the
+  customer to |service| Billing, preserve their selections when
+  they return, and require them to confirm again before you
+  resubmit. Don't assume that the API redirects the customer's
+  browser.
+- Store OAuth tokens securely, and redact bearer tokens,
+  credentials, and connection strings from logs.
+- After success, report completion and guide the customer through
+  reconnecting and validating their application.
+
+.. _restrictions-paid-cluster-flows:
+
+Restrictions
+------------
+
+The following restrictions and migration precautions apply to
+paid cluster flows. Where a restriction affects the customer,
+your product must communicate it:
+
+- Upgrading a {+Free-cluster+} to a {+Flex-cluster+} or
+  {+dedicated-cluster+} requires downtime, and the duration isn't
+  fixed. Warn the customer not to expect a fixed duration, and
+  tell them to halt write operations until the upgrade completes.
+
+- |service| migrates application data but replaces the source
+  deployment. Before the upgrade, direct the customer to export
+  any important ``M0`` data they want to keep by using
+  :binary:`~bin.mongodump`. If the source {+Free-cluster+} has
+  backups enabled, warn the customer that its snapshots aren't
+  retained after the upgrade, and direct them to download or
+  restore any snapshots they need first. To learn more, see
+  :ref:`free-cluster-backups`.
+
+- You can't downgrade a {+dedicated-cluster+} in place to ``M0``
+  or Flex. Don't present the upgrade as freely reversible.
+
+- The upgrade doesn't preserve the oplog. :ref:`Database Triggers
+  <atlas-database-trigger>` on the source cluster fail during the
+  upgrade because their resume tokens no longer exist in the
+  oplog. After the upgrade completes, guide the customer to
+  resume the failed Triggers without a resume token and to
+  restart their application clients. To learn more, see
+  :ref:`atlas-resume-a-suspended-trigger`.
+
+- Organization roles, delegation settings, valid billing, and
+  supported tier, provider, and region combinations still apply.
+  OAuth authorization doesn't override these controls and doesn't
+  constitute spending consent.
+
+- Don't perform silent agent upgrades, reselling, or markup in
+  this flow. MongoDB bills usage to the customer's |service|
+  organization. Show pricing to the customer before every paid
+  operation.
+
+.. _partner-customer-disclosure:
+
+Customer Disclosure at Confirmation
+-----------------------------------
+
+Before you offer functionality that creates, upgrades, or
+otherwise initiates billable resources in a MongoDB account,
+submit your disclosure implementation to MongoDB for approval.
+Include screenshots or access to a test environment that shows
+the wording, placement, and user flow.
+
+Your confirmation screen must include:
+
+- Statement that the action creates or upgrades a cluster in the
+  customer's |service| project and that the customer's existing
+  agreement with MongoDB governs the action
+- Link to `MongoDB Pricing <https://www.mongodb.com/pricing/>`__
+- Selected cluster tier, cloud provider, and region
+- Statement that MongoDB bills |service| usage to the payment
+  method for the customer's organization, beginning immediately
+  and continuing until the customer downgrades or deletes the
+  cluster
+- For upgrades, statements covering the required downtime, the
+  restriction against scaling a dedicated cluster back to a
+  {+Free-cluster+} or a {+Flex-cluster+}, and the loss of
+  {+Free-cluster+} backups after the upgrade
+
+Learn More
+----------
+
+- To build the OAuth 2.1 integration that these flows require,
+  see :ref:`partner-integration-guide`.
+- To learn how organizations manage connected applications, see
+  :ref:`atlas-app-connections`.
+- To learn about scaling a free or Flex cluster to a dedicated
+  cluster in the {+atlas-ui+}, see :ref:`scale-free-flex-cluster`.
+- To learn about |service| billing and payment methods, see
+  :ref:`atlas-billing`.
+- To learn about backups for {+Free-clusters+}, see
+  :ref:`free-cluster-backups`.
