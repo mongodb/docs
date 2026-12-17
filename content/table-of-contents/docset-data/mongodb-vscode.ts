@@ -87,11 +87,6 @@ const tocData: TocItem[] = [
             url: '/docs/mongodb-vscode/enable-autocomplete-for-string-literals',
           },
           {
-            label: 'Export to Language',
-            contentSite: 'mongodb-vscode',
-            url: '/docs/mongodb-vscode/export-to-language',
-          },
-          {
             label: 'Test Driver Queries',
             contentSite: 'mongodb-vscode',
             url: '/docs/mongodb-vscode/copilot-export-test',
