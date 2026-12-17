@@ -153,10 +153,14 @@ branch can check changes to the workflow before it merges:
 The run prints `translated=... failed=...` for the scope and writes nothing to
 the locale repo. It still calls the translation model, so keep the scope small.
 
-Every run resets to the tip of `main` before it installs anything, so the
-translation-sync code is always `main`'s, whichever ref you dispatch from. A
-change under `platform/tools/translation-sync/` does not run in the workflow
-until it merges, so cover it with the package's unit tests.
+The translation-sync code comes from one commit that `plan` picks and every
+job then uses, so a long run does not mix versions. For a real run it is the tip
+of `main`, whichever ref you dispatch from. For a dry run from a `DOP-*` branch
+it is that branch's own commit, so a change under
+`platform/tools/translation-sync/` can be tried with a dry run before it
+merges. The `plan` job summary starts with a `Tooling:` line saying which one a
+run used. A branch that is behind `main` does not have `main`'s newer changes,
+so merge `main` into it first.
 
 The `Copy To Public` environment only allows protected branches, and `DOP-*`
 branches are protected so they can dry run. The first step of the job fails
