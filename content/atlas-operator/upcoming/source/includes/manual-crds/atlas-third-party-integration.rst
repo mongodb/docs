@@ -500,7 +500,7 @@ Prometheus contains the config fields for Prometheus's Integration.
      - Required
 
    * -  ``enabled``
-     - string
+     - boolean
      - Enabled is true when Prometheus integration is enabled.
      - true
 
@@ -560,15 +560,15 @@ Slack contains the config fields for Slack's Integration.
      - APITokenSecretRef holds the name of a secret containing the Slack ``API`` token.
      - true
 
-   * -  ``channelName``
-     - string
-     - ``ChannelName`` to be used by Prometheus.
-     - true
-
    * -  ``teamName``
      - string
      - ``TeamName`` flags whether Prometheus integration is enabled.
      - true
+
+   * -  ``channelName``
+     - string
+     - ``ChannelName`` to be used by Prometheus.
+     - false
 
 .. _atlasthirdpartyintegration-spec-slack-apitokensecretref: 
 

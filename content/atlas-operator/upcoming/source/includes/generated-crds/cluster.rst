@@ -230,8 +230,8 @@ The entry fields of the cluster resource spec. These fields can be set for creat
 
    * -  ``labels``
      - []object
-     - Collection of key-value pairs between 1 to 255 characters in length that tag and categorize the cluster. The ``MongoDB`` Cloud console doesn't display your labels.
-       Cluster ``labels`` are deprecated and will be removed in a future release. We strongly recommend that you use Resource Tags instead.
+     - Deprecated: Cluster ``labels`` will be removed in a future release. We strongly recommend that you use Resource Tags instead.
+       Collection of key-value pairs between 1 to 255 characters in length that tag and categorize the cluster. The ``MongoDB`` Cloud console doesn't display your labels.
      - false
 
    * -  ``mongoDBEmployeeAccessGrant``
@@ -1326,12 +1326,12 @@ Collection of Uniform Resource Locators that point to the MongoDB database.
 
    * -  ``awsPrivateLink``
      - map[string]string
-     - Private endpoint-aware connection strings that use ``AWS``-hosted clusters with Amazon Web Services (``AWS``) ``PrivateLink``. Each key identifies an Amazon Web Services (``AWS``) interface endpoint. Each value identifies the related ``mongodb://`` connection string that you use to connect to ``MongoDB`` Cloud through the interface endpoint that the key names. This field is deprecated. Use the Private Endpoint Connection Strings resource instead.
+     - Deprecated: Use the Private Endpoint Connection Strings resource instead. Private endpoint-aware connection strings that use ``AWS``-hosted clusters with Amazon Web Services (``AWS``) ``PrivateLink``. Each key identifies an Amazon Web Services (``AWS``) interface endpoint. Each value identifies the related ``mongodb://`` connection string that you use to connect to ``MongoDB`` Cloud through the interface endpoint that the key names.
      - false
 
    * -  ``awsPrivateLinkSrv``
      - map[string]string
-     - Private endpoint-aware connection strings that use ``AWS``-hosted clusters with Amazon Web Services (``AWS``) ``PrivateLink``. Each key identifies an Amazon Web Services (``AWS``) interface endpoint. Each value identifies the related ``mongodb://`` connection string that you use to connect to Atlas through the interface endpoint that the key names. If the cluster uses an optimized connection string, ``awsPrivateLinkSrv`` contains the optimized connection string. If the cluster has the non-optimized (legacy) connection string, ``awsPrivateLinkSrv`` contains the non-optimized connection string even if an optimized connection string is also present. This field is deprecated. Use the Private Endpoint Connection Strings resource instead.
+     - Deprecated: Use the Private Endpoint Connection Strings resource instead. Private endpoint-aware connection strings that use ``AWS``-hosted clusters with Amazon Web Services (``AWS``) ``PrivateLink``. Each key identifies an Amazon Web Services (``AWS``) interface endpoint. Each value identifies the related ``mongodb://`` connection string that you use to connect to Atlas through the interface endpoint that the key names. If the cluster uses an optimized connection string, ``awsPrivateLinkSrv`` contains the optimized connection string. If the cluster has the non-optimized (legacy) connection string, ``awsPrivateLinkSrv`` contains the non-optimized connection string even if an optimized connection string is also present.
      - false
 
    * -  ``private``
@@ -1341,7 +1341,7 @@ Collection of Uniform Resource Locators that point to the MongoDB database.
 
    * -  ``privateEndpoint``
      - []object
-     - List of private endpoint-aware connection strings that you can use to connect to this cluster through a private endpoint. This parameter returns only if you deployed a private endpoint to all regions to which you deployed this clusters' nodes. This field is deprecated. Use the Private Endpoint Connection Strings resource instead.
+     - Deprecated: Use the Private Endpoint Connection Strings resource instead. List of private endpoint-aware connection strings that you can use to connect to this cluster through a private endpoint. This parameter returns only if you deployed a private endpoint to all regions to which you deployed this clusters' nodes.
      - false
 
    * -  ``privateSrv``
