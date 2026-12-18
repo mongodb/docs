@@ -9,10 +9,7 @@
 
    To enable {+service+} to export {+Cloud-Backup+} snapshots to
    {+az-bs+}, create an export bucket configuration in {+service+}
-   that references an existing {+az-bs+} container. To export
-   snapshots over |azure| PrivateLink, set
-   ``requirePrivateNetworking`` to ``true`` so that {+service+} uses
-   the private endpoint that you created in the prerequisites.
+   that references an existing {+az-bs+} container.
 
    .. include:: /includes/backup/export-bucket-config-lead-cli.rst
 
