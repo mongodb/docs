@@ -26,6 +26,7 @@ instances. Using this array, you can:
          "wtimeout": "<integer>"
        }
      }
+     "desiredInfraRevision": "<string>",
      "disabled": "<Boolean>",
      "featureCompatibilityVersion": "<string>",
      "hostname": "<string>",
@@ -175,6 +176,13 @@ instances. Using this array, you can:
        expressed in milliseconds. Set this value when you set
        **defaultRWConcern.defaultWriteConcern.w** to a value greater
        than **1**.
+
+   * - processes[n].desiredInfraRevision
+     - string
+     - Optional
+     - Revision of the infrastructure, such as a Kubernetes pod
+       template. Used only in Kubernetes deployments and automatically set
+       by the Operator. |mms| does not validate this value.
 
    * - processes[n].disabled
      - Boolean
