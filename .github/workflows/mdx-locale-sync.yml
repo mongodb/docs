@@ -1,10 +1,10 @@
 name: Sync MDX to a locale repo
 
 # Mirrors docs-mdx-en-us into a per-locale repo, translating only files that
-# changed since the last run. `plan` checks the scope list and splits any scope
-# too big for one job into shards, `translate` runs the shards in parallel and
-# uploads what each one changed, `toc` translates the table of contents once
-# beside them, and `publish` applies every upload and makes one commit and push.
+# changed since the last run. `plan` works out which files need work and splits
+# them into shards by size, `translate` runs the shards in parallel and uploads
+# what each one changed, `toc` translates the table of contents once beside
+# them, and `publish` applies every upload and makes one commit and push.
 # Operator notes: .github/scripts/README.md.
 
 on:
@@ -15,7 +15,7 @@ on:
         type: string
         default: es
       scope:
-        description: 'Content paths under content-mdx/, comma-separated. dir/* = only the files directly in dir.'
+        description: 'Content paths under content-mdx/, comma-separated, or all for every docset. dir/* = only the files directly in dir.'
         type: string
         default: voyageai
       exclude:
@@ -189,212 +189,86 @@ jobs:
           sha="$(git ls-remote "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" refs/heads/main | cut -f1)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      # A shard that cannot finish inside the 6 hour job limit pushes nothing,
-      # so a scope that is too big for one is split by directory here, before any
-      # model call is made.
+      # The locale repo at the pinned commit, so the plan can see what is already
+      # translated. The shards fetch the same commit.
+      - name: Clone target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          TARGET_SHA: ${{ steps.pin_target.outputs.sha }}
+          TARGET_REPO: ${{ steps.target.outputs.repo }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TARGET_SHA" ]; then
+            git init -q "$RUNNER_TEMP/target"
+            git -C "$RUNNER_TEMP/target" remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
+            git -C "$RUNNER_TEMP/target" fetch -q --depth 1 origin "$TARGET_SHA"
+            git -C "$RUNNER_TEMP/target" checkout -q FETCH_HEAD
+          else
+            git clone -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
+          fi
+
+      # A shard that cannot finish inside the 6 hour job limit pushes nothing, so
+      # the plan splits the files that need work into shards of about 2.4 MB, by
+      # size and not by directory, before any model call is made.
       - name: Plan shards
         id: shards
+        working-directory: platform/tools/translation-sync
         env:
           SCOPE: ${{ inputs.scope }}
           EXCLUDE: ${{ inputs.exclude }}
+          MODE: ${{ inputs.mode }}
+          LOCALE: ${{ inputs.locale }}
           MAX_PARALLEL: ${{ inputs.max_parallel }}
-          SOURCE_ROOT: ${{ runner.temp }}/source
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          TARGET_SHA: ${{ steps.pin_target.outputs.sha }}
         run: |
-          node - <<'EOF'
-          const fs = require('fs');
-          const path = require('path');
+          set -euo pipefail
+          if ! [[ "$MAX_PARALLEL" =~ ^[0-9]+$ ]] || [ "$MAX_PARALLEL" -lt 1 ] || [ "$MAX_PARALLEL" -gt 20 ]; then
+            echo "::error::max_parallel must be a whole number from 1 to 20; got \"$MAX_PARALLEL\""
+            exit 1
+          fi
+          # A blank scope is refused so a cleared field cannot start the whole
+          # site; all says so on purpose and is the only way to ask for it.
+          scope="$(printf '%s' "$SCOPE" | tr -d '[:space:]')"
+          if [ -z "$scope" ]; then
+            echo "::error::scope is empty. List the docsets to sync, comma-separated, or write all for every docset."
+            exit 1
+          fi
+          case ",${scope}," in
+            ",all,") scope="" ;;
+            *,all,*) echo "::error::all cannot be combined with other scopes"; exit 1 ;;
+          esac
+          plan="$RUNNER_TEMP/plan"
+          pnpm exec tsx src/cli.ts plan \
+            --source "$RUNNER_TEMP/source" \
+            --target "$RUNNER_TEMP/target" \
+            --locale "$LOCALE" \
+            --scope "$scope" \
+            --exclude "$EXCLUDE" \
+            --mode "$MODE" \
+            --source-commit "$SOURCE_SHA" \
+            --target-commit "$TARGET_SHA" \
+            --out-dir "$plan"
+          cat "$plan/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "matrix=$(cat "$plan/matrix.json")" >> "$GITHUB_OUTPUT"
+          echo "shard_count=$(jq -r '.totals.shards' "$plan/assignment.json")" >> "$GITHUB_OUTPUT"
 
-          // Scopes bigger than the target are split by directory so the pieces run in
-          // parallel and a failed shard loses little (about 3 hours of work at the
-          // measured 0.8 MB or 150 files an hour). A piece that cannot be split
-          // further, such as one directory of many files, may grow to the max.
-          const TARGET_BYTES = 2.4 * 1024 * 1024;
-          const TARGET_FILES = 400;
-          const MAX_BYTES = 4 * 1024 * 1024;
-          const MAX_FILES = 800;
-          const MAX_SHARDS = 256;
-
-          const fail = (...messages) => {
-            for (const message of messages) console.log(`::error::${message}`);
-            process.exit(1);
-          };
-          const list = (value) => [...new Set((value || '').split(',').map((s) => s.trim()).filter(Boolean))];
-          const mb = (bytes) => (bytes / 1048576).toFixed(1);
-
-          const maxParallel = Number(process.env.MAX_PARALLEL);
-          if (!Number.isInteger(maxParallel) || maxParallel < 1 || maxParallel > 20) {
-            fail(`max_parallel must be a whole number from 1 to 20; got "${process.env.MAX_PARALLEL}"`);
-          }
-
-          // `dir` is a directory and everything under it. `dir/*` is only the files
-          // directly in `dir`, so a loose file next to subdirectories can be its own
-          // shard. These are the two forms the sync command takes.
-          const parse = (scope) =>
-            scope.endsWith('/*')
-              ? { scope, dir: scope.slice(0, -2), shallow: true }
-              : { scope, dir: scope, shallow: false };
-          const scopes = list(process.env.SCOPE).map(parse);
-          const exclude = list(process.env.EXCLUDE);
-          if (scopes.length === 0) {
-            fail('A blank scope is not supported. List the scopes to sync, comma-separated; one that is too big for a shard is split automatically.');
-          }
-          if (scopes.length > MAX_SHARDS) fail(`${scopes.length} scopes is more than the ${MAX_SHARDS}-job matrix limit`);
-
-          const root = path.join(process.env.SOURCE_ROOT, 'content-mdx');
-          // Sizes count what the sync command would translate: .mdx and
-          // _references.json. The excluded directories directly under a docset are
-          // left out, as the sync command leaves them out.
-          const entriesOf = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true });
-          const subdirsOf = (dir) =>
-            entriesOf(dir)
-              .filter((e) => e.isDirectory() && !(!dir.includes('/') && exclude.includes(e.name)))
-              .map((e) => `${dir}/${e.name}`);
-          const looseSize = (dir) => {
-            let files = 0;
-            let bytes = 0;
-            for (const e of entriesOf(dir)) {
-              if (e.isFile() && (e.name.endsWith('.mdx') || e.name === '_references.json')) {
-                files++;
-                bytes += fs.statSync(path.join(root, dir, e.name)).size;
-              }
-            }
-            return { files, bytes };
-          };
-          const deepCache = new Map();
-          const deepSize = (dir) => {
-            if (!deepCache.has(dir)) {
-              const total = looseSize(dir);
-              for (const sub of subdirsOf(dir)) {
-                const part = deepSize(sub);
-                total.files += part.files;
-                total.bytes += part.bytes;
-              }
-              deepCache.set(dir, total);
-            }
-            return deepCache.get(dir);
-          };
-          const fits = ({ files, bytes }) => bytes <= TARGET_BYTES && files <= TARGET_FILES;
-          const tooBig = ({ files, bytes }) => bytes > MAX_BYTES || files > MAX_FILES;
-
-          for (const { scope, dir } of scopes) {
-            if (!/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/.test(dir) || dir.split('/').some((p) => p === '.' || p === '..')) {
-              fail(`Scope "${scope}" must be a relative path under content-mdx/, optionally ending in "/*" for only the files directly in it`);
-            }
-            const second = dir.split('/')[1];
-            if (second !== undefined && exclude.includes(second)) {
-              fail(`Scope "${scope}" is under "${second}", which exclude skips. Clear exclude to include it.`);
-            }
-            if (!fs.existsSync(path.join(root, dir)) || !fs.statSync(path.join(root, dir)).isDirectory()) {
-              fail(`Scope "${scope}" is not a directory in the source at ${process.env.SOURCE_SHA}`);
-            }
-          }
-
-          // A scope without `/*` covers its whole directory, so any scope in that
-          // directory or below it names files that scope already has. `dir/*`
-          // does not cover subdirectories, so it sits beside `dir/sub` fine.
-          for (const a of scopes) {
-            for (const b of scopes) {
-              if (a !== b && !b.shallow && (a.dir === b.dir || a.dir.startsWith(`${b.dir}/`))) {
-                fail(`Scopes "${a.scope}" and "${b.scope}" overlap: "${b.scope}" already includes every file "${a.scope}" names. Both shards would translate the same files; keep only "${b.scope}".`);
-              }
-            }
-          }
-
-          // A shard is the scopes that run together in one job, with their combined
-          // size. Splitting a directory gives each subdirectory its own piece and
-          // the files directly in it a `dir/*` piece, which together cover the
-          // directory once. Pieces that fit are packed together, so a directory of
-          // many small subdirectories does not become many tiny shards.
-          const pack = (pieces) => {
-            const bins = [];
-            for (const piece of [...pieces].sort((a, b) => b.bytes - a.bytes)) {
-              const bin = bins.find((b) => fits({ files: b.files + piece.files, bytes: b.bytes + piece.bytes }));
-              if (bin) {
-                bin.scopes.push(...piece.scopes);
-                bin.files += piece.files;
-                bin.bytes += piece.bytes;
-              } else {
-                bins.push({ scopes: [...piece.scopes], files: piece.files, bytes: piece.bytes });
-              }
-            }
-            return bins;
-          };
-          const split = (dir) => {
-            const whole = deepSize(dir);
-            const subdirs = subdirsOf(dir);
-            if (fits(whole) || subdirs.length === 0) return [{ scopes: [dir], ...whole }];
-            const small = entriesOf(dir).some((e) => e.isFile()) ? [{ scopes: [`${dir}/*`], ...looseSize(dir) }] : [];
-            const large = [];
-            for (const sub of subdirs) {
-              const parts = split(sub);
-              if (parts.length === 1 && fits(parts[0])) small.push(parts[0]);
-              else large.push(...parts);
-            }
-            return [...large, ...pack(small)];
-          };
-
-          const shards = [];
-          for (const { scope, dir, shallow } of scopes) {
-            const parts = shallow ? [{ scopes: [scope], ...looseSize(dir) }] : split(dir);
-            for (const part of parts) shards.push({ ...part, from: scope });
-          }
-
-          // What is left over cannot be split by directory: one directory holding
-          // too many files, or the files directly in a directory.
-          const oversize = shards.filter(tooBig);
-          if (oversize.length > 0) {
-            fail(
-              ...oversize.map(
-                (s) =>
-                  `"${s.scopes.join(',')}" has ${s.files} files (${mb(s.bytes)} MB) and cannot be split further by directory. ` +
-                  `One shard can translate about ${mb(MAX_BYTES)} MB or ${MAX_FILES} files inside the 6 hour job limit, ` +
-                  'and a shard that is killed pushes nothing.',
-              ),
-            );
-          }
-          if (shards.length > MAX_SHARDS) {
-            fail(`${scopes.length} scopes make ${shards.length} shards, more than the ${MAX_SHARDS}-job matrix limit. Dispatch fewer scopes at a time.`);
-          }
-
-          // Biggest first: the run takes as long as its slowest shard, so the
-          // longest ones should start first.
-          shards.sort((a, b) => b.bytes - a.bytes);
-          const include = [];
-          const rows = [];
-          for (const [i, shard] of shards.entries()) {
-            const index = String(i + 1).padStart(3, '0');
-            const scope = shard.scopes.join(',');
-            const label = shard.scopes.length === 1 ? scope : `${shard.scopes[0]} and ${shard.scopes.length - 1} more`;
-            include.push({ index, scope, label });
-            rows.push(`| ${index} | ${shard.scopes.map((s) => `\`${s}\``).join(', ')} | ${shard.files} | ${mb(shard.bytes)} |`);
-          }
-          const perScope = scopes.map((s) => ({ scope: s.scope, shards: shards.filter((x) => x.from === s.scope).length }));
-          const splitNote = perScope.filter((s) => s.shards > 1).map((s) => `\`${s.scope}\` into ${s.shards} shards`);
-          console.log(`${scopes.length} scope(s) make ${shards.length} shard(s)`);
-
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\nshard_count=${include.length}\n`);
-          if (process.env.GITHUB_STEP_SUMMARY) {
-            fs.appendFileSync(
-              process.env.GITHUB_STEP_SUMMARY,
-              [
-                '## Shards',
-                '',
-                `Skipping: \`${exclude.join(', ') || 'nothing'}\``,
-                ...(splitNote.length ? ['', `Split by directory: ${splitNote.join('; ')}.`] : []),
-                '',
-                '| Shard | Scope | Files | MB |',
-                '|---|---|---|---|',
-                ...rows,
-                '',
-              ].join('\n'),
-            );
-          }
-          EOF
+      # Every shard and publish read this one file. It is uploaded on dry runs too,
+      # because the shards of a dry run need it as well.
+      - name: Upload plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          overwrite: true
+          path: ${{ runner.temp }}/plan/assignment.json
+          retention-days: 7
+          if-no-files-found: error
 
   translate:
-    name: Translate ${{ matrix.index }} ${{ matrix.label }}
+    name: Translate ${{ matrix.label }}
     needs: plan
+    # A run with nothing to do has no shards, and a matrix cannot be empty.
+    if: needs.plan.outputs.shard_count != '0'
     runs-on: ubuntu-latest
     environment: Copy To Public
     timeout-minutes: 360
@@ -466,6 +340,12 @@ jobs:
             git clone -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
           fi
 
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+
       # Stopped short of the 6 hour job limit so the steps after it can still
       # upload whatever finished.
       - name: Run translation sync
@@ -476,11 +356,10 @@ jobs:
         env:
           GROVE_API_KEY: ${{ secrets.GROVE_API_KEY }}
           LOCALE: ${{ inputs.locale }}
-          SCOPE: ${{ matrix.scope }}
-          EXCLUDE: ${{ inputs.exclude }}
-          MODE: ${{ inputs.mode }}
+          SHARD: ${{ matrix.index }}
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
           # A request carries up to 16K characters of a page (translation-service
           # splits longer pages), which the 30s client default aborts before
           # the gateway replies.
@@ -504,11 +383,11 @@ jobs:
             --source "$RUNNER_TEMP/source"
             --target "$RUNNER_TEMP/target"
             --locale "$LOCALE"
-            --scope "$SCOPE"
-            --exclude "$EXCLUDE"
-            --mode "$MODE"
+            --plan "$RUNNER_TEMP/plan/assignment.json"
+            --shard "$SHARD"
             --model claude-sonnet-5-5
             --source-commit "$SOURCE_SHA"
+            --target-commit "$TARGET_SHA"
           )
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           pnpm exec tsx src/cli.ts sync "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/sync.log"
@@ -519,7 +398,7 @@ jobs:
       - name: Collect changes
         if: always() && inputs.dry_run != true
         env:
-          SCOPE: ${{ matrix.scope }}
+          LABEL: ${{ matrix.label }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/shard"
@@ -531,7 +410,7 @@ jobs:
           if [ -s "$out/changed.z" ]; then tar --null -T "$out/changed.z" -czf "$out/changes.tar.gz"; fi
           rm -f "$out/changed.z"
           if [ -f translation-manifest.json ]; then cp translation-manifest.json "$out/manifest.json"; fi
-          printf '%s\n' "$SCOPE" > "$out/scope.txt"
+          printf '%s\n' "$LABEL" > "$out/label.txt"
           if [ -f "$RUNNER_TEMP/sync.log" ]; then
             grep -E '^(translated=|usage:)' "$RUNNER_TEMP/sync.log" > "$out/summary.txt" || true
             grep '^FAIL ' "$RUNNER_TEMP/sync.log" > "$out/failures.txt" || true
@@ -550,17 +429,14 @@ jobs:
       - name: Summary
         if: always()
         env:
-          SCOPE: ${{ matrix.scope }}
-          INDEX: ${{ matrix.index }}
-          MODE: ${{ inputs.mode }}
-          EXCLUDE: ${{ inputs.exclude }}
+          LABEL: ${{ matrix.label }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           log="$RUNNER_TEMP/sync.log"
           {
-            echo "### Shard $INDEX: \`$SCOPE\`"
+            echo "### Shard $LABEL"
             echo ""
-            echo "- Mode: \`$MODE\`, skipping: \`${EXCLUDE:-nothing}\`, dry run: \`$DRY_RUN\`"
+            echo "- Dry run: \`$DRY_RUN\`"
             if [ -f "$log" ]; then
               grep -E '^(translated=|usage:)' "$log" | sed 's/^/- `/; s/$/`/' || true
               failed="$(grep -c '^FAIL ' "$log" || true)"
@@ -854,8 +730,14 @@ jobs:
           name: toc
           path: ${{ runner.temp }}/tocout
 
-      # Shards are applied in order, so for a file two shards both wrote (which
-      # plan rejects) the later one wins, here and in the manifest merge.
+      - name: Download plan
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+
+      # Every file is in one shard, so the order they are applied in does not matter.
       - name: Apply shards
         working-directory: platform/tools/translation-sync
         env:
@@ -868,6 +750,7 @@ jobs:
           target="$RUNNER_TEMP/target"
           shards="$RUNNER_TEMP/shards"
           tocdir="$RUNNER_TEMP/tocout"
+          plan="$RUNNER_TEMP/plan/assignment.json"
           dirs=()
           if [ -d "$shards" ]; then
             while IFS= read -r dir; do dirs+=("$dir"); done < <(find "$shards" -mindepth 1 -maxdepth 1 -type d -name 'shard-*' | sort)
@@ -893,20 +776,48 @@ jobs:
             merge="$(pnpm exec tsx src/cli.ts merge-manifest --target "$target" --locale "$LOCALE" --shards "$(IFS=,; echo "${manifests[*]}")")"
           fi
 
+          # What each shard was given against what it got through. A shard that
+          # was killed or never uploaded falls short; the next incremental run
+          # picks up the rest, so this is a warning and not a failure.
+          rows=""
+          warnings=""
+          for ((i = 1; i <= ${SHARD_COUNT:-0}; i++)); do
+            name="shard-$(printf '%03d' "$i")"
+            dir="$shards/$name"
+            planned="?"
+            if [ -f "$plan" ]; then planned="$(jq -r --argjson i "$i" '.shards[$i - 1].translate | length' "$plan")"; fi
+            line="$(grep -m1 '^translated=' "$dir/summary.txt" 2>/dev/null || true)"
+            finished=0
+            if [ -n "$line" ]; then
+              done_n="$(printf '%s' "$line" | sed -n 's/.*translated=\([0-9]*\).*/\1/p')"
+              failed_n="$(printf '%s' "$line" | sed -n 's/.*failed=\([0-9]*\).*/\1/p')"
+              finished=$(( ${done_n:-0} + ${failed_n:-0} ))
+            elif [ -d "$dir" ]; then
+              line="no summary: the shard stopped before it finished"
+            else
+              line="nothing uploaded"
+            fi
+            flag=""
+            if [ "$planned" != "?" ] && [ "$finished" -ne "$planned" ]; then
+              flag=" ⚠"
+              warnings+="::warning title=Shard fell short::$name was given $planned files and finished $finished"$'\n'
+            fi
+            rows+="| $name | $planned | $finished$flag | \`$line\` |"$'\n'
+          done
+          printf '%s' "$warnings"
+
           {
             echo "## Publish"
             echo ""
-            echo "- Shards with an upload: ${#dirs[@]} of $SHARD_COUNT (translate job result: \`$TRANSLATE_RESULT\`)"
+            echo "- Shards with an upload: ${#dirs[@]} of ${SHARD_COUNT:-0} (translate job result: \`$TRANSLATE_RESULT\`)"
             echo "- \`$merge\`"
             echo "- Table of contents (toc job result: \`$TOC_RESULT\`): \`$(cat "$tocdir/summary.txt" 2>/dev/null | head -1 || true)\`"
-            echo ""
-            echo "| Shard | Scope | Result |"
-            echo "|---|---|---|"
-            for dir in ${dirs[@]+"${dirs[@]}"}; do
-              scope="$(cat "$dir/scope.txt" 2>/dev/null || echo '?')"
-              line="$(grep -m1 '^translated=' "$dir/summary.txt" 2>/dev/null || echo 'no summary: the shard stopped before it finished')"
-              echo "| $(basename "$dir") | \`$scope\` | \`$line\` |"
-            done
+            if [ -n "$rows" ]; then
+              echo ""
+              echo "| Shard | Planned | Finished | Result |"
+              echo "|---|---|---|---|"
+              printf '%s' "$rows"
+            fi
             failures="$(for dir in ${dirs[@]+"${dirs[@]}"}; do cat "$dir/failures.txt" 2>/dev/null || true; done; cat "$tocdir/failures.txt" 2>/dev/null || true)"
             if [ -n "$failures" ]; then
               echo ""

@@ -174,7 +174,30 @@ Flags:
 | `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `stub`, which records no model in the manifest. |
 | `--source-repo` | No | `10gen/docs-mdx-en-us` | Recorded in the manifest. |
 | `--source-commit` | No | — | Source commit recorded in the manifest. The workflow sets this to the source clone's `HEAD`. |
+| `--target-commit` | No | — | The commit of the locale repo this run started from. Only checked against `--plan`. |
+| `--plan` | No | — | An assignment file made by `plan`. Needs `--shard`. The run works on that shard's files instead of planning from `--scope`. |
+| `--shard` | With `--plan` | — | Which shard of the assignment to run, counting from 1 (`7` and `007` are the same). |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
+
+With `--plan`, the assignment already holds the files, so `--scope`, `--exclude` and `--mode` are errors. The run stops, without touching anything, if the assignment is for another locale, if `--source-commit` or `--target-commit` differ from the commits the plan was made from, or if the source clone lacks a file the plan names.
+
+### plan
+
+```
+pnpm exec tsx src/cli.ts plan --source /tmp/source --target /tmp/target --locale es --scope "" --out-dir /tmp/plan
+```
+
+Works out what a run has to do and splits it into shards by size, whatever directory the files are in. It plans exactly as `sync` does (the manifest hash for each file, a file missing from the target, `--scope`, `--exclude`, `--mode`), and a file that two scopes both name is planned once. It then sorts the files to translate largest first and gives each to the shard with the least work so far, counting each file as its size plus 4 KB. There are enough shards to keep each near 2.4 MB and 400 files (a plan that would need more than 256, the matrix limit, fails and asks for a narrower scope), and the order depends only on the files, so the same inputs always give the same shards. Copies and removals are dealt out in turn.
+
+It writes three files to `--out-dir`: `assignment.json` (the commits, scope and mode it was planned from, the totals, and each shard's `translate`, `copy` and `remove` lists), `matrix.json` (the shards as a GitHub Actions matrix, with one placeholder entry when there are none) and `summary.md` (a Markdown summary for a job summary). It prints a line such as `planned translate=1200 (6.1 MB) copy=14 remove=2 unchanged=40000 shards=3`. A run with nothing to do has `shards=0`. Run each shard with `sync --plan <out-dir>/assignment.json --shard <n>`; run in their own copies of the target, the shards together give the same files and manifest as one `sync` over the same scope, and their manifests merge with `merge-manifest`.
+
+| Flag | Required | Default | Description |
+|---|---|---|---|
+| `--source`, `--target` | Yes | — | As for `sync`. |
+| `--scope` | Yes | — | As for `sync`, but with no default, so a plan is never made for a scope nobody asked for. `""` is the whole tree. |
+| `--out-dir` | Yes | — | The folder to write the three files to. It is created. |
+| `--locale`, `--exclude`, `--mode`, `--source-repo`, `--source-commit` | No | as for `sync` | Recorded in the file. |
+| `--target-commit` | No | — | The commit of the locale repo the plan was made from. Recorded in the file. |
 
 ### merge-manifest
 

@@ -2,7 +2,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, parseArgs, parseExclude, parseScopes, syncOptions, tocOptions, validateScope } from './cli.js';
+import {
+  main,
+  parseArgs,
+  parseExclude,
+  parseScopes,
+  parseShardIndex,
+  planOptions,
+  syncOptions,
+  tocOptions,
+  validateScope,
+} from './cli.js';
 import { TOC_PATH } from './toc.js';
 
 describe('parseArgs', () => {
@@ -223,6 +233,178 @@ describe('main sync', () => {
     const { code, stdout } = await runCli(TOC);
     expect(code).toBe(0);
     expect(stdout).not.toMatch(/^toc:/m);
+  });
+});
+
+describe('parseShardIndex', () => {
+  it('reads a number with or without leading zeros', () => {
+    expect(parseShardIndex('7')).toBe(7);
+    expect(parseShardIndex('007')).toBe(7);
+  });
+
+  it('rejects anything that is not a shard number', () => {
+    for (const bad of ['0', '-1', '1.5', 'abc', '']) {
+      expect(() => parseShardIndex(bad), bad).toThrow(/--shard must be a number from 1/);
+    }
+  });
+});
+
+describe('planOptions', () => {
+  const base = { source: '/src', target: '/dst', scope: 'voyageai', 'out-dir': '/tmp/plan' };
+
+  it('needs a scope, because a default would plan something nobody asked for', () => {
+    const { scope: _scope, ...without } = base;
+    expect(() => planOptions(without)).toThrow(/--scope is required for plan/);
+    expect(() => planOptions({ ...without, scope: true })).toThrow(/--scope is required for plan/);
+  });
+
+  it('takes an empty scope as the whole tree', () => {
+    expect(planOptions({ ...base, scope: '' }).options.scopes).toEqual([]);
+  });
+
+  it('needs a folder to write the plan to', () => {
+    const { 'out-dir': _out, ...without } = base;
+    expect(() => planOptions(without)).toThrow(/--out-dir is required/);
+  });
+
+  it('defaults to skipping upcoming and incremental mode, and takes the commits', () => {
+    expect(planOptions(base)).toMatchObject({
+      outDir: '/tmp/plan',
+      options: { scopes: ['voyageai'], exclude: ['upcoming'], mode: 'incremental', locale: 'es', sourceCommit: null },
+    });
+    expect(
+      planOptions({ ...base, 'source-commit': 'abc', 'target-commit': 'def', mode: 'full' }).options,
+    ).toMatchObject({ sourceCommit: 'abc', targetCommit: 'def', mode: 'full' });
+  });
+});
+
+describe('sync --plan', () => {
+  function assignmentFile(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-plan-'));
+    const file = path.join(dir, 'assignment.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        locale: 'es',
+        sourceCommit: 'abc',
+        targetCommit: null,
+        scopes: ['voyageai'],
+        exclude: ['upcoming'],
+        mode: 'incremental',
+        totals: { translate: 1, translateBytes: 1, copy: 0, remove: 0, unchanged: 0, shards: 1 },
+        shards: [{ index: 1, translate: ['content-mdx/voyageai/index.mdx'], copy: [], remove: [], bytes: 1 }],
+      }),
+    );
+    return file;
+  }
+  const base = { source: '/src', target: '/dst' };
+
+  it('takes the files from the assignment and the shard from --shard', () => {
+    const file = assignmentFile();
+    expect(syncOptions({ ...base, plan: file, shard: '001' }).assigned).toMatchObject({ index: 1, file });
+  });
+
+  it('needs --plan and --shard together', () => {
+    const file = assignmentFile();
+    expect(() => syncOptions({ ...base, plan: file })).toThrow(/--plan and --shard go together/);
+    expect(() => syncOptions({ ...base, shard: '1' })).toThrow(/--plan and --shard go together/);
+  });
+
+  it('refuses a scope, an exclude list or a mode next to a plan, since the plan holds the files', () => {
+    const file = assignmentFile();
+    for (const [flag, value] of [['scope', 'manual'], ['exclude', ''], ['mode', 'full']] as const) {
+      expect(() => syncOptions({ ...base, plan: file, shard: '1', [flag]: value }), flag).toThrow(
+        new RegExp(`--${flag} cannot be used with --plan`),
+      );
+    }
+  });
+
+  it('names the file when the assignment is bad', () => {
+    const file = assignmentFile();
+    fs.writeFileSync(file, '[]');
+    expect(() => syncOptions({ ...base, plan: file, shard: '1' })).toThrow(`${file} is not a shard assignment`);
+  });
+});
+
+describe('main plan', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function setup() {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-plan-main-'));
+    const source = path.join(base, 'source');
+    const target = path.join(base, 'target');
+    for (const [rel, body] of Object.entries({
+      'content-mdx/voyageai/index.mdx': '# Hello',
+      'content-mdx/voyageai/guide.mdx': '# Guide',
+      'content-mdx/voyageai/logo.png': 'PNG',
+    })) {
+      fs.mkdirSync(path.dirname(path.join(source, rel)), { recursive: true });
+      fs.writeFileSync(path.join(source, rel), body);
+    }
+    fs.mkdirSync(path.join(target, 'content-mdx/voyageai'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'content-mdx/voyageai/old.mdx'), '# Viejo');
+    const outDir = path.join(base, 'out', 'plan');
+    return { source, target, outDir, read: (name: string) => fs.readFileSync(path.join(outDir, name), 'utf8') };
+  }
+
+  async function run(argv: string[]) {
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const code = await main(argv);
+    const text = (spy: typeof stdout) => spy.mock.calls.map(([chunk]) => String(chunk)).join('');
+    return { code, stdout: text(stdout), stderr: text(stderr) };
+  }
+
+  it('writes the assignment, the matrix and the summary, and prints a line', async () => {
+    const { source, target, outDir, read } = setup();
+    const { code, stdout } = await run(['plan', '--source', source, '--target', target, '--scope', 'voyageai', '--out-dir', outDir]);
+    expect(code).toBe(0);
+    expect(stdout).toBe('planned translate=2 (0.0 MB) copy=1 remove=1 unchanged=0 shards=1\n');
+    const assignment = JSON.parse(read('assignment.json'));
+    expect(assignment.shards[0].translate).toEqual(['content-mdx/voyageai/guide.mdx', 'content-mdx/voyageai/index.mdx']);
+    expect(assignment.shards[0].remove).toEqual(['content-mdx/voyageai/old.mdx']);
+    expect(JSON.parse(read('matrix.json')).include.map((m: { index: string }) => m.index)).toEqual(['001']);
+    expect(read('summary.md')).toContain('- To translate: 2 files');
+  });
+
+  it('plans the whole tree for an empty scope', async () => {
+    const { source, target, outDir, read } = setup();
+    const { code } = await run(['plan', '--source', source, '--target', target, '--scope', '', '--out-dir', outDir]);
+    expect(code).toBe(0);
+    expect(JSON.parse(read('assignment.json')).scopes).toEqual([]);
+  });
+
+  it('writes no shards when there is nothing to do', async () => {
+    const { source, target, outDir, read } = setup();
+    fs.rmSync(path.join(source, 'content-mdx/voyageai'), { recursive: true });
+    fs.rmSync(path.join(target, 'content-mdx/voyageai'), { recursive: true });
+    fs.mkdirSync(path.join(source, 'content-mdx/voyageai'), { recursive: true });
+    const { stdout } = await run(['plan', '--source', source, '--target', target, '--scope', 'voyageai', '--out-dir', outDir]);
+    expect(stdout).toMatch(/shards=0$/m);
+    expect(JSON.parse(read('assignment.json')).shards).toEqual([]);
+  });
+
+  it('requires --source and --target', async () => {
+    await expect(main(['plan', '--scope', '', '--out-dir', '/tmp/x'])).rejects.toThrow(/--source and --target are required/);
+  });
+
+  it('runs the shard of the assignment with sync --plan', async () => {
+    const { source, target, outDir, read } = setup();
+    await run(['plan', '--source', source, '--target', target, '--scope', 'voyageai', '--out-dir', outDir]);
+    const shard = JSON.parse(read('assignment.json')).shards[0];
+
+    const { code, stdout } = await run([
+      'sync', '--source', source, '--target', target, '--backend', 'stub',
+      '--plan', path.join(outDir, 'assignment.json'), '--shard', '1',
+    ]);
+    expect(code).toBe(0);
+    expect(stdout).toMatch(
+      new RegExp(`^translated=${shard.translate.length} copied=${shard.copy.length} removed=${shard.remove.length} failed=0$`, 'm'),
+    );
+    for (const rel of shard.translate) expect(fs.existsSync(path.join(target, rel))).toBe(true);
+    expect(fs.existsSync(path.join(target, 'content-mdx/voyageai/old.mdx'))).toBe(false);
   });
 });
 

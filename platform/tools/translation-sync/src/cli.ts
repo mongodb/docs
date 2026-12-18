@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isBackendName, BACKEND_NAMES, type BackendName } from '@mongodb-docs/translation-service';
@@ -10,6 +11,7 @@ import {
   readManifestStrict,
   writeManifest,
 } from './manifest.js';
+import { buildAssignment, matrixOf, readAssignment, summaryMarkdown, type PlanOptions } from './plan.js';
 import { runToc, type TocRunOptions } from './run-toc.js';
 import { runSync, type SyncOptions } from './sync.js';
 import { TOC_PATH } from './toc.js';
@@ -134,17 +136,68 @@ function translationOptions(
   };
 }
 
+/** A shard number, written with or without leading zeros (`7` or `007`). */
+export function parseShardIndex(raw: string): number {
+  if (!/^\d+$/.test(raw) || Number(raw) < 1) throw new Error(`--shard must be a number from 1; got "${raw}"`);
+  return Number(raw);
+}
+
 export function syncOptions(flags: Record<string, string | boolean>): SyncOptions {
-  return {
+  const planFile = optional(flags, 'plan');
+  const shardRaw = optional(flags, 'shard');
+  if ((planFile === undefined) !== (shardRaw === undefined)) {
+    throw new Error('--plan and --shard go together: --plan names the assignment file and --shard the shard to run');
+  }
+  const base: SyncOptions = {
     sourceRoot: str(flags, 'source', ''),
     targetRoot: str(flags, 'target', ''),
     locale: str(flags, 'locale', 'es'),
-    scopes: parseScopes(str(flags, 'scope', 'voyageai')),
-    exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+    scopes: [],
+    exclude: [],
     ...translationOptions(flags),
     sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
     sourceCommit: str(flags, 'source-commit', '') || null,
+    targetCommit: str(flags, 'target-commit', '') || null,
     dryRun: flags['dry-run'] === true,
+  };
+
+  if (planFile === undefined || shardRaw === undefined) {
+    return {
+      ...base,
+      scopes: parseScopes(str(flags, 'scope', 'voyageai')),
+      exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+    };
+  }
+
+  for (const flag of ['scope', 'exclude', 'mode']) {
+    if (flag in flags) {
+      throw new Error(`--${flag} cannot be used with --plan: the assignment already holds the files to work on`);
+    }
+  }
+  return { ...base, assigned: { assignment: readAssignment(planFile), index: parseShardIndex(shardRaw), file: planFile } };
+}
+
+export function planOptions(flags: Record<string, string | boolean>): { options: PlanOptions; outDir: string } {
+  // The default scope of `sync` is a small docset. A plan that quietly took a
+  // default would plan something nobody asked for, so the scope is required.
+  if (!('scope' in flags) || typeof flags.scope !== 'string') {
+    throw new Error('--scope is required for plan (use --scope "" for the whole tree)');
+  }
+  const outDir = optional(flags, 'out-dir');
+  if (outDir === undefined) throw new Error('--out-dir is required: the folder to write the plan to');
+  return {
+    outDir,
+    options: {
+      sourceRoot: str(flags, 'source', ''),
+      targetRoot: str(flags, 'target', ''),
+      locale: str(flags, 'locale', 'es'),
+      scopes: parseScopes(flags.scope),
+      exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+      mode: translationOptions(flags).mode,
+      sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
+      sourceCommit: str(flags, 'source-commit', '') || null,
+      targetCommit: str(flags, 'target-commit', '') || null,
+    },
   };
 }
 
@@ -188,6 +241,23 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
     }
     return summary.failures.length > 0 ? 1 : 0;
+  }
+  if (command === 'plan') {
+    const { options, outDir } = planOptions(flags);
+    if (!options.sourceRoot || !options.targetRoot) {
+      throw new Error('--source and --target are required');
+    }
+    const assignment = buildAssignment(options);
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'assignment.json'), `${JSON.stringify(assignment)}\n`);
+    fs.writeFileSync(path.join(outDir, 'matrix.json'), `${JSON.stringify(matrixOf(assignment))}\n`);
+    fs.writeFileSync(path.join(outDir, 'summary.md'), summaryMarkdown(assignment));
+    const { totals } = assignment;
+    process.stdout.write(
+      `planned translate=${totals.translate} (${(totals.translateBytes / (1024 * 1024)).toFixed(1)} MB) ` +
+        `copy=${totals.copy} remove=${totals.remove} unchanged=${totals.unchanged} shards=${totals.shards}\n`,
+    );
+    return 0;
   }
   if (command === 'toc') {
     const options = tocOptions(flags);
@@ -233,7 +303,7 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 0;
   }
-  process.stderr.write(`Unknown command: "${command}". Commands: sync, toc, merge-manifest, resolve-target\n`);
+  process.stderr.write(`Unknown command: "${command}". Commands: sync, plan, toc, merge-manifest, resolve-target\n`);
   return 2;
 }
 

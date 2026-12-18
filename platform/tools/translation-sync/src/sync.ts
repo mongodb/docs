@@ -5,6 +5,7 @@ import type { BackendName, TranslationBackend } from '@mongodb-docs/translation-
 import { resolveBackendName, resolveModel, selectBackend } from './backend.js';
 import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
 import { planSync } from './detect.js';
+import { shardPlan, type Assignment } from './plan.js';
 import { MANIFEST_FILENAME, emptyManifest, readManifest, sha256File, writeManifest } from './manifest.js';
 import { translateReferencesJson } from './references.js';
 import type { FileUsage, ManifestEntry, SyncSummary } from './types.js';
@@ -24,6 +25,13 @@ export interface SyncOptions {
   model?: string;
   sourceRepository: string;
   sourceCommit: string | null;
+  /** The commit of the locale repo this run started from, checked against an assignment. */
+  targetCommit?: string | null;
+  /**
+   * One shard of a `plan` assignment. It replaces `scopes`, `exclude` and
+   * `mode`: the assignment already holds the files this run works on.
+   */
+  assigned?: { assignment: Assignment; index: number; file?: string };
   dryRun: boolean;
 }
 
@@ -49,14 +57,26 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     emptyManifest(options.locale, options.sourceRepository, options.sourceCommit),
   );
 
-  const plan = planSync({
-    sourceRoot: options.sourceRoot,
-    targetRoot: options.targetRoot,
-    manifest,
-    scopes: options.scopes,
-    exclude: options.exclude,
-    mode: options.mode,
-  });
+  const plan = options.assigned
+    ? shardPlan(
+        options.assigned.assignment,
+        options.assigned.index,
+        {
+          sourceRoot: options.sourceRoot,
+          locale: options.locale,
+          sourceCommit: options.sourceCommit,
+          targetCommit: options.targetCommit ?? null,
+        },
+        options.assigned.file,
+      )
+    : planSync({
+        sourceRoot: options.sourceRoot,
+        targetRoot: options.targetRoot,
+        manifest,
+        scopes: options.scopes,
+        exclude: options.exclude,
+        mode: options.mode,
+      });
 
   // The backend is built once per run, and only when the caller has not
   // injected a translateFn; an injected fn owns its own backend. When we own

@@ -83,19 +83,29 @@ the target locale and the content paths to translate, comma-separated:
 
     gh workflow run mdx-locale-sync.yml --ref main -f locale=es -f scope="atlas-government,sql-interface"
 
-The `plan` job turns the list into shards, the `translate` job runs the shards
-in parallel (`-f max_parallel=10` by default, up to 20) and uploads what each
-one changed, and the `publish` job applies every upload and makes one commit
-and one push. Nothing reaches the locale repo until `publish` runs, and a shard
-that is killed by the 6 hour job limit uploads nothing, so `plan` keeps shards
-small: a scope with more than about 2.4 MB or 400 files is split by directory
-(each subdirectory, plus `dir/*` for the files directly in the directory), and
-small pieces from the same directory are packed into one shard. A scope that
-fits stays one shard. The job summary lists every shard, biggest first. A piece
-that cannot be split further, such as one directory with more than 800 files or
-4 MB, is refused. You can name `dir/*` or a subdirectory yourself; `atlas/*`
-and `atlas/reference` do not overlap. Overlapping scopes (`atlas` and
-`atlas/reference`, or `atlas` and `atlas/*`) and a blank scope are refused.
+The scope says which part of the English tree to look at: docsets or paths
+under them, or `all` for every docset. A blank scope is refused so a cleared
+field cannot start the whole site, and `all` cannot be combined with other
+scopes. `dir/*` means only the files directly in `dir`. Overlapping scopes are
+fine, since a file that two of them name is planned once.
+
+The `plan` job works out what needs doing in that scope and splits it into
+shards. It uses the same check `sync` does (a file's hash against the manifest,
+a file missing from the locale repo, new files, files English no longer has),
+so only files that need work are planned, then sorts them by size and gives
+each to the shard with the least work so far, whatever directory they are in.
+Each shard is about 2.4 MB or 400 files, so a shard that would not finish
+inside the 6 hour job limit (and, if killed, push nothing) does not happen. The
+plan is one file, uploaded as the `plan` artifact on every run, and the plan
+job summary lists the shards. A run with nothing to do has no shards and skips
+`translate`.
+
+The `translate` job runs the shards in parallel (`-f max_parallel=10` by
+default, up to 20); each reads the plan and runs its own files, and uploads
+what it changed. The `publish` job applies every upload and makes one commit and
+one push. Nothing reaches the locale repo until `publish` runs. It compares the
+files each shard was given with the files it finished and warns about a shard
+that fell short; the next incremental run picks up the rest.
 
 `exclude` (default `upcoming`) skips directories with that name under each
 docset; clear it to include them. `mode: incremental` (the default)
@@ -122,7 +132,7 @@ and fails instead of dropping anything if the manifest changed in the meantime.
 Every shard writes its counts to its job summary, and `publish` collects them
 with the list of failed files. To retry only what failed, dispatch again with
 the same inputs and `mode: incremental`: files that already have a manifest
-entry are skipped. One locale runs one workflow at a time; a second dispatch
+entry are skipped, so the new plan holds only what is left. One locale runs one workflow at a time; a second dispatch
 for it waits, and a third replaces the one that is waiting.
 
 A shard that is killed mid-run (for example at the step time limit) or that

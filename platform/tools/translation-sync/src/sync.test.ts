@@ -6,7 +6,8 @@ import type { TranslateFn } from 'translation-mdx-adapter';
 import { BackendName } from '@mongodb-docs/translation-service';
 import * as batch from './batch.js';
 import { runSync } from './sync.js';
-import { emptyManifest, readManifest, writeManifest } from './manifest.js';
+import { emptyManifest, mergeManifests, readManifest, writeManifest } from './manifest.js';
+import { buildAssignment } from './plan.js';
 import { TOC_PATH } from './toc.js';
 
 vi.mock('./batch.js', async () => {
@@ -288,6 +289,129 @@ describe('runSync', () => {
     expect(summary.translated).toContain('content-mdx/voyageai/index.mdx');
     expect(summary.failures).toEqual([]);
     expect(fs.existsSync(path.join(f.targetRoot, 'table-of-contents'))).toBe(false);
+  });
+
+  describe('running the shards of a plan', () => {
+    const fixedNow = () => new Date('2026-12-16T00:00:00Z');
+    const manifestPath = (root: string) => path.join(root, 'translation-manifest.json');
+
+    function tree(root: string): Record<string, string> {
+      const out: Record<string, string> = {};
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (entry.name !== 'translation-manifest.json') out[path.relative(root, full)] = fs.readFileSync(full, 'utf8');
+        }
+      };
+      if (fs.existsSync(root)) walk(root);
+      return out;
+    }
+
+    function manyFiles() {
+      const f = fixture();
+      for (const [i, dir] of ['guides', 'guides/deep', 'reference', 'images'].entries()) {
+        for (let j = 0; j < 3; j++) {
+          fs.mkdirSync(path.join(f.sourceRoot, 'content-mdx/voyageai', dir), { recursive: true });
+          fs.writeFileSync(path.join(f.sourceRoot, 'content-mdx/voyageai', dir, `page${i}${j}.mdx`), `# Page ${i}${j}\n\n${'text '.repeat(i * 40 + j * 7 + 1)}`);
+        }
+      }
+      fs.writeFileSync(path.join(f.sourceRoot, 'content-mdx/voyageai/guides/logo.png'), 'PNG2');
+      return f;
+    }
+
+    function copyTarget(from: string): string {
+      const to = fs.mkdtempSync(path.join(os.tmpdir(), 'shard-'));
+      fs.cpSync(from, to, { recursive: true });
+      return to;
+    }
+
+    it('together give the same files and manifest as one sync over the same scope', async () => {
+      const f = manyFiles();
+      const deps = { translateFn: esFn, now: fixedNow };
+
+      const single = copyTarget(f.targetRoot);
+      await runSync({ ...opts(f), targetRoot: single }, deps);
+
+      const assignment = buildAssignment({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        locale: 'es',
+        scopes: ['voyageai'],
+        exclude: [],
+        mode: 'incremental',
+        sourceRepository: '10gen/docs-mdx-en-us',
+        sourceCommit: 'deadbeef',
+        targetCommit: null,
+        limits: { targetBytes: 1_000_000, targetFiles: 4, maxShards: 20 },
+      });
+      expect(assignment.totals.shards).toBeGreaterThan(2);
+
+      const merged = copyTarget(f.targetRoot);
+      const base = readManifest(manifestPath(f.targetRoot), emptyManifest('es', 'x', null));
+      const shardManifests = [];
+      for (const shard of assignment.shards) {
+        const dir = copyTarget(f.targetRoot);
+        const summary = await runSync(
+          { ...opts(f), targetRoot: dir, assigned: { assignment, index: shard.index } },
+          deps,
+        );
+        expect(summary.failures).toEqual([]);
+        expect(summary.translated.sort()).toEqual(shard.translate);
+        for (const rel of [...summary.translated, ...summary.copied]) {
+          fs.mkdirSync(path.dirname(path.join(merged, rel)), { recursive: true });
+          fs.copyFileSync(path.join(dir, rel), path.join(merged, rel));
+        }
+        for (const rel of summary.removed) fs.rmSync(path.join(merged, rel), { force: true });
+        shardManifests.push(readManifest(manifestPath(dir), emptyManifest('es', 'x', null)));
+      }
+      writeManifest(manifestPath(merged), mergeManifests(base, shardManifests).manifest);
+
+      expect(tree(merged)).toEqual(tree(single));
+      expect(readManifest(manifestPath(merged), emptyManifest('es', 'x', null)).files).toEqual(
+        readManifest(manifestPath(single), emptyManifest('es', 'x', null)).files,
+      );
+    });
+
+    it('does not look at the scope, the exclude list or the files outside its shard', async () => {
+      const f = manyFiles();
+      const assignment = buildAssignment({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        locale: 'es',
+        scopes: ['voyageai'],
+        exclude: [],
+        mode: 'incremental',
+        sourceRepository: '10gen/docs-mdx-en-us',
+        sourceCommit: 'deadbeef',
+        targetCommit: null,
+        limits: { targetBytes: 1_000_000, targetFiles: 4, maxShards: 20 },
+      });
+      const summary = await runSync(
+        { ...opts(f), scopes: ['somewhere-else'], assigned: { assignment, index: 1 } },
+        { translateFn: esFn },
+      );
+      expect(summary.translated.sort()).toEqual(assignment.shards[0]!.translate);
+      expect(summary.removed).toEqual(assignment.shards[0]!.remove);
+    });
+
+    it('refuses to run when the source is not the commit the plan was made from', async () => {
+      const f = manyFiles();
+      const assignment = buildAssignment({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        locale: 'es',
+        scopes: ['voyageai'],
+        exclude: [],
+        mode: 'incremental',
+        sourceRepository: '10gen/docs-mdx-en-us',
+        sourceCommit: 'deadbeef',
+        targetCommit: null,
+      });
+      await expect(
+        runSync({ ...opts(f), sourceCommit: 'other', assigned: { assignment, index: 1 } }, { translateFn: esFn }),
+      ).rejects.toThrow(/made from sourceCommit deadbeef, but this run is at other/);
+    });
   });
 
   it('uses translateMdxFile with the selected backend when no translateFn is injected', async () => {
