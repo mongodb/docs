@@ -1,3 +1,15 @@
+.. _atlas-sp-20261214:
+
+14 December 2026 Release
+------------------------
+
+- Adds pipeline sampling to the visual builder in the {+atlas-ui+}.
+  Preview live documents and see how each stage applies to them as you
+  create or edit a stream processor. To learn more, see
+  :ref:`atlas-sp-manage-processor-create`.
+- Adds streaming materialized views as a Private Preview feature. To
+  learn more, see :ref:`atlas-sp-materialized-views`.
+
 .. _atlas-sp-20261209:
 
 9 December 2026 Release
