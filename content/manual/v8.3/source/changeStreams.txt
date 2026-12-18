@@ -938,17 +938,35 @@ transform the notifications at will.
 
    You can use the ``documentKey`` field from a change event to query
    for the document that the event describes. To match each field value
-   literally, wrap every field value in the ``documentKey`` in an
-   :query:`$eq` operator.
+   literally, convert each field value in the ``documentKey`` to a
+   query condition based on its BSON type:
+
+   - If the value is ``undefined``, use
+     ``{ $type: "undefined" }``.
+   - If the value is ``null``, use
+     ``{ $eq: null, $not: { $type: "undefined" } }``.
+   - For any other value, use ``{ $eq: <value> }``.
 
    .. note::
-   
-      Without ``$eq``, a query filter treats a regular expression value
-      as a pattern and an embedded document with a ``$``-prefixed field
-      name as a query operator. On a sharded collection, the
+
+      Without :query:`$eq`, a query filter treats a regular expression
+      value as a pattern and an embedded document with a ``$``-prefixed
+      field name as a query operator. On a sharded collection, the
       ``documentKey`` can also omit a shard key field that is missing
       from the document. In either case, the filter can match documents
       other than the one that the event describes.
+
+      The server rejects :query:`$eq` with an ``undefined`` argument,
+      so the filter uses :query:`$type` to match ``undefined`` values.
+      Before MongoDB 8.0, ``{ $eq: null }`` also matches
+      ``undefined`` values, so the ``null`` condition excludes them with
+      :query:`$not`.
+
+      The :binary:`~bin.mongosh` shell decodes BSON ``undefined``
+      values as ``null``, so the ``undefined`` condition in the
+      following example does not run for those values. To distinguish
+      ``undefined`` from ``null``, use a client that preserves BSON
+      ``undefined``, such as the Node.js driver.
 
    The following example opens a change stream on the ``orders``
    collection. For each event, the example builds a filter from the
@@ -967,10 +985,16 @@ transform the notifications at will.
             continue;
          }
 
-         // Wrap each documentKey field value in $eq
+         // Convert each documentKey field value to a query condition
          const filter = {};
          for (const [field, value] of Object.entries(event.documentKey)) {
-            filter[field] = { $eq: value };
+            if (value === undefined) {
+               filter[field] = { $type: "undefined" };
+            } else if (value === null) {
+               filter[field] = { $eq: null, $not: { $type: "undefined" } };
+            } else {
+               filter[field] = { $eq: value };
+            }
          }
 
          printjson(db.ordersArchive.find(filter).toArray());
@@ -999,14 +1023,14 @@ transform the notifications at will.
 
       To avoid this, check the collection's shard key. If any shard
       key field is missing from ``documentKey``, add it to your
-      filter with a value of ``null``:
+      filter with the ``null`` condition:
 
       .. code-block:: javascript
          :copyable: false
 
          // Shard key: { region: 1, _id: 1 }
          // documentKey from the event: { _id: 1 }
-         { region: { $eq: null }, _id: { $eq: 1 } }
+         { region: { $eq: null, $not: { $type: "undefined" } }, _id: { $eq: 1 } }
 
    .. _change-stream-resume:
 
