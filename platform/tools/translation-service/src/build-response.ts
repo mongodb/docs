@@ -13,7 +13,7 @@ import type {
   Usage,
 } from "./types.js";
 import type { ProtectedSegment } from "./protect-segments.js";
-import type { OutputCheck } from "./validate-output.js";
+import type { OutputCheck, TokenCountChange } from "./validate-output.js";
 import { restore } from "./protection-helpers.js";
 
 export interface BuildResponseArgs {
@@ -27,6 +27,37 @@ export interface BuildResponseArgs {
   };
   requestId?: string | undefined;
 }
+
+type OkOutcome = Extract<OutputCheck, { status: "ok" }>;
+
+const toWarnings = (
+  segment: ProtectedSegment,
+  translated: string,
+  changes: readonly TokenCountChange[] | undefined,
+  code: TranslationWarning["code"],
+  direction: "down from" | "up from",
+): TranslationWarning[] =>
+  (changes ?? []).map(({ token, expected, found }) => {
+    const term = segment.placeholders[token] ?? token;
+    return {
+      code,
+      message: `Protected term "${term}" appeared ${found} time(s) in the translation, ${direction} ${expected}`,
+      term,
+      expected,
+      found,
+      source: segment.source_text,
+      translated,
+    };
+  });
+
+const countChangeWarnings = (
+  segment: ProtectedSegment,
+  translated: string,
+  outcome: OkOutcome,
+): TranslationWarning[] => [
+  ...toWarnings(segment, translated, outcome.reductions, "PLACEHOLDER_COUNT_REDUCED", "down from"),
+  ...toWarnings(segment, translated, outcome.increases, "PLACEHOLDER_COUNT_INCREASED", "up from"),
+];
 
 export function buildResponse(args: BuildResponseArgs): TranslateResponse {
   const { request, segments, outcomes, backendMeta } = args;
@@ -71,20 +102,8 @@ export function buildResponse(args: BuildResponseArgs): TranslateResponse {
       continue;
     }
     translations[segment.key] = restored.text;
-    if (outcome.reductions !== undefined) {
-      warnings[segment.key] = outcome.reductions.map(({ token, expected, found }) => {
-        const term = segment.placeholders[token] ?? token;
-        return {
-          code: "PLACEHOLDER_COUNT_REDUCED",
-          message: `Protected term "${term}" appeared ${found} time(s) in the translation, down from ${expected}`,
-          term,
-          expected,
-          found,
-          source: segment.source_text,
-          translated: restored.text,
-        };
-      });
-    }
+    const keyWarnings = countChangeWarnings(segment, restored.text, outcome);
+    if (keyWarnings.length > 0) warnings[segment.key] = keyWarnings;
   }
 
   return {

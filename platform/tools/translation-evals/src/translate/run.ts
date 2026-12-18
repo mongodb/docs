@@ -95,7 +95,10 @@ export async function translateRun(
         logLine({
           scope,
           event: 'warn',
-          subject: 'translate placeholder count reduced',
+          subject:
+            warning.code === 'PLACEHOLDER_COUNT_INCREASED'
+              ? 'translate placeholder count increased'
+              : 'translate placeholder count reduced',
           attrs: {
             file: currentFile,
             key,

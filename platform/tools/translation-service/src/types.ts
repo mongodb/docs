@@ -26,12 +26,14 @@ export interface TranslationError {
 }
 
 /** Stable identifiers for non-fatal findings on a key that still translated. */
-export type TranslationWarningCode = "PLACEHOLDER_COUNT_REDUCED";
+export type TranslationWarningCode =
+  | "PLACEHOLDER_COUNT_REDUCED"
+  | "PLACEHOLDER_COUNT_INCREASED";
 
 export interface TranslationWarning {
   code: TranslationWarningCode;
   message: string;
-  /** The protected term whose repeat mentions were collapsed. */
+  /** The protected term whose number of mentions changed. */
   term: string;
   expected: number;
   found: number;

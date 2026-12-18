@@ -215,7 +215,49 @@ describe("buildResponse", () => {
     });
   });
 
-  it("omits warnings when no key had a reduced token count", () => {
+  it("warns when a protected term appears more often than it was sent", () => {
+    const repeated: ProtectedSegment = {
+      key: "genai_faq",
+      source_text: "Atlas owners disable Atlas features",
+      source_locale: "en",
+      target_locale: "es",
+      content_type: "platform_strings",
+      protected_terms: ["Atlas"],
+      protected_text: "__PROT1__ owners disable __PROT1__ features",
+      placeholders: { __PROT1__: "Atlas" },
+    };
+    const response = buildResponse({
+      request,
+      segments: [repeated],
+      outcomes: [
+        {
+          key: "genai_faq",
+          status: "ok",
+          text: "__PROT1__ y __PROT1__ desactivan __PROT1__",
+          increases: [{ token: "__PROT1__", expected: 2, found: 3 }],
+        },
+      ],
+      backendMeta: { provider: "stub", model: "stub-v1" },
+    });
+    expect(response.translations["genai_faq"]).toBe("Atlas y Atlas desactivan Atlas");
+    expect(response.errors).toEqual({});
+    expect(response.meta.partial_failure).toBe(false);
+    expect(response.warnings).toEqual({
+      genai_faq: [
+        {
+          code: "PLACEHOLDER_COUNT_INCREASED",
+          message: 'Protected term "Atlas" appeared 3 time(s) in the translation, up from 2',
+          term: "Atlas",
+          expected: 2,
+          found: 3,
+          source: "Atlas owners disable Atlas features",
+          translated: "Atlas y Atlas desactivan Atlas",
+        },
+      ],
+    });
+  });
+
+  it("omits warnings when no key had a changed token count", () => {
     const outcomes: OutputCheck[] = [
       { key: "ask_mongodb_ai", status: "ok", text: "Pregunta a __PROT1__ AI" },
     ];

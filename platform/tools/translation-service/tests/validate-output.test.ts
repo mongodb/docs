@@ -127,7 +127,7 @@ describe("validateOutput", () => {
     });
   });
 
-  it("flags a duplicated token as PLACEHOLDER_RESTORATION_FAILED", () => {
+  it("accepts a token repeated beyond what was sent and reports the increase", () => {
     const checks = validateOutput(
       [makeSegment()],
       makeResult([
@@ -138,9 +138,11 @@ describe("validateOutput", () => {
         },
       ]),
     );
-    expect(checks[0]).toMatchObject({
-      status: "error",
-      error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+    expect(checks[0]).toEqual({
+      key: "ask_mongodb_ai",
+      status: "ok",
+      text: "__PROT1__ y __PROT1__ AI",
+      increases: [{ token: "__PROT1__", expected: 1, found: 2 }],
     });
   });
 
@@ -178,20 +180,43 @@ describe("validateOutput", () => {
       });
     });
 
-    it("still fails when a token is duplicated beyond what was sent", () => {
+    it("accepts a repeat increased beyond what was sent, and reports it", () => {
       const checks = validateOutput(
         [repeated],
         makeResult([
           { key: "ask_mongodb_ai", status: "ok", text: "__PROT1__ __PROT1__ __PROT1__" },
         ]),
       );
+      expect(checks[0]).toEqual({
+        key: "ask_mongodb_ai",
+        status: "ok",
+        text: "__PROT1__ __PROT1__ __PROT1__",
+        increases: [{ token: "__PROT1__", expected: 2, found: 3 }],
+      });
+      expect(checks[0]).not.toHaveProperty("reductions");
+    });
+
+    it("reports a reduction and an increase on different tokens in one key", () => {
+      const two = makeSegment({
+        protected_text: "__PROT1__ and __PROT1__ with __PROT2__ and __PROT2__",
+        source_text: "Atlas and Atlas with Compass and Compass",
+        protected_terms: ["Atlas", "Compass"],
+        placeholders: { __PROT1__: "Atlas", __PROT2__: "Compass" },
+      });
+      const checks = validateOutput(
+        [two],
+        makeResult([
+          { key: "ask_mongodb_ai", status: "ok", text: "__PROT1__ __PROT2__ __PROT2__ __PROT2__" },
+        ]),
+      );
       expect(checks[0]).toMatchObject({
-        status: "error",
-        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+        status: "ok",
+        reductions: [{ token: "__PROT1__", expected: 2, found: 1 }],
+        increases: [{ token: "__PROT2__", expected: 2, found: 3 }],
       });
     });
 
-    it("reports no reductions when counts match", () => {
+    it("reports no count changes when counts match", () => {
       const checks = validateOutput(
         [repeated],
         makeResult([
@@ -199,6 +224,7 @@ describe("validateOutput", () => {
         ]),
       );
       expect(checks[0]).not.toHaveProperty("reductions");
+      expect(checks[0]).not.toHaveProperty("increases");
     });
   });
 

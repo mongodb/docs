@@ -51,6 +51,7 @@ data/<project>/<run>/
   dataset/rows.json              Braintrust rows
   translate-failures.json        per-file translate failures
   translate-usage.jsonl          one line per translate call: locale, provider, model, usage
+  translate-warnings.jsonl       one line per protected term whose count changed (reduced or increased); absent when none
 ```
 
 ## Setup
