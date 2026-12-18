@@ -189,6 +189,8 @@ msg_of()     { echo "$1" | jq -r '.systemMessage // ""' 2>/dev/null; }
 context_of() { echo "$1" | jq -r '.hookSpecificOutput.additionalContext // ""' 2>/dev/null; }
 
 FAKE_PR="https://github.com/10gen/docs-mongodb-internal/pull/999999"
+# What gh prints when marking a PR ready actually worked. The hook requires it.
+READY_OK='✓ Pull request 10gen/docs-mongodb-internal#999999 is marked as "ready for review"'
 
 echo "=== Jira transition hooks: hermetic test suite ==="
 echo "work dir: $WORK"
@@ -556,9 +558,36 @@ set_ticket DOCSP-5003 "In Progress" 3; BRANCH="DOCSP-5003-work"; reset_log
 out=$(pr_hook "$G $PR_ $CREATE -d --fill" s-5003 "$FAKE_PR")
 assert_no_move "-d is recognized as a draft"
 
+echo " 5.3b A title that mentions -d is not a draft (DOCSP-66747)"
+# The draft check used to scan the whole command, quoted text included, so a PR
+# documenting a -d flag was taken for a draft and its ticket never moved.
+set_ticket DOCSP-5030 "In Progress" 3; BRANCH="DOCSP-5030-work"; reset_log
+out=$(pr_hook "$G $PR_ $CREATE --title \"Document the -d option\" --fill" s-5030 "$FAKE_PR")
+assert_logged "issue move DOCSP-5030 Internal Review" "a -d inside the title does not block the move"
+
+echo " 5.3c A body that mentions --draft is not a draft"
+set_ticket DOCSP-5031 "In Progress" 3; BRANCH="DOCSP-5031-work"; reset_log
+out=$(pr_hook "$G $PR_ $CREATE --title 'Don'\\''t skip' --body 'Explains --draft and -d'" s-5031 "$FAKE_PR")
+assert_logged "issue move DOCSP-5031 Internal Review" "single-quoted mentions are ignored"
+
+echo " 5.3d A heredoc body that mentions the flags is not a draft"
+set_ticket DOCSP-5032 "In Progress" 3; BRANCH="DOCSP-5032-work"; reset_log
+heredoc_cmd="$G $PR_ $CREATE --title \"It's ready\" --body \"\$(cat <<'EOF'
+Use -d or --draft to open a \"draft\" PR.
+EOF
+)\""
+out=$(pr_hook "$heredoc_cmd" s-5032 "$FAKE_PR")
+assert_logged "issue move DOCSP-5032 Internal Review" "flags inside a heredoc body are ignored"
+
+echo " 5.3e A real --draft after a quoted title is still a draft"
+set_ticket DOCSP-5033 "In Progress" 3; BRANCH="DOCSP-5033-work"; reset_log
+out=$(pr_hook "$G $PR_ $CREATE --title \"Document the -d option\" --draft" s-5033 "$FAKE_PR")
+assert_no_move "the flag outside the quotes still counts"
+assert_contains "$(msg_of "$out")" "is a draft" "and is explained"
+
 echo " 5.4 Marking ready transitions the ticket"
 set_ticket DOCSP-5004 "In Progress" 3; BRANCH="DOCSP-5004-work"; reset_log
-out=$(pr_hook "$G $PR_ $READY 999999" s-5004 "$FAKE_PR")
+out=$(pr_hook "$G $PR_ $READY 999999" s-5004 "$READY_OK")
 assert_logged "issue move DOCSP-5004 Internal Review" "ready moves the ticket"
 assert_not_logged "issue comment add" "posts no comment"
 
@@ -566,9 +595,36 @@ echo " 5.5 Ready needs no PR URL at all"
 # Nothing reads the URL on the ready path now that the hook posts no comment,
 # so it must neither require one nor go looking for it.
 set_ticket DOCSP-5005 "In Progress" 3; BRANCH="DOCSP-5005-work"; reset_log
-out=$(pr_hook "$G $PR_ $READY" s-5005 "marked as ready for review")
+out=$(pr_hook "$G $PR_ $READY" s-5005 "$READY_OK")
 assert_logged "issue move DOCSP-5005 Internal Review" "transitions without a URL in the output"
 assert_not_logged "$PR_ view" "does not spend a lookup fetching a URL it no longer needs"
+
+echo " 5.5b A failed ready does not transition (DOCSP-66747)"
+# The ready path used to act on the command string alone, so a ready that
+# errored still moved the ticket and recorded a review start that never was.
+set_ticket DOCSP-5020 "In Progress" 3; BRANCH="DOCSP-5020-work"; reset_log
+out=$(pr_hook "$G $PR_ $READY" s-5020 'no pull requests found for branch "DOCSP-5020-work"')
+assert_empty "$out" "no output when the ready failed"
+assert_not_logged "jira" "Jira is never contacted"
+
+echo " 5.5c Undoing a ready does not transition"
+set_ticket DOCSP-5021 "In Progress" 3; BRANCH="DOCSP-5021-work"; reset_log
+out=$(pr_hook "$G $PR_ $READY 999999 --undo" s-5021 '✓ Pull request 10gen/docs-mongodb-internal#999999 is marked as "draft"')
+assert_no_move "a PR sent back to draft does not move the ticket forward"
+
+echo " 5.5d A PR that was already ready does not transition"
+set_ticket DOCSP-5022 "In Progress" 3; BRANCH="DOCSP-5022-work"; reset_log
+out=$(pr_hook "$G $PR_ $READY" s-5022 '! Pull request 10gen/docs-mongodb-internal#999999 is already "ready for review"')
+assert_no_move "a ready that changed nothing does not move the ticket"
+
+echo " 5.5e The confirmation is recognized inside a JSON tool_response"
+# The harness delivers tool_response as an object, so the hook sees gh's quotes
+# backslash-escaped.
+set_ticket DOCSP-5023 "In Progress" 3; BRANCH="DOCSP-5023-work"; reset_log
+out=$(jq -n --arg c "$G $PR_ $READY" --arg r "$READY_OK" \
+  '{tool_name:"Bash", tool_input:{command:$c}, session_id:"s-5023", tool_response:{stdout:"", stderr:$r}}' \
+  | run_hook transition-on-pr.sh)
+assert_logged "issue move DOCSP-5023 Internal Review" "an object-shaped response still proves success"
 
 echo " 5.6b A PR opened on a fork still transitions the ticket"
 # Regression (DOCSP-63226): the URL used to be pinned to 10gen/docs-mongodb-
@@ -653,6 +709,47 @@ set_ticket DOCSP-6002 "Ready for Work" 3; BRANCH="DOCSP-6002-work"; reset_log
 out=$(edit_payload s-6002 | run_hook transition-on-work.sh FORCE_MOVE_FAILURE=1)
 assert_contains "$(msg_of "$out")" "Did not move DOCSP-6002" "surfaces the failure"
 assert_contains "$(msg_of "$out")" "manually" "tells the writer what to do"
+
+echo " 6.2b A failed read is retried on the next edit (DOCSP-66747)"
+# The sentinel used to be written on every helper exit except the estimate
+# deferral, so one Jira hiccup on the first edit settled the ticket for the
+# session: it sat in Ready for Work however much work followed.
+BRANCH="DOCSP-6010-work"; reset_log     # no fixture yet: Jira is "down"
+first=$(edit_hook s-6010)
+assert_contains "$(msg_of "$first")" "Could not read" "first edit reports the failed read"
+set_ticket DOCSP-6010 "Ready for Work" 3  # Jira comes back
+out=$(edit_hook s-6010)
+assert_eq "$(ticket_status DOCSP-6010)" "In Progress" "the next edit moves the ticket"
+assert_contains "$(msg_of "$out")" "Moved DOCSP-6010" "and reports the move"
+reset_log
+out=$(edit_hook s-6010)
+assert_not_logged "jira" "settled after the successful move"
+
+echo " 6.2c A failed transition is retried on the next edit"
+set_ticket DOCSP-6011 "Ready for Work" 3; BRANCH="DOCSP-6011-work"; reset_log
+_=$(edit_payload s-6011 | run_hook transition-on-work.sh FORCE_MOVE_FAILURE=1)
+assert_eq "$(ticket_status DOCSP-6011)" "Ready for Work" "the failed move left the ticket alone"
+out=$(edit_hook s-6011)
+assert_eq "$(ticket_status DOCSP-6011)" "In Progress" "the retry moves the ticket"
+
+echo " 6.2d A persistent failure is reported once and retries are bounded"
+BRANCH="DOCSP-6012-work"                 # never readable
+first=$(edit_hook s-6012)
+second=$(edit_hook s-6012)
+assert_contains "$(msg_of "$first")" "Could not read" "reported on the first failure"
+assert_empty "$second" "later retries are silent"
+for _ in 1 2 3 4 5 6; do edit_hook s-6012 >/dev/null; done
+reset_log
+out=$(edit_hook s-6012)
+assert_not_logged "jira" "gives up after the retry cap"
+
+echo " 6.2e The PR hook retries a failed transition (DOCSP-66747)"
+# Its sentinel used to be written before the helper was even called.
+set_ticket DOCSP-6013 "In Progress" 3; BRANCH="DOCSP-6013-work"; reset_log
+out=$(bash_payload "$G $PR_ $CREATE --fill" s-6013 "$FAKE_PR" | run_hook transition-on-pr.sh FORCE_MOVE_FAILURE=1)
+assert_contains "$(msg_of "$out")" "Did not move DOCSP-6013" "surfaces the failure"
+out=$(pr_hook "$G $PR_ $READY" s-6013 "$READY_OK")
+assert_eq "$(ticket_status DOCSP-6013)" "Internal Review" "a later ready moves the ticket"
 
 echo " 6.3 Every hook path exits 0 (advisory, never blocking)"
 rc_all=0

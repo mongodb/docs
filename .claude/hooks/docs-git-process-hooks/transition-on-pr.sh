@@ -10,10 +10,11 @@
 # Known gap: marking a PR ready through the GitHub web UI runs no command here,
 # so no transition fires. This tooling is advisory, not an SLA.
 #
-# The ticket key comes from the current branch name (DOCSP-XXXXX-...). For a
-# create, the PR URL must appear in the tool output, which proves the command
-# succeeded; if it did not (failure, --web, dry run), the hook does nothing.
-# Advisory and non-blocking.
+# The ticket key comes from the current branch name (DOCSP-XXXXX-...). Either
+# command must prove it succeeded before the ticket moves: a create by the PR
+# URL in the tool output, a ready by gh's own confirmation line. Without that
+# proof (failure, --web, dry run, --undo) the hook does nothing. Advisory and
+# non-blocking.
 
 set -uo pipefail
 
@@ -62,6 +63,18 @@ pr_url=$(printf '%s' "$response" \
 # URL now is the draft message, which applies to a create.
 [[ "$action" == "create" && -z "$pr_url" ]] && exit 0
 
+# A ready needs proof too (DOCSP-66747). It used to transition on the command
+# string alone, so a `gh pr ready` that failed (no PR for the branch, a network
+# error) still moved the ticket and stamped a review start that never happened.
+# On success gh prints: Pull request OWNER/REPO#N is marked as "ready for review".
+# Requiring that line also rules out `gh pr ready --undo`, which prints
+# `is marked as "draft"`, and a PR that was already ready, which prints
+# `is already "ready for review"` and changed nothing. The quotes may arrive
+# JSON-escaped, hence the lenient middle.
+if [[ "$action" == "ready" ]]; then
+  printf '%s' "$response" | grep -qE 'is marked as [\\"]*ready for review' || exit 0
+fi
+
 session_id=$(printf '%s' "$input" | jq -r '.session_id // empty')
 pr_id=$(printf '%s' "$pr_url" | grep -oE '[0-9]+$')
 sentinel_base="${TMPDIR:-/tmp}/claude-jira-review-${session_id:-nosession}-${pr_id:-$key}"
@@ -74,15 +87,35 @@ result=""
 # anyway (DOCSP-63226).
 
 # --- Transition: skip drafts ------------------------------------------------
+# Look for the flag only OUTSIDE quoted strings and heredoc bodies. Scanning the
+# raw command meant a title or body that merely mentioned `-d` or `--draft`
+# (`--title "Document the -d option"`) was taken for a draft, and a PR that was
+# really open for review never moved its ticket (DOCSP-66747). Heredocs go
+# first so a body passed as "$(cat <<'EOF' ... EOF)" collapses to an ordinary
+# quoted string, then one left-to-right pass drops quoted strings, so an
+# apostrophe inside double quotes cannot open a phantom single-quoted span. A
+# backslash-escaped character outside quotes is kept as is, so the \' in
+# 'Don'\''t' does not open one either.
 is_draft=""
-[[ "$action" == "create" ]] && printf '%s' "$cmd" \
-  | grep -qE '(^|[[:space:]])(--draft|-d)([[:space:]]|$)' && is_draft=1
+if [[ "$action" == "create" ]]; then
+  bare=$(printf '%s' "$cmd" | perl -0777 -pe '
+    s/<<-?\s*(["\x27]?)(\w+)\1.*?\n\s*\2\b//gs;
+    s/(\\.)|"(?:\\.|[^"\\])*"|\x27[^\x27]*\x27/defined $1 ? $1 : ""/ges' 2>/dev/null)
+  printf '%s' "$bare" \
+    | grep -qE '(^|[[:space:]])(--draft|-d)([[:space:]]|$)' && is_draft=1
+fi
 
 if [[ -n "$is_draft" ]]; then
   result="Left $key where it is: PR $pr_url is a draft, so it is not in review yet. Run \`gh pr ready\` when it is ready and the ticket will move to \"Internal Review\"."
 elif [[ ! -f "$sentinel_base-move" ]]; then
-  touch "$sentinel_base-move" 2>/dev/null || true
   result=$("$dir/jira-transition.sh" "$key" "Internal Review")
+  rc=$?
+  # Settle only once the helper says there is nothing further to do. The
+  # sentinel used to be written BEFORE the call, so a move that failed (rc 11:
+  # Jira unreachable, token lapsed, transition rejected) could never be retried
+  # in the session (DOCSP-66747). Left unwritten, a later `gh pr ready` or
+  # create gets another go.
+  [[ "$rc" -ne 11 ]] && touch "$sentinel_base-move" 2>/dev/null
 fi
 
 # Deliver as additionalContext so the message lands in the tool result, and as

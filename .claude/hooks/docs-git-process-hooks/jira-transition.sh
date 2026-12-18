@@ -39,6 +39,11 @@
 #       target, or declined for a reason that will not change on the next edit.
 #   10  Deferred pending a story-points estimate. The caller must NOT write its
 #       dedup sentinel on this path, so the ask can fire again if it is missed.
+#   11  The move was wanted but did not happen: the ticket could not be read, or
+#       Jira rejected the transition. Often transient (an outage, an expired
+#       token), so the caller must NOT write its dedup sentinel on this path
+#       either, or one hiccup settles the ticket for the whole session
+#       (DOCSP-66747). Callers bound their own retries.
 #
 # NOTE ON NAMES: `jira issue move` takes TRANSITION names, which do not always
 # match the status name. "In Progress" and "Internal Review" happen to match;
@@ -51,9 +56,10 @@
 # JSON including custom fields, so this helper needs only the jira CLI's own
 # auth -- no separate $JIRA_API_TOKEN.
 #
-# This helper is advisory and non-blocking: no path fails the tool call, and
-# any Jira failure is reported as a note. It prints human-readable status lines
-# to stdout; the calling hook wraps them for delivery.
+# This helper is advisory and non-blocking: any Jira failure is reported as a
+# note, and the nonzero exit codes above are signals to the calling hook, which
+# itself always exits 0 so no path fails the tool call. It prints human-readable
+# status lines to stdout; the calling hook wraps them for delivery.
 
 set -uo pipefail
 
@@ -95,7 +101,7 @@ workflow_rank() {
 raw=$(jira issue view "$KEY" --raw 2>/dev/null)
 if [[ -z "$raw" ]]; then
   echo "Could not read $KEY from Jira, so it was left alone. Check that the jira CLI is authenticated, then move it to \"$TARGET\" manually if needed."
-  exit 0
+  exit 11
 fi
 
 # --- Assignee gate: only for keys the caller flagged as soft ----------------
@@ -146,7 +152,7 @@ if [[ "$current_rank" -gt "$target_rank" ]]; then
 fi
 
 # --- Story points gate: defer the transition when the estimate is empty -----
-if [[ -n "$REQUIRE_POINTS" && ( -z "$points" || "$points" == "null" ) ]]; then
+if [[ -n "$REQUIRE_POINTS" && -z "$points" ]]; then
   cat <<EOF
 $KEY needs a Story Points Estimate before it can move to "$TARGET" -- ask the writer for one now. Do not skip this silently or mention it only in passing.
 
@@ -177,9 +183,10 @@ if out=$(jira issue move "$KEY" "$TARGET" 2>&1); then
   echo "Moved $KEY to \"$TARGET\".$gap_note"
 else
   # An invalid transition, a required field, or a transient Jira failure:
-  # report it, never fail the tool call.
+  # report it, and tell the caller the move did not happen so it can retry.
   reason=$(printf '%s' "$out" | grep -iE 'error|invalid|transition' | head -1)
   echo "Did not move $KEY to \"$TARGET\"${reason:+ ($reason)}. Transition it manually if needed."
+  exit 11
 fi
 
 exit 0

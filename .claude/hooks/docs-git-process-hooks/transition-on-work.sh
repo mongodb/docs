@@ -68,6 +68,8 @@ MAX_NUDGES=2   # stop EMITTING the estimate ask after this many, so a ticket
                # nobody estimates stops nagging
 MAX_CHECKS=12  # ...but keep re-checking silently until this many, so an estimate
                # supplied after the ask stopped still starts the ticket
+MAX_RETRIES=5  # attempts allowed when Jira cannot be read or rejects the move,
+               # before giving up for the session
 
 input=$(cat)
 tool=$(printf '%s' "$input" | jq -r '.tool_name // empty')
@@ -126,6 +128,7 @@ fi
 base="${TMPDIR:-/tmp}/claude-jira-inprogress-${session_id:-nosession}-${key}"
 sentinel="$base"          # settled: do not fire again this session
 nudge_count_file="$base-nudges"
+retry_count_file="$base-retries"
 
 # Settled already -- transitioned, or nothing to do. Short-circuit before any
 # Jira call so the common case costs nothing on subsequent edits and commits.
@@ -153,6 +156,23 @@ if [[ "$rc" -eq 10 ]]; then
   # Bound the silent re-checks. Each one costs a Jira read, and a long editing
   # session on a ticket nobody will estimate should not pay it forever.
   [[ "$count" -ge "$MAX_CHECKS" ]] && touch "$sentinel" 2>/dev/null
+elif [[ "$rc" -eq 11 ]]; then
+  # The move was wanted but did not happen: Jira was unreachable, the CLI token
+  # had lapsed, or the transition was rejected. The sentinel is NOT written, so
+  # the next edit or commit tries again. Writing it here used to mean one
+  # transient failure on the first edit left the ticket in Ready for Work for
+  # the whole session, with no further attempts and no further word
+  # (DOCSP-66747).
+  count=$(( $(cat "$retry_count_file" 2>/dev/null || echo 0) + 1 ))
+  printf '%s' "$count" > "$retry_count_file" 2>/dev/null || true
+
+  # Report the failure once. The retries that follow are silent unless one of
+  # them succeeds, in which case the helper's "Moved" line comes through.
+  [[ "$count" -gt 1 ]] && result=""
+
+  # Bound the retries. A failure that is not transient (a transition Jira will
+  # never accept) should not cost a Jira call on every edit forever.
+  [[ "$count" -ge "$MAX_RETRIES" ]] && touch "$sentinel" 2>/dev/null
 else
   touch "$sentinel" 2>/dev/null || true
 fi
