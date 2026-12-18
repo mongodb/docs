@@ -77,9 +77,9 @@
 
                     gcloud kms keys add-iam-policy-binding \
                       <key-name> \
-                        --location <location> \
-                        --keyring <keyring-name> \
-                        --member <ATLAS_OWNED_SERVICE_ACCOUNT_EMAIL> \
+                        --location=<location> \
+                        --keyring=<keyring-name> \
+                        --member=<atlas-owned-service-account-email> \
                         --role="roles/cloudkms.cryptoKeyEncrypterDecrypter"
 
                - :guilabel:`Enable GetPublicKey operations`
@@ -89,10 +89,25 @@
 
                     gcloud kms keys add-iam-policy-binding \
                       <key-name> \
-                        --location <location> \
-                        --keyring <keyring-name> \
-                        --member <ATLAS_OWNED_SERVICE_ACCOUNT_EMAIL> \
+                        --location=<location> \
+                        --keyring=<keyring-name> \
+                        --member=<atlas-owned-service-account-email> \
                         --role="roles/cloudkms.viewer"
+
+               .. important:: 
+
+                  If you get an error when running the
+                  :gcp:`gcloud </sdk/docs/install>` commands, ensure that
+                  you have:
+                  
+                  - Logged into your |gcp| account in your terminal
+                    using the ``gcloud auth login`` command.
+                  - Set the correct project in your terminal using the
+                    ``gcloud config set project <project-id>`` command.
+
+                    You can alternatively pass the project ID directly to
+                    the ``gcloud`` commands using the
+                    ``--project=<project-id>`` flag.
 
             #. Click :guilabel:`Validate & Finish` to confirm.
 

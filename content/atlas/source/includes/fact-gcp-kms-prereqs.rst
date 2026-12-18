@@ -11,10 +11,9 @@
   - Encrypt data with the |gcp| KMS Encryption Key version.
   - Decrypt data with the |gcp| KMS Encryption Key.
 
-  .. note::
+  The key, not the key version, handles decryption.
 
-     The key, not the key version, handles decryption.
-
+- The |gcp| Command Line Interface (gcloud CLI) installed and configured.
 - If your |gcp| |kms| configuration requires it, create :gcp:`Access
   Levels from GCP </vpc-service-controls/docs/use-access-levels>`
   for :ref:`Atlas IP addresses <atlas-add-inbound-ips>` and the public 
@@ -22,6 +21,10 @@
   can communicate with your |kms|. If the node IP addresses 
   :ref:`change <faq-public-ip-changes>`, you must update your 
   configuration to avoid connectivity interruptions.
+- If your {+gcp+} organization enforces the Domain Restricted Sharing
+  organization policy, allow |service| access before you grant access to
+  your key. To learn which identifiers to allow, see
+  :ref:`gcp-domain-restricted-sharing`.
 
 .. seealso::
 
