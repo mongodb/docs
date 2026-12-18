@@ -16,8 +16,6 @@ The Devin CLI supports the following setup methods:
    :sub_heading: Set up the Plugin for {+atlas-managed-mcp+}.
    :expanded: true
 
-   .. include:: /includes/get-started/enable-ai-clients.rst
-
    .. procedure::
       :style: normal
 
@@ -31,9 +29,10 @@ The Devin CLI supports the following setup methods:
 
       .. step:: Create your Atlas service account client ID and secret.
 
-         If you have not already created your Atlas service account client
-         ID and secret, follow the instructions on
-         :ref:`prerequisites <mcp-server-prerequisites>`.
+         If you have not already created your Atlas service account
+         client ID and secret, follow the instructions in
+         :ref:`Set Up Atlas Access for Atlas Tools
+         <mcp-server-set-up-atlas-access>`.
 
       .. step:: Authenticate with Atlas.
 

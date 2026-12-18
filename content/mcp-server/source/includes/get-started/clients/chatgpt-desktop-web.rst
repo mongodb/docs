@@ -9,8 +9,6 @@ ChatGPT Desktop & Web support the following setup method:
 {+mdb-atlas-ai-client-title+}
 -------------
 
-.. include:: /includes/get-started/enable-ai-clients.rst
-
 To set up the {+mdb-atlas-ai-client-title+} plugin in ChatGPT Desktop or Web, 
 follow these steps:
 

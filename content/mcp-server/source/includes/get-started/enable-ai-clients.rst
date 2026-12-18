@@ -1,5 +1,4 @@
-.. important::
-
-   An organization owner must enable the AI Clients setting before
-   members can connect with a plugin. To learn how to enable AI client
-   connections, see :ref:`mcp-server-prerequisites-enable-ai-clients`.
+AI clients can't connect to your Atlas organization until an
+Organization Owner enables the AI Clients setting. To learn how to
+enable AI client access, see
+:ref:`remote-mcp-manage-ai-client-access-enable`.

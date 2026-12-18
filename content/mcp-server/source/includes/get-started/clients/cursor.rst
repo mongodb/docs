@@ -16,8 +16,6 @@ Cursor supports the following setup methods:
    :sub_heading: Set up the Plugin for {+atlas-managed-mcp+}.
    :expanded: true
 
-   .. include:: /includes/get-started/enable-ai-clients.rst
-
    .. procedure::
       :style: normal
 
