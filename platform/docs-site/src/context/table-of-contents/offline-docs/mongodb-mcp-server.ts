@@ -27,11 +27,6 @@ export const toc: L1TocItem[] = [
             url: '/docs/mcp-server/get-started/',
           },
           {
-            label: 'Prerequisites',
-            contentSite: 'mcp-server',
-            url: '/docs/mcp-server/prerequisites',
-          },
-          {
             label: 'Tools',
             contentSite: 'mcp-server',
             url: '/docs/mcp-server/tools',
@@ -46,6 +41,11 @@ export const toc: L1TocItem[] = [
             contentSite: 'mcp-server',
             collapsible: true,
             items: [
+              {
+                label: 'Set Up Atlas Access',
+                contentSite: 'mcp-server',
+                url: '/docs/mcp-server/local-mcp/set-up-atlas-access',
+              },
               {
                 label: 'Configure',
                 contentSite: 'mcp-server',

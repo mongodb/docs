@@ -13,7 +13,7 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
 
 
 (async () => {
-  const { branch, allPredprod, allProd  } = await tableOfContentApiOptions;
+  const { branch, allPredprod, allProd, skipTranslated } = await tableOfContentApiOptions;
 
   console.log(
     `
@@ -21,6 +21,7 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
       - Branch: ${branch}
       - Running all preprod sites: ${allPredprod}
       - Running all prod sites: ${allProd}
+      - Skipping translated sites: ${skipTranslated}
     `
   );
 
@@ -35,11 +36,11 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
   // if all-prod is true trigger the build all workflow for prod sites
   if(allPredprod) {
     console.log('Running a build all preprod deploy');
-    await triggerAllSitesDeploys({ client, branchName: PROD_PREPROD_BRANCH_NAMES.PREPRD });
+    await triggerAllSitesDeploys({ client, branchName: PROD_PREPROD_BRANCH_NAMES.PREPRD, skipTranslated });
 
   } else if(allProd) {
     console.log('Running a build all prod deploy');
-    await triggerAllSitesDeploys({ client, branchName: PROD_PREPROD_BRANCH_NAMES.MAIN });
+    await triggerAllSitesDeploys({ client, branchName: PROD_PREPROD_BRANCH_NAMES.MAIN, skipTranslated });
     
   } else {
     console.log('Running a branch deploy');

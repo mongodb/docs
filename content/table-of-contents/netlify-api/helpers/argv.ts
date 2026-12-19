@@ -20,5 +20,12 @@ export const tableOfContentApiOptions = yargs(hideBin(process.argv))
     default: false,
     describe: 'Triggers a deploy all for predprod sites',
   })
+  .option('skip-translated', {
+    alias: 'st',
+    type: 'boolean',
+    default: false,
+    describe:
+      'With --all-prod or --all-predprod, skips translated sites (names ending in -<locale>)',
+  })
   .help()
   .alias('help', 'h').argv;

@@ -7,7 +7,12 @@ on:
     paths:
       - 'content/table-of-contents/**'
       - 'platform/docs-site/**'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      include_translated:
+        description: 'Also rebuild translated sites (names ending in -<locale>)'
+        type: boolean
+        default: true
 
 env:
   NETLIFY_ACCESS_TOKEN: ${{ secrets.NETLIFY_ACCESS_TOKEN }}
@@ -18,6 +23,59 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # A ToC change only needs the English sites rebuilt: translated sites
+      # need their translated ToC first, which a separate flow produces.
+      # A platform change rebuilds every site, translated ones included.
+      # ToC commits also regenerate files under offline-docs/ and
+      # legacy-docs/ in docs-site, so those count as ToC changes, not
+      # platform changes. Redirect files also skip translated sites: new
+      # redirects point at English pages that may not be translated yet.
+      # To rebuild translated sites on redirect changes again, remove
+      # `redirects` from the exclusion below.
+      - name: Decide whether to rebuild translated sites
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          INCLUDE_TRANSLATED_INPUT: ${{ inputs.include_translated }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$INCLUDE_TRANSLATED_INPUT" = "true" ]; then SKIP=false; else SKIP=true; fi
+            echo "Manual run: skip_translated=$SKIP"
+            echo "skip_translated=$SKIP" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Without a usable base commit, rebuild everything rather than guess.
+          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ] \
+            || ! git fetch --no-tags --depth=1 origin "$BEFORE_SHA"; then
+            echo "No base commit to diff against; rebuilding all sites"
+            echo "skip_translated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! CHANGED_FILES=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA"); then
+            echo "Could not diff $BEFORE_SHA..$GITHUB_SHA; rebuilding all sites"
+            echo "skip_translated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PLATFORM_CHANGES=$(echo "$CHANGED_FILES" \
+            | grep '^platform/docs-site/' \
+            | grep -v -E '^platform/docs-site/src/(context/table-of-contents/(offline-docs|legacy-docs)|redirects)/' \
+            || true)
+
+          if [ -n "$PLATFORM_CHANGES" ]; then
+            echo "Platform changes found; rebuilding all sites, translated included:"
+            echo "$PLATFORM_CHANGES"
+            echo "skip_translated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only ToC or redirect changes; skipping translated sites"
+            echo "skip_translated=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@d648c2dd069001a242c621c8306af467f150e99d
@@ -36,7 +94,9 @@ jobs:
         working-directory: ./content/table-of-contents
 
       - name: Trigger Netlify Preprd Build
+        env:
+          SKIP_TRANSLATED: ${{ steps.scope.outputs.skip_translated }}
         run: |
           # Triggering the deploy all flow for preprd sites
-          pnpm run api:build --branch=preprd --aprd 
+          pnpm run api:build --branch=preprd --aprd --skip-translated=$SKIP_TRANSLATED
         working-directory: ./content/table-of-contents
