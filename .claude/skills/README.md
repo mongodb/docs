@@ -15,7 +15,7 @@ Skills every writer should know, regardless of team.
 | `/add-redirects` | Add redirects when MongoDB documentation pages are renamed, moved, or deleted under content/ |
 | `/dochub` | Create or update a DocHub link (dochub.mongodb.org/core/<key>) so product UI and error messages point at docs through a stable vanity URL, or check whether a moved/renamed/deleted docs page has broken any DocHub link |
 | `/jira` | Use this skill for any Jira operation in the DOCSP project — creating, viewing, searching, updating, transitioning, commenting on, or linking tickets |
-| `/local-build-check` | Run local docs build checks on pending content/ changes before opening a PR |
+| `/local-build-check` | Run Snooty RST parser build checks on pending content/ changes before a PR |
 | `/lucid-diagram` | Create MongoDB architecture diagrams in Lucidchart via the Lucid MCP — sharded clusters, replica sets, Atlas topologies, data flows, connection architectures — using official MongoDB brand icons from the repo icon catalog (diagram-icons.csv) |
 | `/open-pr` | Opens a GitHub Pull Request with the standard PR template: Description, Staging Links, and JIRA ticket |
 | `/pr-coverage-check` | Compare a docs PR against the engineering PR (and Jira) it documents, and produce a short list of pointers — not a full report — telling an engineering reviewer exactly where to look and why, to speed up tech review |
@@ -103,7 +103,6 @@ For detecting and fixing linter-flagged issues in content/.
 | Skill | What it does |
 |---|---|
 | `/ai-integration-page` | Generate a new AI framework integration page for content/atlas/source/ai-integrations/ — either a reference page or a get started tutorial page |
-| `/atlas-events` | Update the MongoDB Atlas event type documentation (event-types.rst) by running the event-types-generator script against the Atlas Admin API, then committing only the regenerated list table |
 | `/atlas-qa-setup` | Provision a temporary Atlas test cluster for testing documentation examples |
 
 ## Other Tools
