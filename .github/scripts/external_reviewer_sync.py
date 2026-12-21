@@ -3,7 +3,7 @@
 
 The sync is deliberately one-way (GitHub -> Jira) and fail-closed: it writes an
 exact set only when every requested individual reviewer resolves unambiguously.
-Team requests are reported to the configured Slack recipient and are not
+Team requests are reported to the configured Slack webhook and are not
 expanded into people.
 """
 
@@ -331,26 +331,29 @@ def resolve_reviewer(
     }
 
 
-def slack_dm(user_id: str, message: str, token: str) -> None:
-    """Send a DM. Requires Slack bot scopes for opening a DM and posting."""
-    opened = _http_json(
-        "https://slack.com/api/conversations.open",
+def slack_notify(webhook_url: str, message: str) -> None:
+    """Post a message to a Slack incoming webhook (channel or DM chosen when the webhook was made)."""
+    request = urllib.request.Request(
+        webhook_url,
+        data=json.dumps({"text": message}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
         method="POST",
-        token=token,
-        body={"users": user_id},
-        accept="application/json",
     )
-    if not opened.get("ok") or not opened.get("channel", {}).get("id"):
-        raise SyncError(f"Could not open Slack DM (Slack API: {opened.get('error', 'unknown_error')}).")
-    posted = _http_json(
-        "https://slack.com/api/chat.postMessage",
-        method="POST",
-        token=token,
-        body={"channel": opened["channel"]["id"], "text": message, "mrkdwn": True},
-        accept="application/json",
-    )
-    if not posted.get("ok"):
-        raise SyncError(f"Could not send Slack DM (Slack API: {posted.get('error', 'unknown_error')}).")
+    try:
+        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
+            body = response.read().decode("utf-8", "replace").strip()
+    except urllib.error.HTTPError as exc:
+        # Never include the URL: it is a secret.
+        raise SyncError(f"Could not send Slack notification (HTTP {exc.code}).") from None
+    except (urllib.error.URLError, TimeoutError):
+        raise SyncError("Could not send Slack notification (network error).") from None
+    # Classic incoming webhooks answer "ok"; Workflow Builder webhooks answer {"ok": true}.
+    try:
+        accepted = body == "ok" or json.loads(body).get("ok") is True
+    except (json.JSONDecodeError, AttributeError):
+        accepted = False
+    if not accepted:
+        raise SyncError("Could not send Slack notification (unexpected response).")
 
 
 def append_summary(markdown: str) -> None:
@@ -456,15 +459,14 @@ def sync(event: dict[str, Any], *, dry_run: bool, manual_test: bool = False) -> 
     if unresolved or gh_teams:
         slack_message = exception_message(issue_key, pr, unresolved, gh_teams)
         append_summary("### External Reviewer exceptions\n\n" + slack_message)
-        slack_token = os.environ.get("SLACK_BOT_TOKEN", "")
-        slack_user = os.environ.get("SLACK_ALERT_USER_ID", "")
-        if not slack_token or not slack_user:
-            raise SyncError("Reviewer exception found, but Slack DM credentials/recipient are not configured; no Jira write attempted.")
-        slack_dm(slack_user, slack_message, slack_token)
+        webhook = os.environ.get("EXTERNAL_REVIEWER_SLACK_WEBHOOK", "")
+        if not webhook:
+            raise SyncError("Reviewer exception found, but the Slack webhook is not configured; no Jira write attempted.")
+        slack_notify(webhook, slack_message)
         slack_sent = True
 
     if unresolved:
-        emit(f"Sync skipped for {issue_key}: {len(unresolved)} reviewer identity issue(s); Slack DM sent={slack_sent}.")
+        emit(f"Sync skipped for {issue_key}: {len(unresolved)} reviewer identity issue(s); Slack notified={slack_sent}.")
         return
 
     resolved = sorted(resolved_by_jira_username.values(), key=lambda user: user["jira_name"].casefold())
@@ -500,16 +502,11 @@ def run_permission_check() -> None:
 
 
 def run_slack_check() -> None:
-    token = os.environ.get("SLACK_BOT_TOKEN", "")
-    user_id = os.environ.get("SLACK_ALERT_USER_ID", "")
-    if not token or not user_id:
-        raise SyncError("SLACK_BOT_TOKEN or SLACK_ALERT_USER_ID is missing.")
-    slack_dm(
-        user_id,
-        "TEST ONLY — External Reviewer Sync Slack DM check. No action is needed.",
-        token,
-    )
-    emit(f"Sent TEST ONLY Slack DM to configured reviewer-sync recipient {user_id}.")
+    webhook = os.environ.get("EXTERNAL_REVIEWER_SLACK_WEBHOOK", "")
+    if not webhook:
+        raise SyncError("EXTERNAL_REVIEWER_SLACK_WEBHOOK is missing.")
+    slack_notify(webhook, "TEST ONLY: External Reviewer Sync Slack check. No action is needed.")
+    emit("Sent TEST ONLY Slack message to the configured webhook.")
 
 
 def run_create_test_ticket() -> None:

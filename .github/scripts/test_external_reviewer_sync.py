@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest.mock import patch
 
@@ -85,6 +86,33 @@ class IdentityHelpersTest(unittest.TestCase):
         self.assertEqual(syncer.jira_key_from_pr("No ticket", "preview/DOCSP-2-name"), "DOCSP-2")
 
 
+class SlackNotifyTest(unittest.TestCase):
+    def _response(self, body):
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = body
+        return response
+
+    def test_posts_text_to_webhook(self):
+        with patch.object(syncer.urllib.request, "urlopen", return_value=self._response(b"ok")) as opener:
+            syncer.slack_notify("https://hooks.example.invalid/secret", "hello")
+        request = opener.call_args.args[0]
+        self.assertEqual(json.loads(request.data), {"text": "hello"})
+
+    def test_accepts_workflow_builder_json_reply(self):
+        with patch.object(syncer.urllib.request, "urlopen", return_value=self._response(b'{"ok":true}')):
+            syncer.slack_notify("https://hooks.example.invalid/secret", "hello")
+
+    def test_failure_never_leaks_the_webhook_url(self):
+        error = syncer.urllib.error.HTTPError("https://hooks.example.invalid/secret", 404, "no", {}, None)
+        with patch.object(syncer.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(syncer.SyncError) as ctx:
+                syncer.slack_notify("https://hooks.example.invalid/secret", "hello")
+        self.assertNotIn("secret", str(ctx.exception))
+        with patch.object(syncer.urllib.request, "urlopen", return_value=self._response(b"invalid_token")):
+            with self.assertRaises(syncer.SyncError):
+                syncer.slack_notify("https://hooks.example.invalid/secret", "hello")
+
+
 class SyncSafetyTest(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(
@@ -122,7 +150,7 @@ class SyncSafetyTest(unittest.TestCase):
             {"fields": {syncer.JIRA_FIELD: [{"name": "john.williams@mongodb.com"}]}},
         )
 
-    @patch.object(syncer, "slack_dm")
+    @patch.object(syncer, "slack_notify")
     @patch.object(syncer, "load_mapping", return_value={})
     @patch.object(syncer, "GitHubApi")
     @patch.object(syncer, "JiraApi")
@@ -136,7 +164,7 @@ class SyncSafetyTest(unittest.TestCase):
             display_name="Unknown Person",
             candidates=[],
         )
-        with patch.dict(os.environ, {"SLACK_BOT_TOKEN": "slack-test", "SLACK_ALERT_USER_ID": "U123"}):
+        with patch.dict(os.environ, {"EXTERNAL_REVIEWER_SLACK_WEBHOOK": "https://hooks.example.invalid/x"}):
             syncer.sync(self._event(), dry_run=False)
         jira_class.return_value.put.assert_not_called()
         slack_mock.assert_called_once()
@@ -163,7 +191,7 @@ class SyncSafetyTest(unittest.TestCase):
         syncer.sync(event, dry_run=False)
         jira_class.return_value.put.assert_not_called()
 
-    @patch.object(syncer, "slack_dm")
+    @patch.object(syncer, "slack_notify")
     @patch.object(syncer, "load_mapping", return_value={})
     @patch.object(syncer, "GitHubApi")
     @patch.object(syncer, "JiraApi")
@@ -175,7 +203,7 @@ class SyncSafetyTest(unittest.TestCase):
             [{"login": "jwilliams-mongo"}],
             [{"slug": "docs-team"}],
         )
-        with patch.dict(os.environ, {"SLACK_BOT_TOKEN": "slack-test", "SLACK_ALERT_USER_ID": "U123"}):
+        with patch.dict(os.environ, {"EXTERNAL_REVIEWER_SLACK_WEBHOOK": "https://hooks.example.invalid/x"}):
             syncer.sync(self._event(), dry_run=False)
         jira.put.assert_called_once_with(
             "/issue/DOCSP-81234",

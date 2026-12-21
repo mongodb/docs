@@ -1,6 +1,6 @@
 ---
 title: "External Reviewer Sync Automation"
-description: "Explains the forward-only GitHub-to-Jira reviewer sync, identity mapping and exception DMs, Jira field ownership, dry-run safeguards, and test procedure for validating updates safely."
+description: "Explains the forward-only GitHub-to-Jira reviewer sync, identity mapping and Slack exception alerts, Jira field ownership, dry-run safeguards, and test procedure for validating updates safely."
 ---
 
 # External Reviewer Sync
@@ -11,7 +11,7 @@ description: "Explains the forward-only GitHub-to-Jira reviewer sync, identity m
 
 This is a one-way GitHub → Jira integration. Jira values not present in GitHub's current requested-reviewer list are replaced on the next sync. Request reviewers in GitHub; the next event reconciles Jira. Do not use this field for other manual assignments once the live sync is enabled.
 
-The current repo convention is one PR per DOCSP issue. The issue key may appear in the PR title or branch (including `feature/` and `preview/` branches). If both contain different keys, the workflow refuses to write. Team reviewer requests cannot be represented by Jira's people field: the workflow reports them in Slack and does not expand the team into individuals. If individual reviewer identities are unresolved, it sends a Slack DM and does not write a partial list.
+The current repo convention is one PR per DOCSP issue. The issue key may appear in the PR title or branch (including `feature/` and `preview/` branches). If both contain different keys, the workflow refuses to write. Team reviewer requests cannot be represented by Jira's people field: the workflow reports them in Slack and does not expand the team into individuals. If individual reviewer identities are unresolved, it posts to Slack and does not write a partial list.
 
 ## Forward-only safety
 
@@ -31,7 +31,7 @@ The GitHub login is never sent to Jira as if it were a Jira username. Resolution
 
 1. `overrides` in the `EXTERNAL_REVIEWER_MAP` repo secret (`GitHub login` → Jira username accepted by the field).
 2. GitHub profile display name → exact Jira display-name search. Only one active `@mongodb.com` Jira account is accepted.
-3. No match or multiple matches → Slack DM to the configured reviewer-sync recipient; no Jira write until the mapping is fixed.
+3. No match or multiple matches → Slack message to the configured webhook; no Jira write until the mapping is fixed.
 
 Writers (copy/internal reviewers) are never synced: any GitHub login listed under `writers` (login → display name; the name is for humans only) is skipped, and Docs Platform engineers are listed there too, so every other requested reviewer is treated as an external reviewer.
 
@@ -50,18 +50,18 @@ Keep `overrides` limited to reviewers encountered by the forward-only workflow. 
 
 ## Slack
 
-The workflow sends exception DMs to the configured Slack recipient (repo secret `SLACK_ALERT_USER_ID_EO`) using the repo secret `SLACK_BOT_TOKEN`. The Slack app must be allowed to open/send DMs (`im:write` and `chat:write`). Missing/ambiguous reviewer mappings and team requests are reported; a DM failure causes the run to fail closed rather than silently writing an incomplete list.
+The workflow posts exceptions to a Slack incoming webhook stored in the repo secret `EXTERNAL_REVIEWER_SLACK_WEBHOOK` (the webhook URL decides the channel or DM, and it is a secret, so never commit it). Missing/ambiguous reviewer mappings and team requests are reported; a Slack failure causes the run to fail closed rather than silently writing an incomplete list.
 
 ## Testing
 
 The workflow has a manual `workflow_dispatch` menu:
 
 1. `permission-check` — read-only check of Jira `USER_PICKER` permission.
-2. `slack-check` — sends one clearly labeled test DM to verify the bot's DM scopes and recipient.
+2. `slack-check` — sends one clearly labeled test message to verify the Slack webhook.
 3. `create-test-ticket` — creates or reuses a clearly labeled `[TEST ONLY] External Reviewer Sync` DOCSP Task, with label `external-reviewer-sync-test`; only searches/reuses tickets created on/after the configured cutoff.
 4. `sync-dry-run` — calculates the proposed field state for a selected PR without writing.
 5. `sync-test` — writes only when the PR title contains `TEST ONLY`, the linked Jira issue has `external-reviewer-sync-test`, and both pass the cutoff.
 
 For the end-to-end test, create a clearly marked test PR linked to the test Jira issue, request the approved test reviewer, run `sync-dry-run`, then `sync-test`. Remove the review request or close the PR and run again to verify the field clears. No existing/past ticket should be used.
 
-Required existing repo secrets: `JIRA_BASE_URL`, `JIRA_API_TOKEN`, `SLACK_BOT_TOKEN`. `GITHUB_TOKEN` is the workflow-provided token and is read-only for PR metadata.
+Required repo secrets: `JIRA_BASE_URL`, `JIRA_API_TOKEN`, `EXTERNAL_REVIEWER_MAP`, `EXTERNAL_REVIEWER_SLACK_WEBHOOK`. `GITHUB_TOKEN` is the workflow-provided token and is read-only for PR metadata.
