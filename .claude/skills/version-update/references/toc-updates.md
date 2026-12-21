@@ -168,7 +168,9 @@ Some docsets gate whole TOC subtrees by version with `versions: { includes: [...
 1. `mck.ts` has two top-level groups: a legacy-nav group gated by `excludes` and a modern-nav group gated by `includes`. Add the newly archived version to **both** arrays.
 2. `mck-upcoming.ts` also has per-item gates on individual pages added partway through MCK's life, shaped like `versions: { includes: ['upcoming', 'current', 'v1.15'] }`. Search for `includes: ['upcoming', 'current',` and add the newly archived version to every match whose page still exists in the new version's directory.
 
-Not verified for the other per-minor archive docsets (Entity Framework, Atlas CLI, AKO, Kafka Connector) — check for an equivalent `L2-data/*.ts` file with the same pattern before trusting "no ToC changes" for them below.
+**AKO** (`L2-data/atlas-k8s.ts`): required every minor or major release that archives a directory. Several items carry a per-item `versions: { includes: [...] }` gate on pages added after some of the older archived versions. Search for `includes: [` (the arrays wrap across multiple lines when long, so a plain version-string grep misses the multi-line ones) and add the newly archived version to every match whose page still exists in that version's directory — confirm with `ls content/atlas-operator/<new-archive-dir>/source/<page>.txt`.
+
+Not verified for the other per-minor archive docsets (Entity Framework, Atlas CLI, Kafka Connector) — check for an equivalent `L2-data/*.ts` file with the same pattern before trusting "no ToC changes" for them below.
 
 ---
 
@@ -179,7 +181,6 @@ The following docsets require no changes to any file in `content/table-of-conten
 - `cpp-driver`, `rust`: standard per-major drivers with no API URL in docset-data
 - `golang`, `ruby`, `php-library`, `swift`: no version array; no hardcoded API URL in docset-data
 - `terraform`, `cloudformation`: standard per-major providers; no API URL in docset-data
-- `atlas-operator` (AKO): `L2-data/atlas-k8s.ts` has no version-specific content; no version array
 - `atlas-cli`: no version array; no hardcoded API URL in docset-data
 - `spark-connector`: no version array; no hardcoded API URL in docset-data
 - `mongocli`: patch-only; no archives; no version array

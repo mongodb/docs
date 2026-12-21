@@ -165,12 +165,7 @@ can add notes to the correct archived directory.
 attempt to fetch automatically. If the fetch fails or no source exists,
 set `RELEASE_NOTES_PENDING = true` and surface it in Step 11.
 
-**AKO and MCK**: These docsets link to GitHub releases rather than
-embedding content. If required, confirm the tag exists. If the tag
-does not exist, ask the user whether to continue. If yes, set
-`RELEASE_NOTES_PENDING = true` and proceed. If no, abort. If the tag
-exists, insert a single link-only entry following the existing pattern
-in the changelog file.
+**AKO and MCK**: These docsets link to GitHub releases rather than embedding content. If required, confirm the tag exists (for example `git ls-remote --tags <repo-url>` or the repo's `/git/refs/tags/<tag>` API). If the tag does not exist, ask the user whether to continue. If yes, set `RELEASE_NOTES_PENDING = true` and proceed. If no, abort. A tag existing is not the same as the GitHub Release being published — the tag can go live before the Release object appears in the repo's public `/releases` list. Before relying on a release's `published_at` date for a compatibility-table entry, confirm it's published via that list, not just the tag, and flag it to the user if it looks unpublished when you open the PR. If the tag exists, insert a single link-only entry following the existing pattern in the changelog file.
 
 **Atlas CLI, MongoCLI, Mongosync, and Server Manual**: No GitHub
 source — notes are written by the writer. Set

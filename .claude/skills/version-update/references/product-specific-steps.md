@@ -172,17 +172,23 @@ Surface this as a Step 11 reminder — DocHub lives outside the monorepo and can
 
 ## Atlas Kubernetes Operator (AKO)
 
+### Archiving Is Not Optional
+
+For every minor or major AKO release, Step 5's per-minor-archive directory operations (rename `current/` to the previous exact version, copy `upcoming/` to a new `current/`) are the default, even if the ticket's scope only mentions changelog/compatibility/CRD edits. Skipping archiving lets `current/` silently drift multiple versions behind. If the ticket doesn't mention archiving, ask the writer whether it's in scope rather than skipping it.
+
 ### No snooty.toml Version Constant
 
 AKO has no version constant in `snooty.toml`. The version is implicit in the directory name. No Step 4 changes apply.
 
 ### Compatibility Table
 
-Add a new row at the top of the table in `atlas-operator/upcoming/source/ak8so-compatibility.txt` for each new release. The table is per-row (one row per released version), not range-based. Columns are: AKO version, release date, Kubernetes versions, OpenShift version, and base image.
+Add a new row at the top of the table in both `atlas-operator/current/source/ak8so-compatibility.txt` and `atlas-operator/upcoming/source/ak8so-compatibility.txt` for each new release. The table is per-row (one row per released version), not range-based. Columns are: AKO version, release date, Kubernetes versions, OpenShift version, and base image. Source the Kubernetes and OpenShift values from `kubernetes-versions.json` at the repo root of the release tag (for example `https://raw.githubusercontent.com/mongodb/mongodb-atlas-kubernetes/<tag>/kubernetes-versions.json`) — its `kubernetes.min`/`kubernetes.max` give the `X.Y - X.Y` range and `openshift` gives the OpenShift value directly. Source the base image from the `FROM registry.access.redhat.com/ubi9/...` line in `fast.Dockerfile` at the same tag. For the release date, use the GitHub release's `published_at` if the release is published (see the SKILL.md Step 3 note on confirming the release is actually published, not just tagged); if it isn't published yet, ask the user for the date rather than guessing from the tag's commit date.
 
 ### CRD Reference Pages
 
-AKO generates CRD reference pages from the Kubernetes API. After each release, run the Python script in `atlas-operator/upcoming/tools/ako-crds/src/` to regenerate the content in `upcoming/source/includes/generated-crds/`. The generated files must be committed with the release PR. See `generate.sh` in that directory for the exact command.
+AKO generates CRD reference pages from the Kubernetes API. Run the Python script in `atlas-operator/upcoming/tools/ako-crds/src/` against the release tag to regenerate the content in `upcoming/source/includes/generated-crds/` and `source/includes/manual-crds/`, before Step 5's directory operations — Step 5's promote-copy then carries the regenerated files into the new `current/` for free, so the generator only needs to run once. If Step 5 already ran before this step, regenerate `current/tools/ako-crds/src/` separately instead. The generated files must be committed with the release PR. See `generate.sh` in that directory for the exact command.
+
+**The generator is not idempotent against prior hand-polish.** It re-converts the full upstream Markdown (`docs/api-docs.md`) from scratch every time, so a field whose upstream doc-comment hasn't changed still gets its RST re-emitted raw, silently reverting any earlier editorial polish on that field. After running the generator, diff its output against the previously committed version of each file. For every hunk, check whether the corresponding upstream source text actually changed (e.g. `git diff <old-tag>..<new-tag> -- docs/api-docs.md` in a clone) before accepting it — if the upstream text is unchanged, keep the previously committed (polished) version instead of the regenerated one.
 
 ---
 
