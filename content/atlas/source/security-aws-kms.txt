@@ -36,13 +36,15 @@ set up {+aws-pl+} in your |aws| |kms| to ensure that all traffic between
 |service| and your |aws| |kms| takes place over |aws|\'s private network
 interfaces. 
 
-If you have not yet enabled Encryption at Rest for your new or existing 
-|service| project, follow the :ref:`aws-kms-enable-project` procedure 
-to enable Encryption at Rest for your |service| project. If you have an 
-|service| project for which you have already enabled Encryption at Rest 
-and configured credentials-based access to your encryption keys, follow 
-the :ref:`aws-kms-switch-project` procedure to switch to role-based 
-access to your encryption keys.
+If you haven't enabled Encryption at Rest for your new or existing
+|service| project, follow the :ref:`aws-kms-enable-project` procedure.
+To switch from credentials-based access to role-based access for your
+encryption keys, follow the :ref:`aws-kms-switch-project` procedure.
+
+Migration to role-based access is one-way and triggers a Key Management
+Interoperability Protocol (KMIP) master key rotation and rolling
+restart. Grant the new |aws| |iam| role access to any previous key that
+retained snapshots still reference.
 
 .. note:: {+atlas-infinite-full+}
 
@@ -149,21 +151,28 @@ Procedure
 Reconfigure AWS KMS Region During an Outage
 -------------------------------------------
 
-During a regional outage, your |aws| |kms| region might
-become unavailable. If you've enabled :ref:`security-kms-encryption`,
-you can perform encrypt and decrypt operations while at least one node
-is still available. However, if all nodes become unavailable,
-you can't perform cryptographic operations. A node becomes unavailable
-if it restarts during the outage.
+During a regional outage, your |aws| |kms| region might become
+unavailable. An unreachable |kms| endpoint doesn't mark your Encryption
+at Rest settings invalid or stop running |mongod| processes. However,
+node restarts, auto-healing, scaling, upgrades, and new cluster creation
+fail while the configured |kms| region is unreachable.
 
-To get the unavailable nodes to a healthy state, you
-can reconfigure your current |aws| |kms| region to an available region.
-To change your |kms| region, your |aws| |kms| key must be a :aws:`multi-Region key 
-</kms/latest/developerguide/multi-region-keys-overview>`. 
-To create a multi-Region Key, see the :aws:`AWS documentation 
+If you've enabled :ref:`security-kms-encryption`, you can perform
+encrypt and decrypt operations while at least one node remains
+available. A node becomes unavailable if it restarts during the outage.
+
+To get the unavailable nodes to a healthy state, you can reconfigure
+your current |aws| |kms| region to an available region. To change your
+|kms| region, your |aws| |kms| key must be a :aws:`multi-Region key
+</kms/latest/developerguide/multi-region-keys-overview>`. To create a
+multi-Region Key, see the :aws:`AWS documentation
 </kms/latest/developerguide/multi-region-keys-create>`.
 
-.. note:: 
+If |service| marks your Encryption at Rest settings invalid, you can't
+change the |kms| region in the |service| UI or {+atlas-admin-api+}.
+Restore access to the current key before you change the region.
+
+.. note::
 
    You can't convert a single-Region key to a multi-Region Key.
 
@@ -174,6 +183,21 @@ To reconfigure your |aws| |kms| region, complete the following steps
 in |service|:
 
 .. include:: /includes/steps-update-aws-kms-region.rst
+
+Restore to a Disaster Recovery Project
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+During an |aws| region outage, you can restore cross-region backup
+copies to a separate disaster recovery project in the same organization.
+This self-service option doesn't require you to modify the source
+project's |kms| region.
+
+Before an outage, configure the disaster recovery project to use a
+replica of the source project's multi-Region key in the disaster
+recovery region. Both projects must use |aws| |iam| role
+authentication and meet the :ref:`cross-project restore requirements
+<restore-from-ear>`. Automated restores can include |pit| restores from
+cross-region snapshot and oplog copies.
 
 Next Steps
 ----------

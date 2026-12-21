@@ -211,18 +211,32 @@ Validate your KMS Configuration
 - On-demand with the :oas-bump-atlas-op:`Encryption at Rest API endpoint 
   <getgroupencryptionatrest>`.
 
-|service| shuts down all |mongod| and |mongos| processes on the next
-scheduled validity check if one of the following conditions exist:
+On the next scheduled validity check, |service| marks your Encryption at
+Rest settings invalid when one of the following conditions exists:
 
 - your key management provider credentials become invalid
 - someone deletes or disables your encryption key
 
+During this check, |service| shuts down all |mongod| and |mongos|
+processes.
+
+Disabling an |aws| |kms| key doesn't simulate a regional outage. A
+disabled key returns an explicit key-state error. For |aws| |kms|,
+invalid settings block key and region updates and new cluster creation
+with ``ENCRYPTION_AT_REST_SETTINGS_INVALID``.
+
 If |service| *can't connect* to your key management provider, or if
 |service| detects a probable false alarm, |service| doesn't shut down
-your processes. The :alert:`Encryption at Rest KMS network access
-denied` alert is enabled by default for all new projects to communicate
-any KMS network access failures. You can :ref:`configure your alert
-settings <alerts>`.
+your processes. For |aws| |kms|, an unreachable endpoint can cause
+timeouts, DNS failures, |aws| 5xx responses, or throttling. These
+failures don't mark the settings invalid or stop already-running
+processes. However, node restarts, auto-healing, scaling, upgrades, and
+new cluster creation fail while the configured |kms| region is
+unreachable.
+
+The :alert:`Encryption at Rest KMS network access denied` alert is
+enabled by default for all new projects to communicate any KMS network
+access failures. You can :ref:`configure your alert settings <alerts>`.
 
 If |service| shuts down your clusters, the following events occur:
 
@@ -266,6 +280,11 @@ determines your configuration to be valid.
    If your key was deleted, restore that key to regain access to your
    clusters. You can't change a key or disable Encryption at Rest
    using Customer Key Management without a valid key.
+
+   For clusters that use |aws| Encryption at Rest, invalid settings also
+   block changes to the |kms| region through the |service| UI and
+   {+atlas-admin-api+}. Restore access to the current key before
+   changing the region.
 
 .. _atlas-restore-deleted-kms-key:
 

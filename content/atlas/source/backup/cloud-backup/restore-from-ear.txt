@@ -42,9 +42,31 @@ following requirements and limitations when restoring with
   {+clusters+} without {+encrypt-at-rest+} cannot be restored to a 
   {+cluster+} with it, or to a |mms| project.
 
-- When you run an automated restore for an |service| {+cluster+} from a
-  different project with Encryption at Rest, the |aws| |kms| key values
-  for both clusters can differ but they must be created in the same region.
+- For cross-project automated restores with single-Region |aws| |kms|
+  keys, the keys for both projects can differ. However, both keys must
+  exist in the same |aws| region. |service| validates the keys and calls
+  |aws| |kms| only in the target project's configured region.
+
+- Cross-project automated restores also support |aws| |kms|
+  multi-Region keys (``mrk-...``). The source project can use the key in
+  one region, and the target project can use a replica of the same key
+  in another region. These restores include |pit| restores from
+  cross-region snapshot and oplog copies.
+
+  To restore with multi-Region keys, meet the following requirements:
+
+  - Both projects must use |aws| |iam| role authentication.
+
+  - Target project's IAM role and KMS key policies must grant
+    ``kms:DescribeKey``, ``kms:Encrypt``, and ``kms:Decrypt`` on the
+    replica key's Amazon Resource Name (ARN) in the target region.
+
+  - Same multi-Region key must encrypt the base snapshot and all oplog
+    slices required for the restore.
+
+- Retained snapshots and oplog slices encrypted with a single-Region key
+  remain subject to the same-region requirement until their retention
+  periods expire.
 
 - If the target project doesn't have a {+cluster+} with Encryption at
   Rest enabled, you can either :ref:`deploy <create-cluster-enable-encryption>` a {+cluster+} with
@@ -52,9 +74,11 @@ following requirements and limitations when restoring with
   in an existing {+cluster+}.
 
 - Clusters that use :ref:`AWS KMS <security-aws-kms>` encrypt their
-  |pit| restore :term:`oplog` data with the customer's |cmk|. The
-  current |cmk| must be valid for the encrypted oplog data to perform
-  a restore from a snapshot.
+  |pit| restore :term:`oplog` data with the customer's |cmk|. If the
+  base snapshot predates a key switch and the target point in time
+  follows the switch, both keys must remain enabled and available. If
+  the old key is a single-Region key, its region must also remain
+  available.
 
 - .. include:: /includes/fact-restore-cluster-downtime-warning.rst
 
