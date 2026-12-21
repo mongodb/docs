@@ -146,6 +146,10 @@ const tocData: TocItem[] = inheritContentSite('laravel', [
         url: '/docs/drivers/php/laravel-mongodb/:version/integrations/cache',
       },
       {
+        label: 'Filament',
+        url: '/docs/drivers/php/laravel-mongodb/:version/integrations/filament',
+      },
+      {
         label: 'Full-Text Search with Scout',
         url: '/docs/drivers/php/laravel-mongodb/:version/integrations/scout',
       },

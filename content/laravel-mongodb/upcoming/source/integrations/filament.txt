@@ -1,0 +1,179 @@
+.. _laravel-filament:
+
+========================================
+Use Filament in Your Laravel Application
+========================================
+
+.. facet::
+   :name: genre
+   :values: reference
+
+.. meta::
+   :keywords: php framework, odm, admin panel, tables, forms, relationships
+   :description: Learn how to use Filament with the Laravel MongoDB integration, including requirements, supported features, and data modeling guidance.
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 2
+   :class: singlecol
+
+Overview
+--------
+
+In this guide, you can learn how to use `Filament
+<https://filamentphp.com/>`__ with {+odm-long+}. Filament is a
+collection of components that you can use to build admin panels and
+data-driven interfaces in a Laravel application.
+
+Starting in {+odm-long+} v5.13.1, you can install Filament and use the
+features that this page describes without extra configuration.
+
+Requirements
+------------
+
+The Filament integration requires the following dependency versions:
+
+- {+odm-long+} v5.13.1 or later
+- Filament v5.12.5 or later, or Filament v4.17.5 or later
+- {+mdb-server+} 6.0 or later
+
+Get Started
+-----------
+
+To install Filament in your project, see `Installation
+<https://filamentphp.com/docs/5.x/introduction/installation>`__ in the
+Filament documentation. The integration requires no additional MongoDB
+setup.
+
+Your models must extend the ``MongoDB\Laravel\Eloquent\Model`` class. To
+learn how to define a model, see the :ref:`laravel-model-define` section
+of the Eloquent Model Class guide. After you install Filament, build
+resources for your MongoDB models and use the supported features that
+the following sections describe.
+
+Supported Features
+------------------
+
+The following Filament features work with MongoDB models:
+
+- Table search
+- Table column sorting by a relationship aggregate, such as a count or
+  sum
+- Table filtering by a relationship aggregate
+- Column summaries
+- Reorderable tables
+- Relationship fields, such as ``Select`` and ``CheckboxList``, and the
+  attach action for many-to-many relationships
+
+To learn more about calculating aggregates on related models, see the
+:ref:`laravel-relationship-aggregates` section of the Relationships
+guide.
+
+Relationship Types for Aggregates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+You can sort and filter by a relationship aggregate with the
+following relationship types:
+
+- ``belongsTo``
+- ``hasOne``
+- ``hasMany``
+- ``morphOne``
+- ``morphMany``
+- ``belongsToMany``
+- ``morphToMany``
+- ``morphedByMany``
+- ``embedsOne``
+- ``embedsMany``
+
+You can also display an aggregate column with ``hasOneThrough`` and
+``hasManyThrough`` relationships. To sort or filter by an aggregate on
+these relationships, see the :ref:`laravel-filament-through-relations`
+section on this page. Aggregate columns aren't
+available for ``morphTo`` relationships or for hybrid relationships in
+which the related model is stored in a SQL database.
+
+Modeling Considerations
+-----------------------
+
+MongoDB data models differ from relational models. The following
+sections describe modeling approaches that work well with Filament
+features that depend on relational structures.
+
+Many-to-Many Relationship Data
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A ``belongsToMany`` relationship in {+odm-long+} stores the related IDs
+in an array field instead of in a pivot table. As a result, Filament
+pivot columns and the ``allowDuplicates()`` method are not supported.
+
+To store data about a many-to-many relationship, model the relationship
+as embedded documents. To learn more, see :manual:`Model Many-to-Many
+Relationships with Embedded Documents
+</tutorial/model-embedded-many-to-many-relationships-between-documents/>`
+in the {+server-docs-name+}.
+
+.. _laravel-filament-through-relations:
+
+Aggregates on Through Relations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Sorting and filtering by an aggregate works on direct relationships. To
+sort and filter by an aggregate for data in ``hasOneThrough`` and
+``hasManyThrough`` relationships, use one of the following approaches:
+
+- Store the aggregate in the parent document, and then sort and filter
+  on that field. To learn more, see :manual:`Handle Computed Values
+  </data-modeling/design-patterns/handle-computed-values/>` in the
+  {+server-docs-name+}.
+- Store the through key in the related documents, so that you can
+  replace the through relationship with a direct ``hasMany``
+  relationship. To learn more, see `Building with Patterns: The Extended
+  Reference Pattern
+  <https://www.mongodb.com/company/blog/building-with-patterns-the-extended-reference-pattern/>`__
+  in the MongoDB blog.
+
+Aggregate Callback Constraints
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To constrain the related documents, pass a callback to any of the
+following methods:
+
+- ``counts()``
+- ``sum()``
+- ``avg()``
+- ``min()``
+- ``max()``
+- ``exists()``
+- ``modifyRelationshipQueryUsing()``
+
+When a column sorts or filters by an aggregate, {+odm-long+} compiles
+the constraints in the callback into the aggregate query.
+
+If the aggregate query includes unsupported constraints when you sort or
+filter, {+odm-long+} throws a ``LogicException``. The following table
+lists all unsupported constraints and their alternatives:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Unsupported Constraint
+     - Alternative
+
+   * - ``$text`` constraints
+     - Use the ``whereLike()`` method.
+
+   * - ``$near`` and ``$nearSphere`` constraints
+     - Use ``$geoWithin``.
+
+   * - Collation in the callback
+     - Set the collation on the outer query.
+
+   * - ``offset()``
+     - Use ``where()`` constraints.
+
+   * - Constraints that compile to an aggregation, such as
+       ``groupBy()`` and ``aggregate()``
+     - Omit these constraints.
