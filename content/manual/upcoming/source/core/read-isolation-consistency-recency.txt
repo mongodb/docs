@@ -16,34 +16,63 @@ Read Isolation, Consistency, and Recency
    :depth: 1
    :class: singlecol
 
-Consistency Models
--------------------
+Choose a Consistency Level
+--------------------------
 
-MongoDB read operations can offer different consistency
-guarantees depending on where and how you read data. When
-choosing a guarantee for your application, distinguish between
-the following models:
+MongoDB read operations offer different consistency guarantees
+depending on where and how you read data. By default, reads from the
+primary use read concern :readconcern:`"local"`, which returns the most
+recent data on the primary but can be rolled back. Consistency options
+let you trade latency for stronger guarantees.
 
-- **Stale secondary reads**: reads directed to secondaries
-  through a non-:readmode:`primary` :ref:`read preference
-  <read-preference>` may return data that lags behind the
-  primary, since secondaries replicate asynchronously.
-  Secondaries always apply writes in the same order as the
-  primary, so reads may be stale but never out of order. This
-  reflects the :term:`eventual consistency` model MongoDB
-  uses.
+The following table lists each consistency option, the write concern
+to pair with it, and its behavior:
 
-- **Causal consistency**: :ref:`causally consistent client
-  sessions <sessions>` ensure that a sequence of causally
-  related read and write operations observes a consistent
-  order, even across different members of a replica set.
+.. list-table::
+   :header-rows: 1
+   :widths: 24 28 48
 
-- **Snapshot and read-committed isolation**: read concern
-  :readconcern:`"snapshot"` returns data from a specific point
-  in time, and read concern :readconcern:`"majority"` returns
-  only data acknowledged by a majority of replica set members.
-  Both provide stronger isolation guarantees than an
-  uncoordinated read from a secondary.
+   * - Option
+     - Paired Write Concern
+     - Behavior
+
+   * - Reads from the primary (default)
+     - The default write concern, which is :writeconcern:`"majority"`
+       for most deployments. See :ref:`wc-default-behavior`.
+     - Returns the most recent data on the primary. Data can be
+       rolled back.
+
+   * - Secondary reads
+     - Any. Secondary reads can lag behind the primary regardless of
+       write concern.
+     - Returns data that can lag behind the primary. Secondaries
+       apply writes in the same order as the primary. Reads can be
+       stale but never out of order. To read from a secondary, set a
+       :ref:`read preference <read-preference>` other than
+       :readmode:`primary`.
+
+   * - :ref:`Causally consistent sessions <sessions>`
+     - :writeconcern:`"majority"`, with read concern
+       :readconcern:`"majority"`
+     - Observes causally related reads and writes in a consistent
+       order, even across different members of a replica set.
+
+   * - :readconcern:`"majority"`
+     - :writeconcern:`"majority"`
+     - Returns only data that a majority of replica set members
+       acknowledged.
+
+   * - :readconcern:`"snapshot"` (in transactions)
+     - Commit the transaction with :writeconcern:`"majority"`. See
+       :ref:`transactions-write-concern`.
+     - Returns data from a point-in-time snapshot of
+       majority-committed data across all reads in a transaction.
+
+   * - :readconcern:`"linearizable"`
+     - :writeconcern:`"majority"`
+     - Reads and writes a single document on the primary as if a
+       single thread performed the operations in real time. See
+       :ref:`consistency-linearizable-reads`.
 
 Isolation Guarantees
 --------------------
