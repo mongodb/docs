@@ -3,6 +3,12 @@ name: Sync MDX to docs-mdx-en-us
 # Regenerates MDX for content paths that changed and pushes them to the
 # English mirror repo. Operator notes: .github/scripts/README.md.
 #
+# It also tracks a second watermark, `docsSharedCommit`: the `10gen/docs-shared`
+# commit the last sync saw. Each run compares it to docs-shared `main` and adds
+# the content paths that consume the changed files (see
+# .github/scripts/docs-shared-consumers.mjs). docs-shared changes never arrive
+# as pushes to this repo, so the push trigger below is not extended for them.
+#
 # `mode: full` regenerates every active content path. It is the backfill for a
 # new target repo and the repair lever when a run has failed.
 
@@ -17,6 +23,8 @@ on:
       - 'platform/locales/**'
       - '.github/scripts/detect-mdx-content-paths.mjs'
       - '.github/scripts/build-mdx-catalog.mjs'
+      - '.github/scripts/docs-shared-consumers.mjs'
+      - '.github/scripts/map-docs-shared-changes.mjs'
       - '.github/workflows/mdx-en-us-sync.yml'
   workflow_dispatch:
     inputs:
@@ -41,6 +49,10 @@ on:
       - '.github/scripts/detect-mdx-content-paths.test.mjs'
       - '.github/scripts/build-mdx-catalog.mjs'
       - '.github/scripts/build-mdx-catalog.test.mjs'
+      - '.github/scripts/docs-shared-consumers.mjs'
+      - '.github/scripts/docs-shared-consumers.test.mjs'
+      - '.github/scripts/map-docs-shared-changes.mjs'
+      - '.github/scripts/map-docs-shared-changes.test.mjs'
       - '.github/workflows/mdx-en-us-sync.yml'
 
 permissions:
@@ -128,13 +140,23 @@ jobs:
             if grep -q 'HTTP 404' "$RUNNER_TEMP/manifest.err"; then
               echo "No sync-manifest.json on main yet; this is the first sync"
               echo "sha=" >> "$GITHUB_OUTPUT"
+              echo "docs_shared_sha=" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "Failed to read sync-manifest.json from ${TARGET_REPO}:" >&2
             cat "$RUNNER_TEMP/manifest.err" >&2
             exit 1
           fi
-          SHA="$(printf '%s' "$MANIFEST" | jq -r '.content' | base64 -d | jq -r '.sourceCommit // empty')"
+          MANIFEST_JSON="$(printf '%s' "$MANIFEST" | jq -r '.content' | base64 -d)"
+          SHA="$(printf '%s' "$MANIFEST_JSON" | jq -r '.sourceCommit // empty')"
+          DSH_SHA="$(printf '%s' "$MANIFEST_JSON" | jq -r '.docsSharedCommit // empty')"
+          # Same untrusted-value rule for the docs-shared watermark. It is
+          # independent of the source watermark, so an unusable sourceCommit
+          # does not discard it.
+          if ! printf '%s' "$DSH_SHA" | grep -qE '^[0-9a-f]{40}$'; then
+            DSH_SHA=""
+          fi
+          echo "docs_shared_sha=$DSH_SHA" >> "$GITHUB_OUTPUT"
           # The manifest lives in another repository, so treat its value as
           # untrusted: it is interpolated into shell further down.
           if ! printf '%s' "$SHA" | grep -qE '^[0-9a-f]{40}$'; then
@@ -180,6 +202,92 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           echo "Mode: $MODE"
 
+      # Content paths that consume `10gen/docs-shared` files changed since the
+      # stored docsSharedCommit. This step never fails the job: an API outage
+      # or timeout must not block a merge-driven sync, so every failure becomes
+      # mode=error with no paths and no watermark advance. Every output is set
+      # on every path. The watermark advances only when the paths are handed to
+      # the converter, so a failed run retries the same range.
+      - name: Detect docs-shared consumers
+        id: dsh
+        env:
+          FORCED: ${{ inputs.paths }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          STORED: ${{ steps.watermark.outputs.docs_shared_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          OUT="$RUNNER_TEMP/docs-shared-paths.txt"
+          : > "$OUT"
+          HEAD_SHA=""
+          HEAD_DATE=""
+          MODE=error
+          COUNT=0
+          ADVANCE=false
+          if [ -n "$FORCED" ]; then
+            MODE=skipped
+            echo "Forced paths given; skipping docs-shared detection"
+          else
+            # The clone only feeds the nested-include warnings, so a failure
+            # costs that check and nothing else.
+            DSH_ARGS=()
+            if timeout 60 git clone --depth 1 https://github.com/10gen/docs-shared "$RUNNER_TEMP/docs-shared" 2>"$RUNNER_TEMP/dsh-clone.err"; then
+              DSH_ARGS=(--docs-shared-dir "$RUNNER_TEMP/docs-shared")
+            else
+              echo "::warning::could not clone 10gen/docs-shared; nested includes not checked"
+            fi
+            RESULT=""
+            if RESULT="$(timeout 120 node .github/scripts/docs-shared-consumers.mjs \
+                --from "$STORED" \
+                --content-dir content \
+                --catalog platform/versioning/generated/docsets.json \
+                ${DSH_ARGS[@]+"${DSH_ARGS[@]}"} \
+                --tolerant 2>"$RUNNER_TEMP/dsh.err")" \
+              && printf '%s' "$RESULT" | jq -e . >/dev/null 2>&1; then
+              MODE="$(printf '%s' "$RESULT" | jq -r '.mode')"
+              HEAD_SHA="$(printf '%s' "$RESULT" | jq -r '.head // ""')"
+              HEAD_DATE="$(printf '%s' "$RESULT" | jq -r '.headDate // ""')"
+              printf '%s' "$RESULT" | jq -r '.paths[]?' > "$OUT"
+              printf '%s' "$RESULT" | jq -r '.warnings[]?' | while IFS= read -r w; do
+                echo "::warning::docs-shared: $w"
+              done
+              if [ "$MODE" = "error" ]; then
+                echo "::warning::docs-shared detection failed: $(printf '%s' "$RESULT" | jq -r '.error // "unknown"')"
+              fi
+            else
+              MODE=error
+              : > "$OUT"
+              echo "::warning::docs-shared detection failed or timed out; continuing without docs-shared paths"
+              cat "$RUNNER_TEMP/dsh.err" 2>/dev/null || true
+            fi
+            # head is written into the mirror manifest, so accept only a SHA.
+            if ! printf '%s' "$HEAD_SHA" | grep -qE '^[0-9a-f]{40}$'; then
+              HEAD_SHA=""
+            fi
+            if [ -n "$HEAD_SHA" ] && [ "$HEAD_SHA" != "$STORED" ] && [ "$DRY_RUN" != "true" ]; then
+              ADVANCE=true
+              # The Snooty parser reads docs-shared through raw.githubusercontent.com
+              # (cache-control max-age=300), so a head younger than 10 minutes may
+              # not be what the converter saw. Hold the watermark back until it ages.
+              HEAD_EPOCH="$(date -u -d "$HEAD_DATE" +%s 2>/dev/null || true)"
+              NOW_EPOCH="$(date -u +%s)"
+              if [ -z "$HEAD_DATE" ] || [ -z "$HEAD_EPOCH" ] || [ $((NOW_EPOCH - HEAD_EPOCH)) -lt 600 ]; then
+                ADVANCE=false
+                echo "::notice::docs-shared watermark held back because the head is inside the 10-minute cache window (or its date is unknown); the next run covers it"
+              fi
+            fi
+            COUNT="$(grep -c . "$OUT" || true)"
+          fi
+          {
+            echo "head=$HEAD_SHA"
+            echo "mode=$MODE"
+            echo "count=$COUNT"
+            echo "advance=$ADVANCE"
+          } >> "$GITHUB_OUTPUT"
+          echo "docs-shared mode: $MODE (head: ${HEAD_SHA:-none}, stored: ${STORED:-none}, advance: $ADVANCE)"
+          cat "$OUT"
+          exit 0
+
       - name: Detect content paths
         id: detect
         env:
@@ -202,6 +310,12 @@ jobs:
               --catalog platform/versioning/generated/docsets.json \
               --mode '${{ steps.mode.outputs.mode }}' \
               --changed-files "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/paths.txt"
+            echo "Paths from content changes:"
+            cat "$RUNNER_TEMP/paths.txt"
+            echo "Paths from docs-shared changes:"
+            cat "$RUNNER_TEMP/docs-shared-paths.txt"
+            { cat "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/docs-shared-paths.txt" | grep . || true; } | sort -u > "$RUNNER_TEMP/paths.merged"
+            mv "$RUNNER_TEMP/paths.merged" "$RUNNER_TEMP/paths.txt"
           fi
           echo "count=$(grep -c . "$RUNNER_TEMP/paths.txt" || true)" >> "$GITHUB_OUTPUT"
           echo "Paths to regenerate:"
@@ -302,16 +416,18 @@ jobs:
           echo "Catalog sync: $CATALOG"
 
       # Whether this run pushes anything to the mirror: MDX for detected
-      # content paths, the TOC, the catalog, or any combination.
+      # content paths, the TOC, the catalog, a docs-shared watermark advance,
+      # or any combination.
       - name: Decide whether to push
         id: plan
         env:
           COUNT: ${{ steps.detect.outputs.count }}
           TOC: ${{ steps.toc.outputs.toc }}
           CATALOG: ${{ steps.catalog.outputs.catalog }}
+          DSH_ADVANCE: ${{ steps.dsh.outputs.advance }}
         run: |
           set -euo pipefail
-          if [ "$COUNT" != "0" ] || [ "$TOC" = "true" ] || [ "$CATALOG" = "true" ]; then
+          if [ "$COUNT" != "0" ] || [ "$TOC" = "true" ] || [ "$CATALOG" = "true" ] || [ "$DSH_ADVANCE" = "true" ]; then
             echo "push=true" >> "$GITHUB_OUTPUT"
           else
             echo "push=false" >> "$GITHUB_OUTPUT"
@@ -481,8 +597,21 @@ jobs:
       # normal run then re-covers that range, which is wasteful but never wrong.
       - name: Write sync manifest
         if: steps.plan.outputs.push == 'true' && inputs.dry_run != true && !inputs.paths
+        env:
+          DSH_ADVANCE: ${{ steps.dsh.outputs.advance }}
+          DSH_HEAD: ${{ steps.dsh.outputs.head }}
+          DSH_STORED: ${{ steps.watermark.outputs.docs_shared_sha }}
         run: |
           set -euo pipefail
+          # docsSharedCommit: the new head when this run advanced it, else
+          # carry the stored value forward so a failed detection never resets it.
+          if [ "$DSH_ADVANCE" = "true" ]; then
+            DSH_COMMIT="\"$DSH_HEAD\""
+          elif [ -n "$DSH_STORED" ]; then
+            DSH_COMMIT="\"$DSH_STORED\""
+          else
+            DSH_COMMIT=null
+          fi
           # A TOC-only run has no content paths, and grep exits 1 on no match.
           PATHS_JSON=$({ grep . "$RUNNER_TEMP/paths.txt" || true; } | sed 's/.*/"&"/' | paste -sd, -)
           cat > "$RUNNER_TEMP/target/sync-manifest.json" <<EOF
@@ -493,7 +622,8 @@ jobs:
             "generatedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
             "contentPaths": [${PATHS_JSON}],
             "tableOfContents": ${{ steps.toc.outputs.toc }},
-            "catalog": ${{ steps.catalog.outputs.catalog }}
+            "catalog": ${{ steps.catalog.outputs.catalog }},
+            "docsSharedCommit": ${DSH_COMMIT}
           }
           EOF
           cat "$RUNNER_TEMP/target/sync-manifest.json"
@@ -506,6 +636,8 @@ jobs:
           MODE: ${{ steps.mode.outputs.mode }}
           COUNT: ${{ steps.detect.outputs.count }}
           TOC: ${{ steps.toc.outputs.toc }}
+          CATALOG: ${{ steps.catalog.outputs.catalog }}
+          DSH_ADVANCE: ${{ steps.dsh.outputs.advance }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/target"
@@ -575,11 +707,21 @@ jobs:
               git commit -m "Sync content-mdx from ${REPO}@${SHORT_SHA} [skip ci]"
             elif [ "$TOC" = "true" ]; then
               git commit -m "Sync table-of-contents from ${REPO}@${SHORT_SHA} [skip ci]"
-            else
+            elif [ "$CATALOG" = "true" ]; then
               git commit -m "Sync catalog from ${REPO}@${SHORT_SHA} [skip ci]"
+            else
+              git commit -m "Advance docs-shared watermark from ${REPO}@${SHORT_SHA} [skip ci]"
             fi
             push_with_retry
           fi
+
+      # Merge-driven runs stay green on a detection failure; a dispatched run
+      # is an operator watching the result, so make the failure visible.
+      - name: Fail dispatched runs when docs-shared detection failed
+        if: github.event_name == 'workflow_dispatch' && steps.dsh.outputs.mode == 'error' && !inputs.paths
+        run: |
+          echo "::error::docs-shared detection failed and the docs-shared watermark did not advance; see the Detect docs-shared consumers step"
+          exit 1
 
       - name: Summary
         if: always()
@@ -592,6 +734,8 @@ jobs:
             echo "- Content paths: \`${{ steps.detect.outputs.count }}\`"
             echo "- TOC: \`${{ steps.toc.outputs.toc }}\`"
             echo "- Catalog: \`${{ steps.catalog.outputs.catalog }}\`"
+            echo "- docs-shared mode: \`${{ steps.dsh.outputs.mode }}\`"
+            echo "- docs-shared paths: \`${{ steps.dsh.outputs.count }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   test:
@@ -607,4 +751,4 @@ jobs:
           node-version: 22
 
       - name: Run script tests
-        run: node --test .github/scripts/detect-mdx-content-paths.test.mjs .github/scripts/build-mdx-catalog.test.mjs
+        run: node --test .github/scripts/detect-mdx-content-paths.test.mjs .github/scripts/build-mdx-catalog.test.mjs .github/scripts/docs-shared-consumers.test.mjs .github/scripts/map-docs-shared-changes.test.mjs

@@ -1,0 +1,192 @@
+name: Watch docs-shared for consumed changes
+
+# Polls `10gen/docs-shared` and dispatches the English mirror sync only when a
+# changed file is consumed by a content project here. docs-shared changes never
+# arrive as pushes to this repo, so nothing else would trigger the sync for
+# them. Operator notes: .github/scripts/README.md.
+#
+# The watcher never writes the `docsSharedCommit` watermark. The mirror sync
+# does, when it runs and hands the consumer paths to the converter. Until then
+# the next poll reports the same range and dispatches again, which is safe: the
+# sync's own concurrency group keeps only one pending run.
+#
+# Unlike the mirror run, the watcher is not tolerant. A detection failure fails
+# the job so a broken watcher is visible instead of silently never dispatching.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report what would be dispatched without dispatching'
+        type: boolean
+        default: false
+
+# actions: write is what lets `gh workflow run` dispatch the mirror sync.
+permissions:
+  contents: read
+  actions: write
+
+# A poll that overlaps the previous one queues instead of cancelling, so a
+# dispatch is never dropped halfway.
+concurrency:
+  group: mdx-docs-shared-watch
+  cancel-in-progress: false
+
+env:
+  TARGET_REPO: 10gen/docs-mdx-en-us
+
+jobs:
+  watch:
+    if: github.repository == '10gen/docs-mongodb-internal'
+    environment: Copy To Public
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The CLI reads only the include directives in content text files, so a
+      # sparse, blobless checkout is enough and keeps each poll cheap.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/
+            content/**/snooty.toml
+            content/**/*.txt
+            content/**/*.rst
+            content/**/*.yaml
+            content/**/*.yml
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Mint installation token
+        id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
+          owner: 10gen
+          repositories: docs-mdx-en-us
+
+      # Same read as the mirror sync. A 404 means the mirror has no manifest
+      # yet, so the stored SHA is empty and the CLI reports a baseline.
+      - name: Read stored docs-shared commit
+        id: stored
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          set +e
+          MANIFEST="$(gh api "repos/${TARGET_REPO}/contents/sync-manifest.json?ref=main" 2>"$RUNNER_TEMP/manifest.err")"
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            if grep -q 'HTTP 404' "$RUNNER_TEMP/manifest.err"; then
+              echo "No sync-manifest.json on main yet"
+              echo "sha=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Failed to read sync-manifest.json from ${TARGET_REPO}:" >&2
+            cat "$RUNNER_TEMP/manifest.err" >&2
+            exit 1
+          fi
+          DSH_SHA="$(printf '%s' "$MANIFEST" | jq -r '.content' | base64 -d | jq -r '.docsSharedCommit // empty')"
+          # The manifest lives in another repository, so treat its value as
+          # untrusted: it is passed to the CLI and written to the summary.
+          if ! printf '%s' "$DSH_SHA" | grep -qE '^[0-9a-f]{40}$'; then
+            DSH_SHA=""
+          fi
+          echo "sha=$DSH_SHA" >> "$GITHUB_OUTPUT"
+          echo "Stored docsSharedCommit: ${DSH_SHA:-none}"
+
+      # No --catalog: the mirror run applies the active filter, and the watcher
+      # only needs to know whether anything consumes the change. No --tolerant:
+      # any failure exits non-zero and fails the job.
+      - name: Detect docs-shared consumers
+        id: detect
+        env:
+          STORED: ${{ steps.stored.outputs.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/docs-shared-paths.txt"
+          RESULT="$(timeout 120 node .github/scripts/docs-shared-consumers.mjs \
+            --from "$STORED" \
+            --content-dir content)"
+          printf '%s' "$RESULT" | jq -e . >/dev/null
+          MODE="$(printf '%s' "$RESULT" | jq -r '.mode')"
+          HEAD_SHA="$(printf '%s' "$RESULT" | jq -r '.head // ""')"
+          printf '%s' "$RESULT" | jq -r '.paths[]?' > "$OUT"
+          printf '%s' "$RESULT" | jq -r '.warnings[]?' | while IFS= read -r w; do
+            echo "::warning::docs-shared: $w"
+          done
+          # Guard only: mode=error is unreachable without --tolerant.
+          if [ "$MODE" = "error" ]; then
+            echo "::error::docs-shared detection reported an error" >&2
+            exit 1
+          fi
+          # head goes into the summary, so accept only a SHA.
+          if ! printf '%s' "$HEAD_SHA" | grep -qE '^[0-9a-f]{40}$'; then
+            echo "::error::docs-shared head is not a 40-hex SHA" >&2
+            exit 1
+          fi
+          COUNT="$(grep -c . "$OUT" || true)"
+          {
+            echo "mode=$MODE"
+            echo "head=$HEAD_SHA"
+            echo "count=$COUNT"
+          } >> "$GITHUB_OUTPUT"
+          echo "docs-shared mode: $MODE (head: $HEAD_SHA, stored: ${STORED:-none}, paths: $COUNT)"
+          cat "$OUT"
+
+      - name: Dispatch mirror sync
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.detect.outputs.count }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$COUNT" = "0" ]; then
+            echo "No consumed docs-shared changes; not dispatching"
+            echo "dispatched=false" >> "$GITHUB_OUTPUT"
+          elif [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run; would dispatch mdx-en-us-sync.yml for $COUNT path(s)"
+            echo "dispatched=false" >> "$GITHUB_OUTPUT"
+          else
+            gh workflow run mdx-en-us-sync.yml --ref main
+            echo "Dispatched mdx-en-us-sync.yml on main"
+            echo "dispatched=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summary
+        if: always()
+        env:
+          MODE: ${{ steps.detect.outputs.mode }}
+          HEAD_SHA: ${{ steps.detect.outputs.head }}
+          STORED: ${{ steps.stored.outputs.sha }}
+          DISPATCHED: ${{ steps.dispatch.outputs.dispatched }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          {
+            echo "## docs-shared watcher"
+            echo ""
+            echo "- Mode: \`${MODE:-not reached}\`"
+            echo "- Head: \`${HEAD_SHA:-none}\`"
+            echo "- Stored: \`${STORED:-none}\`"
+            echo "- Dry run: \`${DRY_RUN:-false}\`"
+            echo "- Dispatched: \`${DISPATCHED:-false}\`"
+            echo "- Paths:"
+            if [ -s "$RUNNER_TEMP/docs-shared-paths.txt" ]; then
+              while IFS= read -r p; do
+                echo "  - \`${p}\`"
+              done < "$RUNNER_TEMP/docs-shared-paths.txt"
+            else
+              echo "  - none"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

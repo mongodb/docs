@@ -30,6 +30,31 @@ Fails if one directory holds two projects, or if the result is empty.
 
 Tests: `node --test .github/scripts/build-mdx-catalog.test.mjs`
 
+## `docs-shared-consumers.mjs`
+
+Compares `10gen/docs-shared` at a stored SHA with its current `main` and prints the content paths whose `.. sharedinclude::` files changed, as one JSON object on stdout. Warnings also go to stderr. The token comes from `GITHUB_TOKEN`.
+
+    node .github/scripts/docs-shared-consumers.mjs \
+      --from <sha|""> \
+      --content-dir content \
+      [--catalog platform/versioning/generated/docsets.json] \
+      [--docs-shared-dir <docs-shared checkout>] \
+      [--tolerant]
+
+The result is `{ mode, head, headDate, paths, warnings, error? }`. `headDate` is the head commit's committer date (ISO string, `""` when unknown or on `error`). The mirror workflow holds the watermark back while the head is under 10 minutes old, because the Snooty parser fetches docs-shared through `raw.githubusercontent.com`, which caches for 5 minutes, so a run could convert older text than the SHA it records. `mode` is one of:
+
+- `baseline`: `--from` is empty. `paths` is empty and `head` is the SHA to record.
+- `unchanged`: `--from` equals `head`. `paths` is empty.
+- `incremental`: `paths` holds the consumers of the files that changed between `--from` and `head`.
+- `fallback`: the compare returned 404 or 422 (the base SHA is gone) or hit the 300-file API cap. `paths` holds every consumer path.
+- `error`: detection failed (API or local error) and `--tolerant` is set. `head` is `""` and `paths` is empty.
+
+A `fallback` result regenerates every active consumer path (about 24 projects across all active versions), close to a full run, so expect a long mirror run once.
+
+Without `--catalog`, the consumer index covers every content path. With it, only active paths. `--docs-shared-dir` enables a warning when a changed file includes another file, since consumers of the nested file are not detected. Without `--tolerant`, an API failure exits 1.
+
+Tests: `node --test .github/scripts/docs-shared-consumers.test.mjs`
+
 ## Operating the MDX mirror sync
 
 `mdx-en-us-sync.yml` runs on merges to `main` and pushes regenerated MDX to
@@ -74,6 +99,20 @@ from the `Copy To Public` environment. It reuses that App instead of a
 dedicated one because the App's private key cannot be read back out of
 secrets. The token is scoped to the target repo with `owner: 10gen` and
 `repositories: docs-mdx-en-us`.
+
+## Operating the docs-shared watcher
+
+`mdx-docs-shared-watch.yml` polls `10gen/docs-shared` every six hours (`17 */6 * * *`) and dispatches `mdx-en-us-sync.yml` on `main`, with no inputs, only when the CLI reports consumer paths. It reads `docsSharedCommit` from `sync-manifest.json` in `10gen/docs-mdx-en-us`, runs `docs-shared-consumers.mjs` without `--catalog` (the mirror run applies the active filter) and without `--tolerant`, so a detection failure fails the job. The watcher never writes the watermark: the mirror run does, so until it succeeds each poll reports the same range and dispatches again. The mirror's concurrency group keeps only one pending run, so repeats are harmless.
+
+Run it by hand, with `-f dry_run=true` to report without dispatching:
+
+    gh workflow run mdx-docs-shared-watch.yml --ref main -f dry_run=true
+
+Read the job summary: `Mode` is the CLI mode (`baseline` when the mirror has no stored SHA, `unchanged`, `incremental`, or `fallback` when every consumer is treated as changed), `Head` is docs-shared `main`, `Stored` is the mirror's watermark, `Dispatched` says whether the mirror run was triggered, and `Paths` lists the consumer paths. A `baseline` poll never dispatches; the next mirror run records the SHA. If no content merge is expected soon, dispatch `gh workflow run mdx-en-us-sync.yml --ref main` once to record the baseline (any successful non-dry, non-forced mirror run records it).
+
+To repair a missed or failed sync, force a full run of the mirror. It also records the current docs-shared SHA:
+
+    gh workflow run mdx-en-us-sync.yml --ref main -f mode=full
 
 ## Operating the locale MDX sync
 
