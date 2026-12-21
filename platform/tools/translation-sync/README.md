@@ -157,6 +157,11 @@ with its error to stderr as `FAIL <file>: <error>`, so the workflow fails and
 the next run retries the skipped files. `--dry-run`
 plans and reports without writing anything.
 
+Before a file is failed, the keys the model skipped (`MISSING_RESULT`) or whose
+protected-term tokens it changed (`PLACEHOLDER_RESTORATION_FAILED`) are sent
+again once, on their own. The file fails only if a key fails that second
+request too. The extra request counts in the file's usage.
+
 ## Commands
 
 Run every command from this directory.

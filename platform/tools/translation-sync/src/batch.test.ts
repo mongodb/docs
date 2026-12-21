@@ -81,7 +81,7 @@ describe('translateMdxFile', () => {
     await expect(fn({ a: 'Hello' }, [])).rejects.toBeInstanceOf(RebuildError);
   });
 
-  it('recovers a file when the backend drops an inline token on the first pass', async () => {
+  it('recovers a file by splitting its wraps when the key retry drops the token too', async () => {
     let calls = 0;
     const dropping: TranslationBackend = {
       name: 'dropping',
@@ -91,7 +91,7 @@ describe('translateMdxFile', () => {
           items: batch.items.map((item) => ({
             key: item.key,
             status: 'ok' as const,
-            text: calls === 1 ? item.text.replace(/__PROT\d+__/g, '') : item.text,
+            text: calls <= 2 ? item.text.replace(/__PROT\d+__/g, '') : item.text,
           })),
           meta: { provider: 'dropping', model: 'dropping-1' },
         };
@@ -100,7 +100,121 @@ describe('translateMdxFile', () => {
 
     const out = await translateMdxFile(INLINE_MARKUP, dropping, 'es');
 
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
     expect(out).toBe(INLINE_MARKUP);
+  });
+});
+
+/**
+ * A backend whose answer to each key is decided per call. `reply` returns the
+ * text for a key, or undefined to leave the key out of the response.
+ */
+function scripted(reply: (call: number, item: { key: string; text: string }) => string | undefined) {
+  const batches: string[][] = [];
+  const backend: TranslationBackend = {
+    name: 'scripted',
+    async translateBatch(batch) {
+      batches.push(batch.items.map((item) => item.key));
+      const call = batches.length;
+      return {
+        items: batch.items.flatMap((item) => {
+          const text = reply(call, item);
+          return text === undefined ? [] : [{ key: item.key, status: 'ok' as const, text }];
+        }),
+        meta: { provider: 'scripted', model: 'scripted-1', usage: { input: 1, output: 1 } },
+      };
+    },
+  };
+  return { backend, batches };
+}
+
+describe('makeTranslateFn key retry', () => {
+  const PAYLOAD = { a: 'Use Atlas now', b: 'Hello' };
+
+  it('sends a key the model skipped again, alone, and uses the second answer', async () => {
+    const { backend, batches } = scripted((call, item) =>
+      call === 1 && item.key === 'b' ? undefined : item.text,
+    );
+
+    const out = await makeTranslateFn(backend, 'es')(PAYLOAD, ['Atlas']);
+
+    expect(out).toEqual({ a: 'Use Atlas now', b: 'Hello' });
+    expect(batches).toEqual([['a', 'b'], ['b']]);
+  });
+
+  it('retries a key whose protected-term token was dropped', async () => {
+    const { backend, batches } = scripted((call, item) =>
+      call === 1 ? item.text.replace(/__PROT\d+__/g, '') : item.text,
+    );
+
+    const out = await makeTranslateFn(backend, 'es')(PAYLOAD, ['Atlas']);
+
+    expect(out).toEqual({ a: 'Use Atlas now', b: 'Hello' });
+    expect(batches).toEqual([['a', 'b'], ['a']]);
+  });
+
+  it('retries a key that came back with a token that was never sent', async () => {
+    const { backend, batches } = scripted((call, item) =>
+      call === 1 && item.key === 'b' ? `${item.text} __PROT9__` : item.text,
+    );
+
+    const out = await makeTranslateFn(backend, 'es')(PAYLOAD, ['Atlas']);
+
+    expect(out).toEqual({ a: 'Use Atlas now', b: 'Hello' });
+    expect(batches).toEqual([['a', 'b'], ['b']]);
+  });
+
+  it('fails the file when a key fails the retry as well, after one retry only', async () => {
+    const { backend, batches } = scripted((_call, item) => (item.key === 'b' ? undefined : item.text));
+
+    await expect(makeTranslateFn(backend, 'es')(PAYLOAD, ['Atlas'])).rejects.toThrow(
+      /1 of 2 keys failed; first: "b" MISSING_RESULT/,
+    );
+    expect(batches).toEqual([['a', 'b'], ['b']]);
+  });
+
+  it('does not retry other errors', async () => {
+    let calls = 0;
+    const failing: TranslationBackend = {
+      name: 'failing',
+      async translateBatch(batch) {
+        calls++;
+        return {
+          items: batch.items.map((item) => ({
+            key: item.key,
+            status: 'error' as const,
+            error: { code: 'BACKEND_ERROR' as const, message: 'boom' },
+          })),
+          meta: { provider: 'failing', model: 'failing-1' },
+        };
+      },
+    };
+
+    await expect(makeTranslateFn(failing, 'es')(PAYLOAD, [])).rejects.toThrow(/2 of 2 keys failed/);
+    expect(calls).toBe(1);
+  });
+
+  it('translates a whole file when its one skipped key comes back on the retry', async () => {
+    let skipped = false;
+    const { backend, batches } = scripted((_call, item) => {
+      if (skipped) return item.text;
+      skipped = true;
+      return undefined;
+    });
+
+    const out = await translateMdxFile(MDX, backend, 'es');
+
+    expect(out).toContain('# Connect');
+    expect(batches).toHaveLength(2);
+    expect(batches[1]).toHaveLength(1);
+  });
+
+  it('counts the retry request in the usage the meter records', async () => {
+    const seen: Array<Usage | undefined> = [];
+    const { backend } = scripted((call, item) => (call === 1 && item.key === 'b' ? undefined : item.text));
+
+    await makeTranslateFn(meterBackend(backend, (usage) => seen.push(usage)), 'es')(PAYLOAD, ['Atlas']);
+
+    expect(seen).toHaveLength(2);
   });
 });

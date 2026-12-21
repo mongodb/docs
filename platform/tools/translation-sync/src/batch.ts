@@ -5,6 +5,7 @@ import {
   type TranslationBackend,
   type TranslationBatchRequest,
   type TranslationBatchResult,
+  type TranslationErrorCode,
   type Usage,
 } from '@mongodb-docs/translation-service';
 
@@ -46,10 +47,35 @@ export function meterBackend(
   };
 }
 
+// A model that skips a key or mangles a protected-term token usually gets it
+// right when asked again, so these are worth one more request.
+const RETRYABLE_CODES: ReadonlySet<TranslationErrorCode> = new Set([
+  'MISSING_RESULT',
+  'PLACEHOLDER_RESTORATION_FAILED',
+]);
+
 export function makeTranslateFn(backend: TranslationBackend, targetLocale: string): TranslateFn {
   return async (payload, nonTranslatableTerms) => {
     const res = await requestTranslation(backend, targetLocale, payload, nonTranslatableTerms);
-    const failed = Object.entries(res.errors);
+    const translations = { ...res.translations };
+    const errors = { ...res.errors };
+
+    const retryKeys = Object.keys(errors).filter((key) => RETRYABLE_CODES.has(errors[key]!.code));
+    if (retryKeys.length > 0) {
+      const retryPayload = Object.fromEntries(retryKeys.map((key) => [key, payload[key]!]));
+      const retry = await requestTranslation(backend, targetLocale, retryPayload, nonTranslatableTerms);
+      for (const key of retryKeys) {
+        const error = retry.errors[key];
+        if (error) {
+          errors[key] = error;
+        } else {
+          delete errors[key];
+          translations[key] = retry.translations[key] ?? null;
+        }
+      }
+    }
+
+    const failed = Object.entries(errors);
     if (failed.length > 0) {
       const [key, error] = failed[0]!;
       const message =
@@ -63,7 +89,7 @@ export function makeTranslateFn(backend: TranslationBackend, targetLocale: strin
       }
       throw new Error(message);
     }
-    return res.translations;
+    return translations;
   };
 }
 
