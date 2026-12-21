@@ -9,6 +9,7 @@ import { FACETS_KEY_PREFIX, FACETS_LEVEL_KEY, VERSION_GROUP_ID } from '@/utils/s
 import { SearchContext } from '@/mdx-components/SearchResults/search-context';
 import type { FacetValue as FacetValueType } from '@/types/data';
 import { FacetGroup } from './FacetGroup';
+import { useTranslator } from '@/internationalization/use-translator';
 
 type NestedSubFacets = Map<string, Set<string>>;
 
@@ -93,6 +94,7 @@ const FacetValue = ({
   selfAndSiblings,
 }: FacetValueProps) => {
   const { handleFacetChange, searchParams } = useContext(SearchContext);
+  const { t } = useTranslator();
   const isAtlasProduct = key === 'target_product' && id === 'atlas';
   // Differentiate between facets with the same id found under different facet options
   const fullFacetId = `${key}>${id}`;
@@ -193,7 +195,7 @@ const FacetValue = ({
       {name}
       {isNested && isChecked && siblingsSelected && (
         <span onClick={updateSiblings} className={cx(onlyButtonStyle, 'facetButton')}>
-          Only
+          {t('search.only')}
         </span>
       )}
     </>

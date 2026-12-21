@@ -10,6 +10,7 @@ import { getSortedBranchesForProperty } from '@/utils/parse-marian-manifests';
 import { reportAnalytics } from '@/utils/report-analytics';
 import { currentScrollPosition } from '@/utils/current-scroll-position';
 import { SearchContext } from './search-context';
+import { useTranslator } from '@/internationalization/use-translator';
 
 export type SearchFiltersChoice = { text: string; value: string };
 
@@ -23,9 +24,11 @@ const SelectWrapper = css`
 `;
 
 const MaxWidthSelect = css`
-  width: ${FILTER_WIDTH};
+  width: 100%;
+  min-width: ${FILTER_WIDTH};
   ul {
-    width: ${FILTER_WIDTH};
+    width: 100%;
+    min-width: ${FILTER_WIDTH};
   }
   li {
     padding: 8px 12px;
@@ -33,6 +36,8 @@ const MaxWidthSelect = css`
 `;
 
 const filtersButtonStyles = css`
+  white-space: nowrap;
+
   .dark-theme & {
     background-color: var(--gray-dark1);
     border-color: var(--gray-base);
@@ -55,6 +60,7 @@ const SearchFilters = ({
   onApplyFilters?: () => void;
   className?: string;
 }) => {
+  const { t } = useTranslator();
   const {
     filters,
     searchFilter,
@@ -206,7 +212,7 @@ const SearchFilters = ({
           className={cx(MaxWidthSelect)}
           choices={categoryChoices}
           onChange={onCategoryChange}
-          defaultText="Filter by Category"
+          defaultText={t('search.filter_by_category')}
           value={(manuallyApplyFilters && mobileCategory ? mobileCategory : selectedCategory) ?? undefined}
         />
       </div>
@@ -217,17 +223,17 @@ const SearchFilters = ({
           choices={versionChoices}
           onChange={onVersionChange}
           disabled={!selectedCategory || hasOneVersion}
-          defaultText="Filter by Version"
+          defaultText={t('search.filter_by_version')}
           value={(manuallyApplyFilters && mobileVersion ? mobileVersion : selectedVersion) ?? undefined}
         />
       </div>
       {manuallyApplyFilters ? (
         <Button onClick={applyFilters} className={cx(filtersButtonStyles)}>
-          Apply filters
+          {t('search.apply_filters')}
         </Button>
       ) : (
         <Button leftGlyph={<Icon glyph="X" />} onClick={resetFilters} className={cx(filtersButtonStyles)}>
-          Clear all filters
+          {t('search.clear_all_filters')}
         </Button>
       )}
     </div>

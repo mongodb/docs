@@ -5,9 +5,8 @@
  * call it directly. The locale is fixed at build time (NEXT_PUBLIC_DOCS_LOCALE),
  * not read from the URL or cookie.
  */
+import { createTranslator, FALLBACK_LOCALE, getCatalog, type PlatformStringKey, type Translator } from '@platform/i18n';
 import { getBuildLocale, type AvailableLocaleType } from '@/utils/locale';
-import { FALLBACK_LOCALE, getCatalog, type PlatformStringKey } from './catalogs';
-import { createTranslator, type Translator } from './translate';
 
 const translators = new Map<AvailableLocaleType, Translator<PlatformStringKey>>();
 

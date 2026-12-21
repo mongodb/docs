@@ -1,7 +1,7 @@
 const nextConfig = {
   // `versioning` is shipped as TypeScript, not built to JS, so Next
   // has to compile it like first-party code.
-  transpilePackages: ['versioning'],
+  transpilePackages: ['versioning', '@platform/i18n'],
   pageExtensions: ['mdx', 'tsx', 'ts'],
   trailingSlash: true,
   compiler: {

@@ -26,6 +26,7 @@ import { MobileFilters } from '@/mdx-components/SearchResults/MobileFilters';
 import { Facets } from './Facets';
 import { FacetTags } from './Facets/FacetTags';
 import { TERM_PARAM } from '@/utils/search-facet-constants';
+import { useTranslator } from '@/internationalization/use-translator';
 
 export type DocsSearchResponse = {
   results: Array<DocsSearchResponseResult>;
@@ -110,7 +111,7 @@ const SearchResultsContainer = (showFacets: boolean) => css`
   grid-template-columns: minmax(0, auto) 1fr;
   column-gap: 46px;
   grid-template-areas: 'header .' 'main right';
-  grid-template-columns: auto ${FILTER_COLUMN_WIDTH};
+  grid-template-columns: auto minmax(${FILTER_COLUMN_WIDTH}, max-content);
   margin: ${theme.size.large} ${theme.size.xlarge} ${theme.size.xlarge};
 
   @media ${theme.screenSize.upToLarge} {
@@ -365,7 +366,8 @@ const SearchResults = () => {
   const [searchCount, setSearchCount] = useState<number | undefined>();
   const [searchResultFacets, setSearchResultFacets] = useState<Array<FacetOption>>([]);
 
-  const specifySearchText = 'Refine your search';
+  const { t } = useTranslator();
+  const specifySearchText = t('search.refine_your_search');
 
   const resetFilters = useCallback(() => {
     setSearchFilter(null);
@@ -378,7 +380,7 @@ const SearchResults = () => {
   let mobileFilterButton = {
     glyph: 'X',
     onClick: resetFilters,
-    text: 'Clear all filters',
+    text: t('search.clear_all_filters'),
   };
   if (!searchFilter) {
     mobileFilterButton = {
@@ -470,7 +472,7 @@ const SearchResults = () => {
           ) : (
             <>
               <div className={cx(HeaderContainer, headerContainerDynamicStyles)}>
-                <H3>Search Results</H3>
+                <H3>{t('search.title')}</H3>
                 {/* Classname-attached searchTerm needed for Smartling localization */}
                 <span style={{ display: 'none' }} className="sl-search-keyword">
                   {searchTerm}
@@ -479,7 +481,7 @@ const SearchResults = () => {
                   <div className={cx(ResultTag)}>
                     {!showFacets && Number.isInteger(searchCount) && (
                       <Overline className={cx(overlineStyle)}>
-                        <>{searchCount} RESULTS</>
+                        {t('search.results_count', { count: searchCount })}
                       </Overline>
                     )}
                     {!!searchFilter && (

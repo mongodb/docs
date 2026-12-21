@@ -8,6 +8,7 @@ import { Body } from '@leafygreen-ui/typography';
 import { VERSION_GROUP_ID } from '@/utils/search-facet-constants';
 import type { FacetOption } from '@/types/data';
 import { FacetVersionGroup } from './FacetVersionGroup';
+import { useTranslator } from '@/internationalization/use-translator';
 import { FacetValue } from './FacetValue';
 
 // Facet options with the following ids will truncate the initial number of items shown
@@ -52,6 +53,7 @@ type FacetGroupProps = {
 
 // Representative of a "facet-option" from search server response
 const FacetGroup = ({ facetOption, isNested = false, numSelectedChildren = 0 }: FacetGroupProps) => {
+  const { t } = useTranslator();
   const { name, id, options } = facetOption;
   const shouldTruncate = options.length >= TRUNCATE_AMOUNT && TRUNCATE_OPTIONS.includes(id);
   const [truncated, setTruncated] = useState(shouldTruncate);
@@ -60,11 +62,11 @@ const FacetGroup = ({ facetOption, isNested = false, numSelectedChildren = 0 }: 
   const truncatedState = truncated
     ? {
         glyph: 'ChevronDown',
-        text: 'Show more',
+        text: t('search.show_more'),
       }
     : {
         glyph: 'ChevronUp',
-        text: 'Show less',
+        text: t('search.show_less'),
       };
   const siblingsSelected = numSelectedChildren > 1;
   const handleExpansionClick = useCallback(() => {

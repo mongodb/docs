@@ -1,10 +1,9 @@
 import { IntlMessageFormat } from 'intl-messageformat';
-import { getCatalog } from '@/internationalization/catalogs';
-import enUs from '@/internationalization/platform-strings.en-us.json';
-import { createTranslator } from '@/internationalization/translate';
-import type { AvailableLocaleType } from '@/utils/locale';
+import { getCatalog, type CatalogLocale } from '../src/catalogs';
+import enUs from '../src/platform-strings.en-us.json';
+import { createTranslator } from '../src/translate';
 
-const TRANSLATED_LOCALES: Record<Exclude<AvailableLocaleType, 'en-us'>, true> = {
+const TRANSLATED_LOCALES: Record<Exclude<CatalogLocale, 'en-us'>, true> = {
   'pt-br': true,
   es: true,
   'ko-kr': true,

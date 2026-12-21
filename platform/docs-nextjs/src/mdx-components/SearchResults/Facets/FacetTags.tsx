@@ -12,6 +12,7 @@ import { SearchContext } from '@/mdx-components/SearchResults/search-context';
 import type { FacetOption, FacetValue } from '@/types/data';
 import { initChecked } from './FacetValue';
 import { getFacetTagVariant } from './utils';
+import { useTranslator } from '@/internationalization/use-translator';
 
 // util to get all current facets, derived from search params
 const getActiveFacets = (facetOptions: Array<FacetOption>, searchParams: URLSearchParams) => {
@@ -113,14 +114,18 @@ const FacetTag = ({ facet }: { facet: FacetValue }) => {
   );
 };
 
-const ClearFacetsTag = ({ onClick }: { onClick: () => void }) => (
-  <Tag variant={'gray'} className={cx(clearButtonStyling, searchTagStyle, extraTagStyles)} onClick={onClick}>
-    clear all filters <Icon glyph="X" />
-  </Tag>
-);
+const ClearFacetsTag = ({ onClick }: { onClick: () => void }) => {
+  const { t } = useTranslator();
+  return (
+    <Tag variant={'gray'} className={cx(clearButtonStyling, searchTagStyle, extraTagStyles)} onClick={onClick}>
+      {t('search.clear_all_filters_tag')} <Icon glyph="X" />
+    </Tag>
+  );
+};
 
 const FacetTags = ({ resultsCount }: { resultsCount?: number }) => {
   const { searchParams, clearFacets, facets } = useContext(SearchContext);
+  const { t } = useTranslator();
   // don't have to use state since facet filters are
   // derived from URL state (search params)
   const activeFacets = useMemo(() => getActiveFacets(facets, searchParams), [facets, searchParams]);
@@ -157,7 +162,7 @@ const FacetTags = ({ resultsCount }: { resultsCount?: number }) => {
               [overlineLightStyling]: darkMode === false,
             })}
           >
-            <>{resultsCount} RESULTS</>
+            {t('search.results_count', { count: resultsCount })}
           </Overline>
         )}
         {activeFacets.map((facet) => (
@@ -165,7 +170,7 @@ const FacetTags = ({ resultsCount }: { resultsCount?: number }) => {
         ))}
         {needExpansion && expanded && (
           <Tag variant={'gray'} onClick={() => clickHandle(false)} className={cx(searchTagStyle, extraTagStyles)}>
-            Show Less
+            {t('search.show_less_tag')}
           </Tag>
         )}
         {expanded && activeFacets.length > 0 && <ClearFacetsTag onClick={clearFacets}></ClearFacetsTag>}
@@ -174,7 +179,7 @@ const FacetTags = ({ resultsCount }: { resultsCount?: number }) => {
         <div className={cx(ExpandFlexbox)}>
           {needExpansion && (
             <Tag variant={'gray'} onClick={() => clickHandle(true)} className={cx(searchTagStyle, extraTagStyles)}>
-              Show More
+              {t('search.show_more_tag')}
             </Tag>
           )}
           {activeFacets.length > 0 && <ClearFacetsTag onClick={clearFacets}></ClearFacetsTag>}

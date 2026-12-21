@@ -12,15 +12,13 @@ Some design-system components ship their own English text (for example the
 callout heading). Pass translated text through the component's label props
 instead of relying on the default.
 
+The translator, the catalogs and the bundles live in the shared `@platform/i18n` package (`platform/packages/i18n/`). Its README covers `t` vs `t_rich`, lookup and fallback, and how to add a string. This folder holds only the `docs-site` side.
+
 ## Files
 
 | File | Role |
 | --- | --- |
-| `translate.ts` | `createTranslator(locale, bundle, fallback)`: lookup and ICU formatting. Framework-agnostic, no React state. |
 | `get-translator.ts` | `getTranslator()`: the translator for the build locale. A plain function, callable from server and client code. |
-| `catalogs.ts` | Registry mapping each shipped locale code to its bundle, plus `FALLBACK_LOCALE` and `getCatalog()`. |
-| `platform-strings.en-us.json` | The source catalog. |
-| `platform-strings.<locale>.json` | Translated bundles. |
 
 ## Usage
 
@@ -49,38 +47,7 @@ export default function Heading() {
 
 The keys in these examples are illustrative.
 
-`t()` and `t_rich()` only accept keys that exist in the English catalog (`PlatformStringKey`, derived from `platform-strings.en-us.json`), so a misspelled key fails type-check. When a key is stored in data, keep it a literal (for example with `as const`) so it stays typed.
-
-### `t` vs `t_rich`
-
-`t(key, values?)` returns a **string**. Use it for plain copy, interpolation, and
-plurals, anywhere a string is required, including attributes such as
-`aria-label`, `title`, and `alt`.
-
-```tsx
-t('search.results', { count: 42 });   // "42 RESULTS"
-t('nav.back_to', { label: 'Atlas' }); // "Back to Atlas"
-```
-
-`t_rich(key, values?)` returns a **ReactNode**. Use it when the message contains
-`<tag>…</tag>` slots that must render as elements. Each tag name in the message
-is supplied as a function that receives the enclosed chunks:
-
-```tsx
-t_rich('errors.the_page_with_the_url_does_not_exist', {
-  fromURL,
-  link: (chunks) => <Link to={fromURL}>{chunks}</Link>,
-});
-```
-
-The catalog entry behind that call is:
-
-```json
-"The page with the URL “<link>{fromURL}</link>” does not exist."
-```
-
-Keeping the tag inside the message lets translators move the linked phrase
-within the sentence instead of forcing a fixed word order.
+`t()` and `t_rich()` only accept keys that exist in the English catalog, so a misspelled key fails type-check. See the package README for `t` vs `t_rich`, and for adding a string.
 
 ## Locale selection
 
@@ -92,39 +59,6 @@ build is `en-us`; an unsupported value fails the build.
 The URL prefix and the `mdb_docsPrefLocale` cookie are deliberately ignored.
 Smartling still serves translated pages of the English build at locale-prefixed
 URLs, and platform strings on those builds must stay English.
-
-## Lookup and fallback
-
-Resolution order is **active bundle → English fallback bundle → the key itself**.
-`getCatalog()` also falls back to English for an unrecognized locale code.
-
-Formatting never throws at render time: if a message fails to parse or format,
-the raw message string is returned instead. A missing key surfaces as the key
-text in the UI, which makes gaps visible without breaking the page.
-
-Compiled `IntlMessageFormat` instances are cached in a module-level map keyed by
-`locale + message`, shared across every translator instance.
-
-## Locales
-
-`catalogs.ts` registers a bundle for every locale in `AvailableLocaleType`
-(`src/utils/locale.ts`). `en-us` is the source catalog and the fallback. A locale
-that is not translated yet has an empty `{}` bundle and resolves to English.
-
-To add a locale: add its code to `AvailableLocaleType`, add the bundle JSON file,
-then import and register it in `catalogs.ts`. The type of `catalogs` fails the
-build if a locale is missing.
-
-## Adding or changing a string
-
-1. Add the key and English text to `platform-strings.en-us.json`. Follow the
-   existing naming: an area prefix plus a slug of the text (`actions.copy_page`,
-   `search.results`).
-2. Use `t()` / `t_rich()` in the component.
-3. Commit the catalog change alongside the component change.
-4. Translated bundles are produced from the English catalog with the translation
-   service (`platform/tools/translation-service/`), reviewed, and committed. A key
-   missing from a bundle renders in English.
 
 ## Design system (VIA) built-in strings
 
@@ -165,4 +99,4 @@ Not overridden:
 
 ## Tests
 
-`src/tests/internationalization/` and `src/tests/utils/build-locale.test.ts`.
+`src/tests/internationalization/` and `src/tests/utils/build-locale.test.ts`. The translator and bundle tests are in `platform/packages/i18n/tests/`.

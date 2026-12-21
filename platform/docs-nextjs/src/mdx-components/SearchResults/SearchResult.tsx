@@ -9,6 +9,7 @@ import { theme } from '@/styles/theme';
 import { Tag, searchTagStyle, tagHeightStyle } from '@/mdx-components/Tag';
 import { SearchContext } from './search-context';
 import type { PartialFacet } from './search-context';
+import { useTranslator } from '@/internationalization/use-translator';
 
 type DocsSearchResponseResult = {
   title: string;
@@ -247,6 +248,7 @@ export const SearchResult = memo(
     ...props
   }: SearchResultProps) => {
     const { searchPropertyMapping, searchTerm, getFacetName, showFacets } = useContext(SearchContext);
+    const { t } = useTranslator();
     const highlightedPreviewText = highlightSearchTerm(preview, searchTerm);
     const resultLinkRef = useRef(null);
     const category = searchPropertyMapping?.[searchProperty]?.['categoryTitle'];
@@ -309,7 +311,7 @@ export const SearchResult = memo(
           {learnMoreLink && (
             <div className={MobileFooterContainer}>
               <a className={LearnMoreLink} href={url}>
-                <strong>Learn More</strong>
+                <strong>{t('search.learn_more')}</strong>
               </a>
             </div>
           )}

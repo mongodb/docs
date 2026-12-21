@@ -1,4 +1,4 @@
-import type { PlatformStringKey } from '@/internationalization/catalogs';
+import type { PlatformStringKey } from '@platform/i18n';
 import type { Environments } from '@/utils/env-config';
 import { BadgeVariant } from '@via-ds/components/badge';
 

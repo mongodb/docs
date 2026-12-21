@@ -11,12 +11,13 @@ import { Link } from '@leafygreen-ui/typography';
 import useScreenSize from '@/hooks/use-screen-size';
 import { theme } from '@/styles/theme';
 import { isBrowser } from '@/utils/is-browser';
+import { getSiteSearchUrl } from '@/utils/site-search-url';
 import { searchIconStyling, searchInputStyling, StyledInputContainer, StyledSearchBoxRef } from './styles';
 import { reportAnalytics } from '@/utils/report-analytics';
 import { currentScrollPosition } from '@/utils/current-scroll-position';
+import { useTranslator } from '@/internationalization/use-translator';
 
 export const PLACEHOLDER_TEXT = `Search MongoDB Docs`;
-const PLACEHOLDER_TEXT_MOBILE = 'Search';
 
 interface SearchInputProps {
   className?: string;
@@ -25,6 +26,8 @@ interface SearchInputProps {
 
 const SearchInput = ({ className }: SearchInputProps) => {
   const searchParams = useSearchParams();
+  const { t } = useTranslator();
+  const placeholderText = t('search.placeholder');
   const [searchValue, setSearchValue] = useState(() => searchParams?.get('q') || '');
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -82,17 +85,17 @@ const SearchInput = ({ className }: SearchInputProps) => {
       tagbook: 'true',
     });
     inputRef.current?.blur();
-    router.push(`/docs/site-search/?q=${searchValue}`);
+    router.push(getSiteSearchUrl(`q=${searchValue}`));
   };
 
   return (
     <StyledInputContainer className={cx(className)} mobileSearchActive={mobileSearchActive}>
       <StyledSearchBoxRef ref={searchBoxRef}>
         <LGSearchInput
-          aria-label={PLACEHOLDER_TEXT}
+          aria-label={placeholderText}
           className={`sl-search-input ${searchInputStyling({ mobileSearchActive })}`}
           value={searchValue}
-          placeholder={isMobile ? PLACEHOLDER_TEXT_MOBILE : PLACEHOLDER_TEXT}
+          placeholder={isMobile ? t('search.placeholder_short') : placeholderText}
           onChange={(e) => {
             setSearchValue(e.target.value);
           }}
@@ -124,7 +127,7 @@ const SearchInput = ({ className }: SearchInputProps) => {
       )}
       {!mobileSearchActive && (
         <IconButton
-          aria-label={PLACEHOLDER_TEXT}
+          aria-label={placeholderText}
           className={searchIconStyling}
           onClick={() => {
             setMobileSearchActive((state) => !state);

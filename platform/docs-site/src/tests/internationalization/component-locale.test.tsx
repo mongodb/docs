@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-jest.mock('@/internationalization/catalogs', () => {
+jest.mock('@platform/i18n', () => {
   const english = {
     'media.play_video': 'Play video',
     'admonition.note': 'Note',
@@ -18,6 +18,7 @@ jest.mock('@/internationalization/catalogs', () => {
     'combobox.show_suggestions': 'Mostrar sugerencias',
   };
   return {
+    ...jest.requireActual('@platform/i18n'),
     FALLBACK_LOCALE: 'en-us',
     getCatalog: (locale: string) => (locale === 'es' ? spanish : english),
   };

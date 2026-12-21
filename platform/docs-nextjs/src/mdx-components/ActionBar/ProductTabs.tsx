@@ -9,11 +9,12 @@ import { isOfflineBuild } from '@/utils/isOfflineBuild';
 import useScreenSize from '@/hooks/use-screen-size';
 import Icon from '@leafygreen-ui/icon';
 import { palette } from '@leafygreen-ui/palette';
+import { useTranslator } from '@/internationalization/use-translator';
 
 const NAV_TABS = [
-  { label: 'Database', path: '/docs' },
-  { label: 'Atlas Agent Engine', path: '/docs/agentengine' },
-  { label: 'Voyage AI Models', path: '/docs/voyageai' }
+  { labelKey: 'products.database', path: '/docs' },
+  { labelKey: 'products.atlas_agent_engine', path: '/docs/agentengine' },
+  { labelKey: 'products.voyage_ai_models', path: '/docs/voyageai' }
 ] as const;
 
 const containerStyling = css`
@@ -83,6 +84,7 @@ const mobileDividerStyling = css`
 
 export const ProductTabs = ({ slug }: { slug: string }) => {
   const router = useRouter();
+  const { t } = useTranslator();
   const { isTabletOrMobile } = useScreenSize();
 
   const activeIndex =
@@ -93,18 +95,18 @@ export const ProductTabs = ({ slug }: { slug: string }) => {
         : 0;
 
   if (isOfflineBuild) return (
-    <Body className={cx(mobileTitleStyling)}>Documentation</Body>
+    <Body className={cx(mobileTitleStyling)}>{t('actions.documentation')}</Body>
   );
 
   if (isTabletOrMobile) {
     return (
       <div className={cx(mobileListStyling)}>
-        <Body className={cx(mobileTitleStyling)}>Documentation</Body>
+        <Body className={cx(mobileTitleStyling)}>{t('actions.documentation')}</Body>
         <hr className={cx(mobileDividerStyling)} />
-        {NAV_TABS.map(({ label, path }, index) => {
+        {NAV_TABS.map(({ labelKey, path }, index) => {
           const isActive = index === activeIndex;
           return (
-            <div key={label}>
+            <div key={path}>
               <div className={cx(mobileItemStyling)} onClick={() => router.push(path)}>
                 {isActive ? (
                   <Icon glyph="Checkmark" color={palette.blue.base} />
@@ -112,7 +114,7 @@ export const ProductTabs = ({ slug }: { slug: string }) => {
                   <div style={{ width: 16 }} />
                 )}
                 <Body weight={isActive ? 'semiBold' : 'regular'}>
-                  {label}
+                  {t(labelKey)}
                 </Body>
               </div>
               {index < NAV_TABS.length - 1 && <hr className={cx(mobileDividerStyling)} />}
@@ -125,15 +127,15 @@ export const ProductTabs = ({ slug }: { slug: string }) => {
 
   return (
     <div className={cx(containerStyling)}>
-      <Body className={cx(labelStyling)}>Documentation</Body>
+      <Body className={cx(labelStyling)}>{t('actions.documentation')}</Body>
       <LeafyTabs
         className={cx(productTabsStyling)}
         selected={activeIndex}
         setSelected={(index) => router.push(NAV_TABS[index].path)}
-        aria-label="Product navigation"
+        aria-label={t('actions.product_navigation')}
       >
-        {NAV_TABS.map(({ label }) => (
-          <LeafyTab key={label} name={label} />
+        {NAV_TABS.map(({ labelKey }) => (
+          <LeafyTab key={labelKey} name={t(labelKey)} />
         ))}
       </LeafyTabs>
     </div>

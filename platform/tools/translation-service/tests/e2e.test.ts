@@ -7,7 +7,7 @@ import {
 
 /**
  * Fixture mirroring real platform-strings catalog entries
- * (platform/docs-nextjs/src/internationalization/platform-strings.en-us.json
+ * (platform/packages/i18n/src/platform-strings.en-us.json
  * uses dot-namespaced keys).
  */
 const catalogSample = {

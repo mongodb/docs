@@ -9,6 +9,7 @@ import type { FacetOption } from '@/types/data';
 import { SearchContext } from './search-context';
 import { SearchFilters } from './SearchFilters';
 import { Facets } from './Facets';
+import { useTranslator } from '@/internationalization/use-translator';
 
 const Container = css`
   background-color: var(--background-color-primary);
@@ -38,6 +39,7 @@ const Label = css`
 
 const MobileFilters = ({ facets }: { facets: Array<FacetOption> }) => {
   const { setShowMobileFilters, showFacets } = useContext(SearchContext);
+  const { t } = useTranslator();
 
   const closeMobileFilters = useCallback(() => {
     setShowMobileFilters(false);
@@ -47,9 +49,9 @@ const MobileFilters = ({ facets }: { facets: Array<FacetOption> }) => {
     <div className={cx(Container)}>
       <div className={cx(BackButton)} onClick={closeMobileFilters}>
         <Icon glyph="ArrowLeft" />
-        Back to search results
+        {t('search.back_to_results')}
       </div>
-      <div className={cx(Label)}>Refine your search</div>
+      <div className={cx(Label)}>{t('search.refine_your_search')}</div>
       {showFacets ? (
         <Facets facets={facets} />
       ) : (

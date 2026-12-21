@@ -1,4 +1,4 @@
-jest.mock('@/internationalization/catalogs', () => {
+jest.mock('@platform/i18n', () => {
   const english = { greeting: 'Hello', only_english: 'English only' };
   const bundles: Record<string, Record<string, string>> = {
     'en-us': english,
@@ -6,6 +6,7 @@ jest.mock('@/internationalization/catalogs', () => {
     'ja-jp': { greeting: 'こんにちは' },
   };
   return {
+    ...jest.requireActual('@platform/i18n'),
     FALLBACK_LOCALE: 'en-us',
     getCatalog: (locale: string) => bundles[locale] ?? english,
   };

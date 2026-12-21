@@ -9,6 +9,7 @@ import MagnifyingGlass from '@via-ds/icons/MagnifyingGlass';
 import useScreenSize from '@/hooks/use-screen-size';
 import { getTranslator } from '@/internationalization/get-translator';
 import { isBrowser } from '@/utils/is-browser';
+import { localizeBuildHref } from '@/utils/locale';
 import { getCompleteUrl } from '@/utils/url-utils';
 import { reportAnalytics } from '@/utils/report-analytics';
 import { currentScrollPosition } from '@/utils/current-scroll-position';
@@ -78,7 +79,7 @@ export const SearchInput = ({ className }: SearchInputProps) => {
       tagbook: 'true',
     });
     inputRef.current?.blur();
-    window.location.href = `${getCompleteUrl('/docs/site-search/')}?q=${encodeURIComponent(searchValue)}`;
+    window.location.href = `${getCompleteUrl(localizeBuildHref('/docs/site-search/'))}?q=${encodeURIComponent(searchValue)}`;
   };
 
   return (

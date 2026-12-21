@@ -2,6 +2,7 @@ import { css, cx } from '@leafygreen-ui/emotion';
 import { palette } from '@leafygreen-ui/palette';
 import { H3 } from '@leafygreen-ui/typography';
 import NoResults from '@/mdx-components/svg/NoResults';
+import { useTranslator } from '@/internationalization/use-translator';
 
 export const EMPTY_STATE_HEIGHT = '166px';
 const MAX_WIDTH = '637px';
@@ -37,14 +38,14 @@ const SupportingText = css`
 `;
 
 const EmptyResults = () => {
+  const { t } = useTranslator();
   return (
     <div className={cx(EmptyStateContainer)}>
       <NoResults />
       <div className={cx(NoResultText)}>
-        <H3>No results found</H3>
+        <H3>{t('search.no_results_title')}</H3>
         <p className={cx(SupportingText)}>
-          We weren’t able to find any results for your query. Try adjusting your keywords to find what you’re looking
-          for.
+          {t('search.no_results_description')}
         </p>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { createTranslator } from '@/internationalization/translate';
+import { createTranslator } from '../src/translate';
 
 describe('createTranslator', () => {
   it('resolves a plain string from the active bundle', () => {
