@@ -67,7 +67,7 @@ export function tocTranslateFnFrom(translateFn: TranslateFn): TocTranslateFn {
   });
 }
 
-function collectStrings(items: TocItem[], out: Set<string>): void {
+export function collectStrings(items: TocItem[], out: Set<string>): void {
   for (const item of items) {
     for (const value of [item.label, item.subTitle]) {
       const core = value?.trim();
@@ -98,7 +98,7 @@ function translateLabel(value: string, memory: Map<string, string>): string {
 
 // A Map, not a plain object: labels such as `constructor` or `__proto__` would
 // otherwise hit Object.prototype on lookup and assignment.
-function readMemory(file: string): Map<string, string> {
+export function readMemory(file: string): Map<string, string> {
   if (!fs.existsSync(file)) return new Map();
   return new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')) as TocMemory));
 }

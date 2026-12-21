@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isBackendName, BACKEND_NAMES, type BackendName } from '@mongodb-docs/translation-service';
+import { headCommit, resolveAsOf, withWorktree } from './as-of.js';
 import { resolveTarget } from './locale-targets.js';
 import {
   MANIFEST_FILENAME,
@@ -13,6 +14,7 @@ import {
 } from './manifest.js';
 import { buildAssignment, matrixOf, readAssignment, summaryMarkdown, type PlanOptions } from './plan.js';
 import { runToc, type TocRunOptions } from './run-toc.js';
+import { buildStatus, statusMarkdown, type ReportContext } from './status.js';
 import { runSync, type SyncOptions } from './sync.js';
 import { TOC_PATH } from './toc.js';
 import type { FileUsage } from './types.js';
@@ -218,6 +220,40 @@ export function tocOptions(flags: Record<string, string | boolean>): TocRunOptio
   };
 }
 
+/** Reads nothing but the two clones, so it runs on its own, with no backend or API key. */
+export function runStatusCommand(flags: Record<string, string | boolean>): { markdown: string; json: string } {
+  const sourceRoot = str(flags, 'source', '');
+  const targetRoot = str(flags, 'target', '');
+  if (!sourceRoot || !targetRoot) throw new Error('--source and --target are required');
+  const locale = str(flags, 'locale', 'es');
+  const asOf = optional(flags, 'as-of') ?? null;
+  const base = {
+    targetRoot,
+    locale,
+    scopes: parseScopes(str(flags, 'scope', '')),
+    exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+    englishOnly: parseEnglishOnly(str(flags, 'english-only', 'upcoming')),
+  };
+  const head = headCommit(sourceRoot);
+  const baselineCommit = asOf === null ? head : resolveAsOf(sourceRoot, asOf);
+  const report =
+    asOf === null || baselineCommit === head
+      ? buildStatus({ ...base, sourceRoot })
+      : withWorktree(sourceRoot, baselineCommit!, (dir) => buildStatus({ ...base, sourceRoot: dir, headRoot: sourceRoot }));
+  const ctx: ReportContext = {
+    sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
+    targetRepository: resolveTarget(locale).repo,
+    baselineCommit,
+    headCommit: head,
+    targetCommit: headCommit(targetRoot),
+    asOf,
+  };
+  return {
+    markdown: statusMarkdown(report, ctx),
+    json: `${JSON.stringify({ ...ctx, exclude: base.exclude, englishOnly: base.englishOnly, ...report }, null, 2)}\n`,
+  };
+}
+
 function usageLine(usage: FileUsage): string {
   return (
     `usage: calls=${usage.calls} input=${usage.input} output=${usage.output}` +
@@ -310,7 +346,20 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 0;
   }
-  process.stderr.write(`Unknown command: "${command}". Commands: sync, plan, toc, merge-manifest, resolve-target\n`);
+  if (command === 'status') {
+    const { markdown, json } = runStatusCommand(flags);
+    const outDir = optional(flags, 'out-dir');
+    if (outDir !== undefined) {
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, 'status.md'), markdown);
+      fs.writeFileSync(path.join(outDir, 'status.json'), json);
+    }
+    process.stdout.write(markdown);
+    return 0;
+  }
+  process.stderr.write(
+    `Unknown command: "${command}". Commands: sync, plan, toc, merge-manifest, resolve-target, status\n`,
+  );
   return 2;
 }
 

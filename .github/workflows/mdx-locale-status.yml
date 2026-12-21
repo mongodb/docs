@@ -1,0 +1,159 @@
+name: Check MDX locale status
+
+# Reports how far each locale repo is from docs-mdx-en-us: per docset, which
+# pages are translated and current, stale, untracked, or missing, plus orphaned
+# files, assets, and the table of contents. Read-only: it translates nothing,
+# writes nothing, and needs no AI keys. Operator notes: .github/scripts/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      locale:
+        description: 'Locale to check, or all'
+        type: choice
+        options:
+          - all
+          - es
+          - zh-cn
+          - ko-kr
+          - pt-br
+          - ja-jp
+        default: all
+      scope:
+        description: 'Content paths under content-mdx/, comma-separated, or all for every docset. dir/* = only the files directly in dir.'
+        type: string
+        default: all
+      exclude:
+        description: 'Directory names to skip under each docset, comma-separated (blank = skip none)'
+        type: string
+        default: upcoming
+      as_of:
+        description: 'Compare with the English as of a New York date or time (2026-12-01 = end of that day, 2026-12-01T18:00 = 6 PM) or a commit from docs-mdx-en-us. Blank = now.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_REPO: 10gen/docs-mdx-en-us
+  SOURCE_REPO_NAME: docs-mdx-en-us
+  PNPM_VERSION: '10.27.0'
+
+jobs:
+  status:
+    name: Status ${{ matrix.locale }}
+    if: github.repository == '10gen/docs-mongodb-internal'
+    runs-on: ubuntu-latest
+    environment: Copy To Public
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: ${{ fromJSON(inputs.locale == 'all' && '["es","zh-cn","ko-kr","pt-br","ja-jp"]' || format('["{0}"]', inputs.locale)) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: platform/pnpm-lock.yaml
+
+      - name: Install sync tooling
+        working-directory: platform
+        run: pnpm install --filter translation-sync --filter translation-mdx-adapter --filter @mongodb-docs/translation-service --no-frozen-lockfile
+
+      # The CLI imports the sync code, which loads the adapter from dist/.
+      - name: Build adapter
+        working-directory: platform
+        run: pnpm --filter translation-mdx-adapter build
+
+      - name: Resolve target repo
+        id: target
+        working-directory: platform/tools/translation-sync
+        env:
+          LOCALE: ${{ matrix.locale }}
+        run: |
+          set -euo pipefail
+          REPO="$(pnpm exec tsx src/cli.ts resolve-target --locale "$LOCALE")"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+          echo "repo_name=${REPO##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Mint installation token
+        id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
+          owner: 10gen
+          repositories: ${{ env.SOURCE_REPO_NAME }},${{ steps.target.outputs.repo_name }}
+
+      # A check against now needs only the tip. --as-of needs the history back
+      # to that point; a blobless clone fetches file contents only for the two
+      # commits that are checked out.
+      - name: Clone source
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          AS_OF: ${{ inputs.as_of }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${TOKEN}@github.com/${SOURCE_REPO}.git"
+          if [ -z "$(printf '%s' "$AS_OF" | tr -d '[:space:]')" ]; then
+            git clone -q --depth 1 "$url" "$RUNNER_TEMP/source"
+          else
+            git clone -q --filter=blob:none "$url" "$RUNNER_TEMP/source"
+          fi
+
+      - name: Clone target
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+          TARGET_REPO: ${{ steps.target.outputs.repo }}
+        run: git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" "$RUNNER_TEMP/target"
+
+      - name: Check status
+        working-directory: platform/tools/translation-sync
+        env:
+          LOCALE: ${{ matrix.locale }}
+          SCOPE: ${{ inputs.scope }}
+          EXCLUDE: ${{ inputs.exclude }}
+          AS_OF: ${{ inputs.as_of }}
+        run: |
+          set -euo pipefail
+          scope="$(printf '%s' "$SCOPE" | tr -d '[:space:]')"
+          if [ -z "$scope" ]; then
+            echo "::error::scope is empty. List the docsets to check, comma-separated, or write all for every docset."
+            exit 1
+          fi
+          case ",${scope}," in
+            ",all,") scope="" ;;
+            *,all,*) echo "::error::all cannot be combined with other scopes"; exit 1 ;;
+          esac
+          as_of="$(printf '%s' "$AS_OF" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          args=()
+          if [ -n "$as_of" ]; then args+=(--as-of "$as_of"); fi
+          pnpm exec tsx src/cli.ts status \
+            --source "$RUNNER_TEMP/source" \
+            --target "$RUNNER_TEMP/target" \
+            --locale "$LOCALE" \
+            --scope "$scope" \
+            --exclude "$EXCLUDE" \
+            --out-dir "$RUNNER_TEMP/status" \
+            "${args[@]}" > /dev/null
+          cat "$RUNNER_TEMP/status/status.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-${{ matrix.locale }}
+          path: |
+            ${{ runner.temp }}/status/status.json
+            ${{ runner.temp }}/status/status.md
+          retention-days: 30
+          if-no-files-found: error

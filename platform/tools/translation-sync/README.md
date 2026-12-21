@@ -251,6 +251,61 @@ pnpm exec tsx src/cli.ts resolve-target --locale es
 Prints the GitHub repository (`10gen/docs-mdx-<locale>`) that mirrors the
 given locale. Unknown locales exit with an error listing the known ones.
 
+### status
+
+```
+pnpm exec tsx src/cli.ts status --source /tmp/source --target /tmp/target --locale es
+```
+
+Reports how far a locale repo is from the English source. It reads the two
+clones and the target's manifest only: it calls no translation backend, needs
+no API key, and writes nothing to either repo, so it can run at any time,
+separately from a sync. The `mdx-locale-status.yml` workflow runs it for one
+locale or all of them.
+
+Each English page (`.mdx` or `_references.json`) gets one status:
+
+| Status | Meaning |
+|---|---|
+| `ok` | The manifest's hash for the page matches the English page. |
+| `pending` | Only with `--as-of`: the translation matches the English at that point, but the English has changed or deleted the page since. |
+| `stale` | The locale repo has the page, but its manifest hash matches neither the English at the baseline nor the English at the tip. With `--as-of`, a page translated from a version in between also counts as stale. A failed retranslation also shows up here, since a failure keeps the previous entry. |
+| `untracked` | The locale repo has the page, but the manifest has no entry for it. |
+| `missing` | The locale repo has no file for the page. A page whose first translation failed also shows up here. |
+
+Files are also reported as `orphaned` (in the locale repo but not in English),
+and assets (every other file, copied verbatim by `sync`) as missing or
+differing. Assets are not counted as pages.
+
+Counts are grouped by docset, or by `docset/version` for a versioned docset
+(one with a `_site.json` in each version directory and none at its root). Each
+group has two percentages:
+
+- **Coverage**: pages with a file in the locale repo (all but `missing`), out
+  of all English pages.
+- **Current**: `ok` and `pending` pages, out of all English pages.
+
+The table of contents is checked too: every TOC label and subtitle that `toc`
+would translate, and that has no entry in `toc-strings.json`, is listed as
+untranslated. The TOC is one file for the whole site, so this check ignores
+`--scope`, and a scoped report says so.
+
+The report is printed to stdout as Markdown. With `--out-dir` it is also
+written there as `status.md`, with `status.json` beside it. The JSON has the
+counts and every file of each status except `ok`, which is only counted. The
+Markdown shows the first 100 files of each list.
+
+| Flag | Required | Default | Description |
+|---|---|---|---|
+| `--source`, `--target` | Yes | — | As for `sync`. |
+| `--locale` | No | `es` | The locale of the target. |
+| `--scope` | No | `""` (the whole tree) | As for `sync`. |
+| `--exclude` | No | `upcoming` | As for `sync`, but `upcoming` is skipped by default, since it is not translated. |
+| `--english-only` | No | `upcoming` | As for `sync`. When `--exclude` no longer skips these directories, their files are checked as copies of the English and reported under the asset columns, not as pages. |
+| `--as-of` | No | now | Compare with the English as of a date (`YYYY-MM-DD`, meaning the end of that day), a time (`2026-12-01T18:00`), or a commit of the source clone. Dates and times without an offset are New York time (EST or EDT, whichever applies that day); add `Z` or an offset such as `-05:00` to give an exact time instead. A date or timestamp picks the last commit on the checked-out branch at or before it, and that commit is checked out in a temporary worktree, so the clone needs history back that far. An invalid date is an error. |
+| `--out-dir` | No | — | Also write `status.md` and `status.json` here. |
+| `--source-repo` | No | `10gen/docs-mdx-en-us` | Shown in the report. |
+
 ## Running it locally
 
 The workflow clones both repos into `$RUNNER_TEMP` and points `sync` at the

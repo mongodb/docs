@@ -230,6 +230,34 @@ App must be installed on it — the workflow mints one token scoped to both
 the source and target repos. The `AI_GATEWAY_API_KEY` secret must be set in
 the `Copy To Public` environment.
 
+## Checking locale status
+
+`mdx-locale-status.yml` reports how far each locale repo is from
+`10gen/docs-mdx-en-us`. It is read-only: it runs the `status` command of
+`platform/tools/translation-sync/`, translates nothing, writes to neither repo,
+and needs no AI key. Dispatch it from the Actions tab or with:
+
+    gh workflow run mdx-locale-status.yml -f locale=all
+
+`locale` is one locale or `all` (one job per locale, in parallel). `scope` and
+`exclude` work as they do for the sync. `as_of` is blank by default, which
+compares each locale with the English repo as it is now. Set it to a date
+(`2026-12-01`, meaning the end of that day), a time (`2026-12-01T18:00` for
+6 PM), or a commit of `docs-mdx-en-us` to compare with the English as of that
+point instead. Dates and times are New York time, EST or EDT as the day falls;
+add `Z` or an offset such as `-05:00` to give an exact time from elsewhere. Pages that matched it but changed or were deleted afterward are then
+reported as `pending` rather than `stale`.
+
+Each job writes a table to its summary with one row per docset, or per version
+for a versioned docset, followed by the table of contents and the first 100
+files of each problem list. The `status-<locale>` artifact holds `status.json`,
+with every list in full, and the same `status.md`. The statuses, and how
+coverage is counted, are described in the `translation-sync` README.
+
+A check against now takes about two minutes per locale, most of it cloning.
+With `as_of`, the source clone fetches the full history without file contents
+(blobless), so it is slower.
+
 ## `cve_release_notes.py`
 
 Opens draft PRs that add CVE admonitions to driver release notes. Security's ScriptRunner listener appends `*CVE ID:*` values to DOCSP tickets and links them `documents` -> fix ticket. The script reads each fix ticket's project (mapped to a docset in `.github/cve-release-notes-config.yml`) and `fixVersions`, skips CVEs that the CVE Services API hasn't published and fixVersions that Jira doesn't mark released, and opens one draft PR per docset. Runs on weekdays via `cve-release-notes.yml`, or on demand:

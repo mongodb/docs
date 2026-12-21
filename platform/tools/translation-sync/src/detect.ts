@@ -32,7 +32,7 @@ export function parseScope(scope: string): { dir: string; shallow: boolean } {
   return scope.endsWith('/*') ? { dir: scope.slice(0, -2), shallow: true } : { dir: scope, shallow: false };
 }
 
-function scopeRoot(root: string, scope: string): string {
+export function scopeRoot(root: string, scope: string): string {
   return scope ? path.join(root, 'content-mdx', scope) : path.join(root, 'content-mdx');
 }
 
@@ -41,9 +41,22 @@ function toRel(root: string, file: string): string {
 }
 
 /** True for a file under content-mdx/<docset>/<name>/ where `name` is in `names`. */
-function isUnderNamedDir(rel: string, names: string[]): boolean {
+export function isUnderNamedDir(rel: string, names: string[]): boolean {
   const parts = rel.split('/');
   return parts.length > 3 && names.includes(parts[2]!);
+}
+
+/** Every file under the scopes (the whole content-mdx/ tree when empty), keyed by root-relative path. */
+export function collectFiles(root: string, scopes: string[], exclude: string[]): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const scope of scopes.length > 0 ? scopes : ['']) {
+    const { dir, shallow } = parseScope(scope);
+    for (const file of listFiles(scopeRoot(root, dir), shallow)) {
+      const rel = toRel(root, file);
+      if (!isUnderNamedDir(rel, exclude)) files.set(rel, file);
+    }
+  }
+  return files;
 }
 
 export function planSync(input: {
@@ -94,19 +107,8 @@ export function planSync(input: {
   }
 
   // Scopes may overlap, so collect into sets before planning.
-  const sourceFiles = new Map<string, string>();
-  const targetRels = new Set<string>();
-  for (const scope of roots) {
-    const { dir, shallow } = parseScope(scope);
-    for (const file of listFiles(scopeRoot(sourceRoot, dir), shallow)) {
-      const rel = toRel(sourceRoot, file);
-      if (!isUnderNamedDir(rel, exclude)) sourceFiles.set(rel, file);
-    }
-    for (const file of listFiles(scopeRoot(targetRoot, dir), shallow)) {
-      const rel = toRel(targetRoot, file);
-      if (!isUnderNamedDir(rel, exclude)) targetRels.add(rel);
-    }
-  }
+  const sourceFiles = collectFiles(sourceRoot, scopes, exclude);
+  const targetRels = new Set(collectFiles(targetRoot, scopes, exclude).keys());
 
   const plan: FilePlan = { translate: [], copy: [], remove: [], unchanged: [] };
 
