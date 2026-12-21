@@ -11,7 +11,7 @@ import { generateVersionedPrefix } from './generate-versioned-prefix';
 import type { MDXFrontmatter } from '@/types/ast';
 
 const DEFAULT_TWITTER_SITE = '@mongodb';
-const metaUrl = `https://www.mongodb.com/docs/assets/meta_generic.png`;
+const metaUrl = `https://www.mongodb.com/docs/icons/icon-512x512.png`;
 
 export const getPageMetadata = ({
   frontmatter,

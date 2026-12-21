@@ -140,7 +140,7 @@ describe('getPageMetadata', () => {
       expect(result.openGraph.description).toBe('Model your data.');
       expect(result.openGraph.type).toBe('website');
       expect(result.openGraph.images).toEqual([
-        expect.objectContaining({ url: 'https://www.mongodb.com/docs/assets/meta_generic.png' }),
+        expect.objectContaining({ url: 'https://www.mongodb.com/docs/icons/icon-512x512.png' }),
       ]);
     });
   });

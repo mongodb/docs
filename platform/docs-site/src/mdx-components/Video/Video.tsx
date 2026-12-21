@@ -51,7 +51,9 @@ export type VideoProps = {
 
 export const Video = ({ url }: VideoProps) => {
   // use placeholder image for video thumbnail if invalid URL provided
-  const [previewImage, setPreviewImage] = useState<string | boolean>('assets/meta_generic.png');
+  const [previewImage, setPreviewImage] = useState<string | boolean>(
+    'https://www.mongodb.com/docs/icons/icon-512x512.png',
+  );
   // build JSON-LD structured data (VideoObject)
   const videoObjectSd = useMemo(() => {
     const sd = new VideoObjectSd({ embedUrl: url });
