@@ -1,0 +1,153 @@
+name: Sync pending PR reviewers to Jira
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - converted_to_draft
+      - review_requested
+      - review_request_removed
+      - closed
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Choose a safe test/maintenance action"
+        required: true
+        type: choice
+        options:
+          - permission-check
+          - slack-check
+          - create-test-ticket
+          - sync-dry-run
+          - sync-test
+        default: permission-check
+      pr_number:
+        description: "PR number (required for sync-dry-run and sync-test)"
+        required: false
+        type: string
+
+# The event handler reads only PR metadata and Jira state; it never checks out
+# or executes code from the PR head. The feature flag defaults to off.
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: external-reviewer-sync-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.repository == '10gen/docs-mongodb-internal' &&
+      (github.event_name == 'workflow_dispatch' ||
+       vars.EXTERNAL_REVIEWER_SYNC_MODE == 'dry-run' ||
+       vars.EXTERNAL_REVIEWER_SYNC_MODE == 'live') &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out trusted default-branch code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify Jira user-picker permission
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'permission-check'
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: python .github/scripts/external_reviewer_sync.py --action permission-check
+
+      - name: Create or reuse a clearly labeled Jira test issue
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'create-test-ticket'
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          EXTERNAL_REVIEWER_SYNC_START_AT: ${{ vars.EXTERNAL_REVIEWER_SYNC_START_AT }}
+          EXTERNAL_REVIEWER_MAP: ${{ secrets.EXTERNAL_REVIEWER_MAP }}
+        run: python .github/scripts/external_reviewer_sync.py --action create-test-ticket
+
+      - name: Send a clearly labeled Slack DM test
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'slack-check'
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_ALERT_USER_ID: ${{ secrets.SLACK_ALERT_USER_ID_EO }}
+        run: python .github/scripts/external_reviewer_sync.py --action slack-check
+
+      - name: Dry-run sync for a selected PR
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'sync-dry-run'
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_ALERT_USER_ID: ${{ secrets.SLACK_ALERT_USER_ID_EO }}
+          EXTERNAL_REVIEWER_SYNC_START_AT: ${{ vars.EXTERNAL_REVIEWER_SYNC_START_AT }}
+          EXTERNAL_REVIEWER_MAP: ${{ secrets.EXTERNAL_REVIEWER_MAP }}
+          GITHUB_EVENT_NAME: workflow_dispatch
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if ! [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "pr_number is required for sync-dry-run" >&2
+            exit 1
+          fi
+          python .github/scripts/external_reviewer_sync.py --pr-number "$PR_NUMBER" --dry-run
+
+      - name: Apply sync to a TEST ONLY Jira issue
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'sync-test'
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_ALERT_USER_ID: ${{ secrets.SLACK_ALERT_USER_ID_EO }}
+          EXTERNAL_REVIEWER_SYNC_START_AT: ${{ vars.EXTERNAL_REVIEWER_SYNC_START_AT }}
+          EXTERNAL_REVIEWER_MAP: ${{ secrets.EXTERNAL_REVIEWER_MAP }}
+          GITHUB_EVENT_NAME: workflow_dispatch
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if ! [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "pr_number is required for sync-test" >&2
+            exit 1
+          fi
+          python .github/scripts/external_reviewer_sync.py --pr-number "$PR_NUMBER" --manual-test
+
+      - name: Sync from GitHub event
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_ALERT_USER_ID: ${{ secrets.SLACK_ALERT_USER_ID_EO }}
+          EXTERNAL_REVIEWER_SYNC_START_AT: ${{ vars.EXTERNAL_REVIEWER_SYNC_START_AT }}
+          EXTERNAL_REVIEWER_MAP: ${{ secrets.EXTERNAL_REVIEWER_MAP }}
+          EXTERNAL_REVIEWER_SYNC_MODE: ${{ vars.EXTERNAL_REVIEWER_SYNC_MODE }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          MODE="${EXTERNAL_REVIEWER_SYNC_MODE:-off}"
+          if [ "$MODE" = "off" ]; then
+            echo "External Reviewer sync is disabled (EXTERNAL_REVIEWER_SYNC_MODE=off)."
+            exit 0
+          fi
+          if [ "$MODE" = "dry-run" ]; then
+            python .github/scripts/external_reviewer_sync.py --dry-run
+          elif [ "$MODE" = "live" ]; then
+            python .github/scripts/external_reviewer_sync.py
+          else
+            echo "Invalid EXTERNAL_REVIEWER_SYNC_MODE: $MODE (expected off, dry-run, or live)" >&2
+            exit 1
+          fi
