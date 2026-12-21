@@ -107,8 +107,10 @@ one push. Nothing reaches the locale repo until `publish` runs. It compares the
 files each shard was given with the files it finished and warns about a shard
 that fell short; the next incremental run picks up the rest.
 
-`exclude` (default `upcoming`) skips directories with that name under each
-docset; clear it to include them. `mode: incremental` (the default)
+`exclude` (default blank) skips directories with that name under each docset.
+`english_only` (default `upcoming`) copies directories with that name under
+each docset in English without translating them, images included; clear it to
+translate them. `exclude` wins if a name is in both. `mode: incremental` (the default)
 translates only files whose source hash changed since the previous run.
 `mode: full` translates every file in scope, ignoring the manifest; it is the
 backfill for a new locale repo and the repair lever after a failed run. Use

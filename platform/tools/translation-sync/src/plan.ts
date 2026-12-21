@@ -14,6 +14,7 @@ export interface PlanOptions {
   /** Empty means the whole content-mdx/ tree. */
   scopes: string[];
   exclude: string[];
+  englishOnly?: string[];
   mode: 'incremental' | 'full';
   sourceRepository: string;
   sourceCommit: string | null;
@@ -37,6 +38,7 @@ export interface Assignment {
   targetCommit: string | null;
   scopes: string[];
   exclude: string[];
+  englishOnly: string[];
   mode: 'incremental' | 'full';
   totals: AssignmentTotals;
   shards: Shard[];
@@ -58,6 +60,7 @@ export function buildAssignment(options: PlanOptions): Assignment {
     manifest,
     scopes: options.scopes,
     exclude: options.exclude,
+    englishOnly: options.englishOnly,
     mode: options.mode,
   });
 
@@ -77,6 +80,7 @@ export function buildAssignment(options: PlanOptions): Assignment {
     targetCommit: options.targetCommit,
     scopes: options.scopes,
     exclude: options.exclude,
+    englishOnly: options.englishOnly ?? [],
     mode: options.mode,
     totals: {
       translate: translate.length,
@@ -173,7 +177,10 @@ export function summaryMarkdown(assignment: Assignment): string {
   const lines = [
     '## Plan',
     '',
-    `Scope: ${scope}, mode \`${assignment.mode}\`, skipping ${assignment.exclude.map((e) => `\`${e}\``).join(', ') || 'nothing'}.`,
+    `Scope: ${scope}, mode \`${assignment.mode}\`, skipping ${assignment.exclude.map((e) => `\`${e}\``).join(', ') || 'nothing'}.` +
+      (assignment.englishOnly.length > 0
+        ? ` Copying ${assignment.englishOnly.map((e) => `\`${e}\``).join(', ')} in English.`
+        : ''),
     '',
     `- To translate: ${totals.translate} files (${(totals.translateBytes / MIB).toFixed(1)} MB)`,
     `- To copy: ${totals.copy}, to remove: ${totals.remove}, unchanged: ${totals.unchanged}`,

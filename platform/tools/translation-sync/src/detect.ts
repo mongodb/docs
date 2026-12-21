@@ -40,10 +40,10 @@ function toRel(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
-/** True for a file under content-mdx/<docset>/<name>/ where `name` is excluded. */
-function isExcluded(rel: string, exclude: string[]): boolean {
+/** True for a file under content-mdx/<docset>/<name>/ where `name` is in `names`. */
+function isUnderNamedDir(rel: string, names: string[]): boolean {
   const parts = rel.split('/');
-  return parts.length > 3 && exclude.includes(parts[2]!);
+  return parts.length > 3 && names.includes(parts[2]!);
 }
 
 export function planSync(input: {
@@ -57,9 +57,14 @@ export function planSync(input: {
    * are skipped on both sides, so nothing under them is planned or removed.
    */
   exclude?: string[];
+  /**
+   * Directory names, matched like `exclude`, whose files are all copied as they
+   * are, even `.mdx`. `exclude` wins when a name is in both.
+   */
+  englishOnly?: string[];
   mode: 'incremental' | 'full';
 }): FilePlan {
-  const { sourceRoot, targetRoot, manifest, scopes, mode, exclude = [] } = input;
+  const { sourceRoot, targetRoot, manifest, scopes, mode, exclude = [], englishOnly = [] } = input;
   const roots = scopes.length > 0 ? scopes : [''];
 
   // An empty source tree (a clone that lacks content-mdx/, or a scope that no
@@ -95,18 +100,18 @@ export function planSync(input: {
     const { dir, shallow } = parseScope(scope);
     for (const file of listFiles(scopeRoot(sourceRoot, dir), shallow)) {
       const rel = toRel(sourceRoot, file);
-      if (!isExcluded(rel, exclude)) sourceFiles.set(rel, file);
+      if (!isUnderNamedDir(rel, exclude)) sourceFiles.set(rel, file);
     }
     for (const file of listFiles(scopeRoot(targetRoot, dir), shallow)) {
       const rel = toRel(targetRoot, file);
-      if (!isExcluded(rel, exclude)) targetRels.add(rel);
+      if (!isUnderNamedDir(rel, exclude)) targetRels.add(rel);
     }
   }
 
   const plan: FilePlan = { translate: [], copy: [], remove: [], unchanged: [] };
 
   for (const [rel, file] of sourceFiles) {
-    if (!isTranslatable(rel)) {
+    if (!isTranslatable(rel) || isUnderNamedDir(rel, englishOnly)) {
       plan.copy.push(rel);
       continue;
     }

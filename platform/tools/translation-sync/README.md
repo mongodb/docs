@@ -40,12 +40,19 @@ subdirectories can still cover the files that sit loose in it
 entries of paths outside its scope.
 
 `--exclude` skips directories by name when they sit directly under a docset
-(`content-mdx/<docset>/<name>/`). It defaults to `upcoming`, so unreleased
-versions are never translated. Excluded paths are left out of both trees, so
-nothing under them is translated, copied or removed, and files already in the
-target stay as they are. A scope inside an excluded directory, such as
-`--scope manual/upcoming`, is an error. Pass `--exclude ""` to include
-everything.
+(`content-mdx/<docset>/<name>/`). It defaults to nothing. Excluded paths are
+left out of both trees, so nothing under them is translated, copied or removed,
+and files already in the target stay as they are. A scope inside an excluded
+directory, such as `--scope manual/upcoming`, is an error.
+
+`--english-only` names directories, matched the same way, whose files are all
+copied as they are: `.mdx` and `_references.json` too, and images. It defaults
+to `upcoming`, because upcoming docs are not translated but the locale repo
+still needs them. A copied file overwrites any translated copy already in the
+target and drops its entry from the manifest, and a target file the source no
+longer has is removed. A scope inside one of these directories is allowed. If a
+name is in both `--exclude` and `--english-only`, `--exclude` wins. Pass
+`--english-only ""` to translate everything.
 
 ## The manifest
 
@@ -168,7 +175,8 @@ Flags:
 | `--target` | Yes | — | Root of the locale mirror clone. The manifest is written here. |
 | `--locale` | No | `es` | Target locale. Must be one of `es`, `zh-cn`, `ko-kr`, `pt-br`, `ja-jp`. |
 | `--scope` | No | `voyageai` | Comma-separated directories under `content-mdx/` to sync, or `""` for the whole tree. `dir/*` means only the files directly in `dir`. The TOC is not part of `sync`; run `toc`. |
-| `--exclude` | No | `upcoming` | Comma-separated directory names to skip directly under a docset, on both trees. `""` excludes nothing. |
+| `--exclude` | No | none | Comma-separated directory names to skip directly under a docset, on both trees. |
+| `--english-only` | No | `upcoming` | Comma-separated directory names directly under a docset whose files are copied untranslated. `""` translates everything. |
 | `--mode` | No | `incremental` | `incremental` translates only changed files (and, for `toc`, new strings); `full` translates everything in scope (for `toc`, every string). |
 | `--backend` | No | `openai`, or `anthropic` for a `claude-*` model | Translation backend: `openai`, `anthropic`, or `stub`. Pass it explicitly to use `stub`, or to force a model onto a different wire path. |
 | `--model` | No | the backend's default | Model forwarded to the LLM backends. When omitted, the backend uses `ANTHROPIC_MODEL` or `OPENAI_MODEL` if set, else `claude-sonnet-5-5` for `anthropic` and `gpt-5.5` for `openai`. Ignored by `stub`, which records no model in the manifest. |
@@ -179,7 +187,7 @@ Flags:
 | `--shard` | With `--plan` | — | Which shard of the assignment to run, counting from 1 (`7` and `007` are the same). |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
 
-With `--plan`, the assignment already holds the files, so `--scope`, `--exclude` and `--mode` are errors. The run stops, without touching anything, if the assignment is for another locale, if `--source-commit` or `--target-commit` differ from the commits the plan was made from, or if the source clone lacks a file the plan names.
+With `--plan`, the assignment already holds the files, so `--scope`, `--exclude`, `--english-only` and `--mode` are errors. The run stops, without touching anything, if the assignment is for another locale, if `--source-commit` or `--target-commit` differ from the commits the plan was made from, or if the source clone lacks a file the plan names.
 
 ### plan
 
@@ -196,7 +204,7 @@ It writes three files to `--out-dir`: `assignment.json` (the commits, scope and 
 | `--source`, `--target` | Yes | — | As for `sync`. |
 | `--scope` | Yes | — | As for `sync`, but with no default, so a plan is never made for a scope nobody asked for. `""` is the whole tree. |
 | `--out-dir` | Yes | — | The folder to write the three files to. It is created. |
-| `--locale`, `--exclude`, `--mode`, `--source-repo`, `--source-commit` | No | as for `sync` | Recorded in the file. |
+| `--locale`, `--exclude`, `--english-only`, `--mode`, `--source-repo`, `--source-commit` | No | as for `sync` | Recorded in the file. |
 | `--target-commit` | No | — | The commit of the locale repo the plan was made from. Recorded in the file. |
 
 ### merge-manifest

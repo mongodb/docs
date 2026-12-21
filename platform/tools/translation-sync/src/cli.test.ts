@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   main,
   parseArgs,
+  parseEnglishOnly,
   parseExclude,
   parseScopes,
   parseShardIndex,
@@ -120,13 +121,27 @@ describe('parseExclude', () => {
   });
 });
 
+describe('parseEnglishOnly', () => {
+  it('splits a comma-separated list and rejects a path', () => {
+    expect(parseEnglishOnly('upcoming, drafts ,upcoming')).toEqual(['upcoming', 'drafts']);
+    expect(parseEnglishOnly('')).toEqual([]);
+    expect(() => parseEnglishOnly('manual/upcoming')).toThrow(/--english-only takes directory names, not paths/);
+  });
+});
+
 describe('syncOptions', () => {
   const base = { source: '/src', target: '/dst' };
 
-  it('excludes upcoming by default, and an empty value excludes nothing', () => {
-    expect(syncOptions(base).exclude).toEqual(['upcoming']);
+  it('excludes nothing by default', () => {
+    expect(syncOptions(base).exclude).toEqual([]);
     expect(syncOptions({ ...base, exclude: '' }).exclude).toEqual([]);
     expect(syncOptions({ ...base, exclude: 'upcoming,drafts' }).exclude).toEqual(['upcoming', 'drafts']);
+  });
+
+  it('copies upcoming in English by default, and an empty value turns it off', () => {
+    expect(syncOptions(base).englishOnly).toEqual(['upcoming']);
+    expect(syncOptions({ ...base, 'english-only': '' }).englishOnly).toEqual([]);
+    expect(syncOptions({ ...base, 'english-only': 'upcoming,drafts' }).englishOnly).toEqual(['upcoming', 'drafts']);
   });
 
   it('leaves the backend undefined so the model selects it', () => {
@@ -208,7 +223,7 @@ describe('main sync', () => {
     expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
   });
 
-  it('skips upcoming by default and syncs it when --exclude is empty', async () => {
+  it('copies upcoming in English by default, skips it with --exclude and translates it with --english-only empty', async () => {
     const run = async (extra: string[]) => {
       const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-'));
       const source = path.join(base, 'source');
@@ -225,8 +240,9 @@ describe('main sync', () => {
         vi.restoreAllMocks();
       }
     };
-    expect(await run([])).toMatch(/^translated=1 /m);
-    expect(await run(['--exclude', ''])).toMatch(/^translated=2 /m);
+    expect(await run([])).toMatch(/^translated=1 copied=1 /m);
+    expect(await run(['--exclude', 'upcoming'])).toMatch(/^translated=1 copied=0 /m);
+    expect(await run(['--english-only', ''])).toMatch(/^translated=2 copied=0 /m);
   });
 
   it('leaves the TOC alone even when the source has one', async () => {
@@ -267,10 +283,17 @@ describe('planOptions', () => {
     expect(() => planOptions(without)).toThrow(/--out-dir is required/);
   });
 
-  it('defaults to skipping upcoming and incremental mode, and takes the commits', () => {
+  it('defaults to English-only upcoming and incremental mode, and takes the commits', () => {
     expect(planOptions(base)).toMatchObject({
       outDir: '/tmp/plan',
-      options: { scopes: ['voyageai'], exclude: ['upcoming'], mode: 'incremental', locale: 'es', sourceCommit: null },
+      options: {
+        scopes: ['voyageai'],
+        exclude: [],
+        englishOnly: ['upcoming'],
+        mode: 'incremental',
+        locale: 'es',
+        sourceCommit: null,
+      },
     });
     expect(
       planOptions({ ...base, 'source-commit': 'abc', 'target-commit': 'def', mode: 'full' }).options,
@@ -310,9 +333,9 @@ describe('sync --plan', () => {
     expect(() => syncOptions({ ...base, shard: '1' })).toThrow(/--plan and --shard go together/);
   });
 
-  it('refuses a scope, an exclude list or a mode next to a plan, since the plan holds the files', () => {
+  it('refuses a scope, an exclude or English-only list or a mode next to a plan, since the plan holds the files', () => {
     const file = assignmentFile();
-    for (const [flag, value] of [['scope', 'manual'], ['exclude', ''], ['mode', 'full']] as const) {
+    for (const [flag, value] of [['scope', 'manual'], ['exclude', ''], ['english-only', ''], ['mode', 'full']] as const) {
       expect(() => syncOptions({ ...base, plan: file, shard: '1', [flag]: value }), flag).toThrow(
         new RegExp(`--${flag} cannot be used with --plan`),
       );

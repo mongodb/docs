@@ -95,22 +95,26 @@ export function parseScopes(raw: string): string[] {
 }
 
 /**
- * Splits a comma-separated `--exclude` value into directory names. A name with
+ * Splits a comma-separated directory-name list such as `--exclude`. A name with
  * a path separator is rejected because the match is on one directory name, so
  * `manual/upcoming` would silently match nothing.
  */
-export function parseExclude(raw: string): string[] {
+function parseDirNames(raw: string, flag: string): string[] {
   const names = raw
     .split(',')
     .map((name) => name.trim())
     .filter((name) => name !== '');
   for (const name of names) {
     if (/[\\/]/.test(name) || name === '.' || name === '..') {
-      throw new Error(`--exclude takes directory names, not paths; got "${name}"`);
+      throw new Error(`--${flag} takes directory names, not paths; got "${name}"`);
     }
   }
   return [...new Set(names)];
 }
+
+export const parseExclude = (raw: string): string[] => parseDirNames(raw, 'exclude');
+
+export const parseEnglishOnly = (raw: string): string[] => parseDirNames(raw, 'english-only');
 
 /**
  * No defaults for `--backend` or `--model`: the model name selects the backend
@@ -154,6 +158,7 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
     locale: str(flags, 'locale', 'es'),
     scopes: [],
     exclude: [],
+    englishOnly: [],
     ...translationOptions(flags),
     sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
     sourceCommit: str(flags, 'source-commit', '') || null,
@@ -165,11 +170,12 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
     return {
       ...base,
       scopes: parseScopes(str(flags, 'scope', 'voyageai')),
-      exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+      exclude: parseExclude(str(flags, 'exclude', '')),
+      englishOnly: parseEnglishOnly(str(flags, 'english-only', 'upcoming')),
     };
   }
 
-  for (const flag of ['scope', 'exclude', 'mode']) {
+  for (const flag of ['scope', 'exclude', 'english-only', 'mode']) {
     if (flag in flags) {
       throw new Error(`--${flag} cannot be used with --plan: the assignment already holds the files to work on`);
     }
@@ -192,7 +198,8 @@ export function planOptions(flags: Record<string, string | boolean>): { options:
       targetRoot: str(flags, 'target', ''),
       locale: str(flags, 'locale', 'es'),
       scopes: parseScopes(flags.scope),
-      exclude: parseExclude(str(flags, 'exclude', 'upcoming')),
+      exclude: parseExclude(str(flags, 'exclude', '')),
+      englishOnly: parseEnglishOnly(str(flags, 'english-only', 'upcoming')),
       mode: translationOptions(flags).mode,
       sourceRepository: str(flags, 'source-repo', '10gen/docs-mdx-en-us'),
       sourceCommit: str(flags, 'source-commit', '') || null,

@@ -63,6 +63,16 @@ describe('buildAssignment', () => {
     expect(all(buildAssignment({ ...options, exclude: [] }).shards)).toContain('content-mdx/a/upcoming/next.mdx');
   });
 
+  it('copies English-only directories instead of translating them', () => {
+    const { options } = fixture();
+    const plan = buildAssignment({ ...options, exclude: [], englishOnly: ['upcoming'] });
+    expect(all(plan.shards)).not.toContain('content-mdx/a/upcoming/next.mdx');
+    expect(plan.shards.flatMap((s) => s.copy)).toContain('content-mdx/a/upcoming/next.mdx');
+    expect(plan.englishOnly).toEqual(['upcoming']);
+    expect(summaryMarkdown(plan)).toContain('Copying `upcoming` in English.');
+    expect(summaryMarkdown(buildAssignment(options))).not.toContain('Copying');
+  });
+
   it('plans every file in full mode', () => {
     const { options } = fixture();
     const plan = buildAssignment({ ...options, mode: 'full' });

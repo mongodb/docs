@@ -241,6 +241,28 @@ describe('runSync', () => {
     expect(Object.keys(manifest.files).filter((rel) => rel.includes('/upcoming/'))).toEqual([]);
   });
 
+  it('copies an English-only directory as-is and drops its manifest entries', async () => {
+    const f = fixture();
+    const write = (root: string, rel: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    const rel = 'content-mdx/voyageai/upcoming/next.mdx';
+    write(f.sourceRoot, rel, '# Next');
+    write(f.targetRoot, rel, '# Siguiente');
+    const manifest = emptyManifest('es', '10gen/docs-mdx-en-us', 'old');
+    manifest.files[rel] = { sourceSha256: 'stale', translatedAt: '2026-12-01T00:00:00Z', provider: 'stub', model: null };
+    writeManifest(path.join(f.targetRoot, 'translation-manifest.json'), manifest);
+
+    const summary = await runSync({ ...opts(f), englishOnly: ['upcoming'] }, { translateFn: esFn });
+
+    expect(fs.readFileSync(path.join(f.targetRoot, rel), 'utf8')).toBe('# Next');
+    expect(summary.copied).toContain(rel);
+    expect(summary.translated).not.toContain(rel);
+    const written = readManifest(path.join(f.targetRoot, 'translation-manifest.json'), emptyManifest('es', 'x', null));
+    expect(Object.keys(written.files).filter((key) => key.includes('/upcoming/'))).toEqual([]);
+  });
+
   it('does not call translateMdxFile when a translateFn is injected', async () => {
     const f = fixture();
     await runSync(opts(f), { translateFn: esFn });

@@ -19,6 +19,8 @@ export interface SyncOptions {
   scopes: string[];
   /** Directory names to skip directly under a docset, such as `upcoming`. */
   exclude: string[];
+  /** Directory names, matched like `exclude`, whose files are copied untranslated. */
+  englishOnly?: string[];
   mode: 'incremental' | 'full';
   /** Explicit backend. When absent, the model name selects it. */
   backend?: BackendName;
@@ -75,6 +77,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
         manifest,
         scopes: options.scopes,
         exclude: options.exclude,
+        englishOnly: options.englishOnly,
         mode: options.mode,
       });
 
@@ -150,6 +153,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
   }
 
   for (const rel of plan.copy) {
+    delete files[rel];
     if (!options.dryRun) {
       const dest = path.join(options.targetRoot, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });

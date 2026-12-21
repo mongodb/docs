@@ -270,4 +270,82 @@ describe('planSync', () => {
       expect(() => plan(withUpcoming(), ['voyageai/upcoming/images'], ['upcoming'])).toThrow(/is under "upcoming"/);
     });
   });
+
+  describe('englishOnly', () => {
+    function withUpcoming() {
+      const f = fixture();
+      const write = (root: string, rel: string, body: string) => {
+        const p = path.join(root, rel);
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, body);
+      };
+      write(f.sourceRoot, 'content-mdx/voyageai/upcoming/next.mdx', '# Next');
+      write(f.sourceRoot, 'content-mdx/voyageai/upcoming/_references.json', '{"substitutions":{},"refs":{}}');
+      write(f.sourceRoot, 'content-mdx/voyageai/upcoming/images/b.png', 'PNG');
+      write(f.sourceRoot, 'content-mdx/voyageai/guide/upcoming/nested.mdx', '# Nested');
+      write(f.targetRoot, 'content-mdx/voyageai/upcoming/next.mdx', '# Siguiente');
+      write(f.targetRoot, 'content-mdx/voyageai/upcoming/old.mdx', '# Viejo');
+      return f;
+    }
+    const plan = (
+      f: ReturnType<typeof fixture>,
+      scopes: string[],
+      lists: { exclude?: string[]; englishOnly?: string[] },
+      manifest = emptyManifest('es', 'src', null),
+    ) =>
+      planSync({
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        manifest,
+        scopes,
+        exclude: lists.exclude ?? [],
+        englishOnly: lists.englishOnly ?? [],
+        mode: 'incremental',
+      });
+
+    it('copies mdx, _references.json and images under an English-only directory', () => {
+      const result = plan(withUpcoming(), ['voyageai'], { englishOnly: ['upcoming'] });
+      expect(result.copy).toEqual(
+        expect.arrayContaining([
+          'content-mdx/voyageai/upcoming/next.mdx',
+          'content-mdx/voyageai/upcoming/_references.json',
+          'content-mdx/voyageai/upcoming/images/b.png',
+        ]),
+      );
+      const rest = [...result.translate, ...result.unchanged].filter((rel) => rel.includes('/upcoming/'));
+      expect(rest).toEqual(['content-mdx/voyageai/guide/upcoming/nested.mdx']);
+    });
+
+    it('copies an English-only file even when the manifest says it is unchanged', () => {
+      const f = withUpcoming();
+      const rel = 'content-mdx/voyageai/upcoming/next.mdx';
+      const manifest = emptyManifest('es', 'src', null);
+      manifest.files[rel] = {
+        sourceSha256: sha256File(path.join(f.sourceRoot, rel)),
+        translatedAt: '2026-12-01T00:00:00Z',
+        provider: 'stub',
+        model: null,
+      };
+      const result = plan(f, ['voyageai'], { englishOnly: ['upcoming'] }, manifest);
+      expect(result.copy).toContain(rel);
+      expect(result.unchanged).not.toContain(rel);
+    });
+
+    it('removes target files under an English-only directory that the source lacks', () => {
+      const result = plan(withUpcoming(), ['voyageai'], { englishOnly: ['upcoming'] });
+      expect(result.remove).toContain('content-mdx/voyageai/upcoming/old.mdx');
+    });
+
+    it('lets exclude win when a name is in both lists', () => {
+      const result = plan(withUpcoming(), ['voyageai'], { exclude: ['upcoming'], englishOnly: ['upcoming'] });
+      const all = [...result.translate, ...result.copy, ...result.remove, ...result.unchanged];
+      expect(all.filter((rel) => rel.includes('/upcoming/') && !rel.includes('/guide/'))).toEqual([]);
+    });
+
+    it('allows a scope inside an English-only directory', () => {
+      const result = plan(withUpcoming(), ['voyageai/upcoming'], { englishOnly: ['upcoming'] });
+      expect(result.copy).toContain('content-mdx/voyageai/upcoming/next.mdx');
+      expect(result.translate).toEqual([]);
+    });
+  });
 });
