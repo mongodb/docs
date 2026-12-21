@@ -37,6 +37,10 @@ const renderComponent = (node: Parameters<typeof snootyDirectiveToMdxProps>[0], 
 };
 
 describe('Instruqt', () => {
+  beforeEach(() => {
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: true, text: async () => '' });
+  });
+
   it('renders null when embedValue is missing', () => {
     const wrapper = renderComponent(mockData.noArgument);
     expect(wrapper.queryByTitle('Instruqt', { exact: false })).toBeFalsy();

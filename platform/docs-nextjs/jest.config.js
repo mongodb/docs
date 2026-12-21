@@ -4,7 +4,8 @@ const config = {
   verbose: false,
   testTimeout: 10000,
   testEnvironment: 'jest-environment-jsdom',
-  maxWorkers: 8,
+  // turbo runs several jest suites at once in CI; a fixed count oversubscribes the 4-vCPU runner
+  maxWorkers: '50%',
 
   testMatch: ['<rootDir>/src/**/*.test.(ts|tsx)', '<rootDir>/netlify/**/*.test.ts'],
 
