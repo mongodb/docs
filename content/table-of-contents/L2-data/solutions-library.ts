@@ -393,6 +393,11 @@ const tocData: TocItem[] = [
             url: '/docs/atlas/architecture/:version/solutions-library/iot-datahub-smart-manufacturing',
           },
           {
+            label: 'Intelligence Context Layer for Industrial AI',
+            contentSite: 'atlas-architecture',
+            url: '/docs/atlas/architecture/:version/solutions-library/context-layer-for-industrial-ai',
+          },
+          {
             label: 'Multi-Agent Predictive Maintenance',
             contentSite: 'atlas-architecture',
             url: '/docs/atlas/architecture/:version/solutions-library/multi-agent-predictive-maintenance',

@@ -1,0 +1,608 @@
+.. _arch-center-is-industrial-ai:
+
+============================================
+Intelligence Context Layer for Industrial AI
+============================================
+
+.. facet::
+   :name: genre
+   :values: tutorial
+
+.. meta:: 
+   :description: Learn how to scale Industrial AI with an Intelligence Context Layer on a Unified Namespace, that combines industrial context, AI retrieval, and agent actions
+
+.. contents:: On this page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol 
+
+Discover how to build an Intelligence Context Layer that gives
+industrial AI agents persistent, contextualized data to understand and
+act on factory operations.
+
+**Use cases:**
+`AI Agents <https://www.mongodb.com/solutions/use-cases/agents/>`__,
+`Internet of Things <https://www.mongodb.com/solutions/use-cases/internet-of-things/>`__,
+`Single View <https://www.mongodb.com/solutions/use-cases/single-view/>`__
+
+**Industries:** `Manufacturing & Mobility
+<https://www.mongodb.com/solutions/industries/manufacturing>`__
+
+**Products and tools:** 
+`MongoDB Atlas <https://www.mongodb.com/products/platform/atlas-database/>`__, 
+`MongoDB Time Series <https://www.mongodb.com/products/capabilities/time-series/>`__, 
+`MongoDB Vector Search <https://www.mongodb.com/products/platform/atlas-vector-search/>`__,
+`Voyage AI by MongoDB <https://www.mongodb.com/products/platform/ai-search-and-retrieval/>`__
+
+Solution Overview
+-----------------
+
+Manufacturers have invested heavily in connecting their operations and
+making industrial data accessible. Yet, information remains fragmented
+across machines, production systems, plants, and enterprise
+applications. Different systems often describe the same assets and
+processes in different ways, making it difficult to establish a
+consistent view of manufacturing operations.
+
+:abbr:`Unified Namespace (UNS)` architectures and ISA-95-based
+information models help address this challenge. They provide a common
+structure to organize industrial data and make it accessible across the
+manufacturing environment.
+
+However, connecting systems and standardizing data is only the first
+step. To deliver value, industrial AI needs to understand the
+operational context behind the data. An AI agent must know not just what
+happened, but where it happened, which process it affects, and how it
+relates to the wider production environment.
+
+Today, much of this context remains scattered across systems. As a
+result, applications and AI agents must repeatedly reconstruct the
+information they need before they can make informed decisions. This
+repeated reconstruction adds complexity, increases latency and cost, and
+creates inconsistencies in how different agents interpret the same
+operations.
+
+Knowledge graphs and ontologies help model industrial entities and their
+relationships. However, industrial AI needs a persistent context layer
+that makes relevant operational information available when and where it
+is needed.
+
+The Intelligence Context Layer addresses this need by making industrial
+context persistent, connected, and accessible to applications and AI
+agents. Rather than rebuilding context for every request, agents can
+retrieve reusable, contextualized information together with the
+underlying sources and evidence. This contextualized retrieval allows
+them to focus on the facts that matter.
+
+The Intelligence Context Layer also persists AI decisions. When agents
+act, the layer stores their decisions, actions, and supporting evidence.
+This history gives manufacturers a traceable record that supports
+auditability, continuous improvement, and learning from operational
+experience.
+
+By making context persistent and decisions traceable, the Intelligence
+Context Layer gives manufacturers a foundation to scale industrial AI
+across production environments. Agents and applications draw on
+consistent, contextualized data to improve operational
+decision-making and turn industrial data into business value.
+
+.. figure:: /includes/images/industry-solutions/industrial-ai-fig1.svg
+   :figwidth: 1200px
+   :alt: Comparison of the five-level ISA-95 automation pyramid and an
+      eight-layer AI-led industrial stack. The stack adds new layers
+      above ISA-95 level 4, including the Intelligence Context Layer,
+      and one between levels 2 and 3.
+   :lightbox:
+
+   Figure 1. Comparison of the ISA-95 automation pyramid and the
+   AI-led industrial stack. The stack adds industrial DataOps, the
+   Intelligence Context Layer, agents, and applications, with
+   interfaces connecting them. Adapted from IoT Analytics Research
+   2026, IMTS 2026 recap.
+
+Reference Architectures
+-----------------------
+
+The reference architecture demonstrates how a manufacturing environment
+can connect shop-floor operations with enterprise systems through a UNS,
+persist operational data and context, and make it available to
+applications and AI agents. The reference architecutre has the following
+components: 
+
+- **Factory simulator:** Represents the physical production environment
+  and its supporting IT/OT systems. 
+
+- **Application and agentic layer:** Demonstrates how applications and
+  AI agents use the persistent UNS data and context to support
+  manufacturing operations.
+
+Factory Simulator 
+~~~~~~~~~~~~~~~~~
+
+The Factory Simulator simulates a pouch battery pack assembly line. It
+provides a controlled but representative manufacturing environment with
+a set of production phases and machines.
+
+.. figure:: /includes/images/industry-solutions/industrial-ai-fig2.png
+   :figwidth: 1200px
+   :alt: Representation of a pouch battery pack assembly line simulator process.
+   :lightbox:
+
+   Figure 2. Representation of a pouch battery pack assembly line simulator process
+
+Each machine simulates its operational behavior, including input and
+output measurements, telemetry, performance metrics, and potential
+deviations, or alerts. Together, the machines reproduce the flow of a
+production line, from cell preprocessing and sorting through module
+assembly, welding, thermal management, and final inspection.
+
+The simulator connects the main systems found in a manufacturing
+environment:
+
+- **Physical process simulation:** Custom Python modules simulate
+  individual machines and their operational behavior.
+
+- **Supervisory control:** A custom Python service with FastAPI provides
+  supervisory control and data acquisition.
+
+- **Manufacturing operations:** Libre MES manages manufacturing
+  execution, supported by InfluxDB, PostgreSQL, PostgREST, and Grafana.
+
+- **Business planning:** ERPNext simulates enterprise resource planning,
+  with MariaDB and Redis supporting its data and application services.
+
+- **Event backbone:** Eclipse Mosquitto provides the MQTT broker through
+  which operational events flow across the environment.
+
+- **UNS persistence:** MongoDB stores the events and contextualized
+  operational data, providing a persistent foundation alongside the MQTT
+  broker.
+
+.. figure:: /includes/images/industry-solutions/industrial-ai-fig3.png
+   :figwidth: 1200px
+   :alt: Architecture diagram of the Factory Simulator. Machine
+      simulators connect to SCADA, which connects to an MQTT broker.
+      MES also connects to the broker. The broker and ERP both connect
+      to MongoDB, which provides Unified Namespace persistence.
+   :lightbox:
+
+   Figure 3. Factory Simulator architecture. Operational events flow
+   through an MQTT broker, and MongoDB provides UNS persistence.
+
+The MQTT broker distributes events in real time, while MongoDB provides
+persistence and makes the information available beyond the lifetime of
+individual messages. This distinction is important: a broker-only UNS
+does not provide the historical context, query capabilities, or durable
+memory that applications and AI agents need.
+
+The document model makes it possible to represent factory hierarchies
+and contextualized operational objects alongside time-series data and
+relationships. Instead of storing isolated sensor readings, the
+architecture can connect measurements to the equipment, production step,
+batch, and operational state they describe.
+
+Together, these components provide an end-to-end view of a simulated
+factory, with OT systems representing the physical process and IT
+systems managing production and business operations. The implementation
+uses a selection of technologies to illustrate how these environments
+can interact through a UNS. Real manufacturing environments will have
+different systems, integrations, and technology choices, but the
+architectural principles remain applicable.
+
+Application and Agentic Layer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The application and agentic layer component demonstrates how
+applications and AI agents can consume the persistent UNS data and
+context to support manufacturing operations. It includes several use
+cases:
+
+- **Real-time operational analytics:** Dashboards provide a live view of
+  factory performance, production status, and emerging deviations,
+  combining current events with their operational context.
+
+- **UNS chat:** Interact with the UNS using natural language. Ask
+  questions about production, equipment, and operational events without
+  manually querying individual systems.
+
+- **Predictive maintenance:** AI agents analyze equipment behavior,
+  detect anomalies, and investigate potential failures to support
+  maintenance decisions. The solution connects the :ref:`Multi-Agent
+  Predictive Maintenance architecture
+  <arch-center-is-agentic-predictive-maintenance>` to the UNS layer,
+  demonstrating how specialized agents can collaborate to investigate
+  equipment issues and support maintenance workflows.
+
+- **Contestable AI for root cause analysis:** When production issues
+  occur, agents investigate the underlying causes and generate
+  recommendations grounded in operational evidence. Following the
+  `Contestable AI framework
+  <https://www.mongodb.com/company/blog/innovation/stop-rubber-stamping-ai-contestable-framework-regulated-industries>`__,
+  human experts can validate agent conclusions, examine the evidence
+  behind them, and retain control over the final decision.
+
+- **Agentic documentation:** A documentation agent captures production
+  interventions and connects them to the evidence behind each decision. It
+  checks records against approved procedures, flags missing information,
+  and routes documentation for authorized review. This process supports
+  traceability and governed workflows in regulated manufacturing
+  environments.
+
+These example use cases illustrate how the same data foundation can
+support different applications and agentic workflows. Each use case
+accesses the context it needs without independently reconstructing the
+manufacturing environment from multiple source systems.
+
+The architecture also supports a continuous feedback loop. Applications
+and agents can persist their findings, decisions, and resulting actions
+alongside the operational evidence. This persistent record creates a
+growing history of production activity that supports traceability,
+analysis, and future AI decisions.
+
+The result is a reusable architecture that connects the factory,
+preserves its operational context, and provides a foundation for
+building and scaling industrial AI applications.
+
+.. figure:: /includes/images/industry-solutions/industrial-ai-fig4.svg
+   :figwidth: 1200px
+   :alt: Layered architecture diagram. Sensors, PLCs, SCADA, and
+      gateways feed a Unified Namespace layer. MongoDB persists the data
+      with time series, search, vector search, graph, stream processing,
+      and archiving capabilities. ERP, MES, and CMMS systems, a data
+      warehouse, and agentic use cases such as predictive maintenance
+      use that data.
+   :lightbox:
+
+   Figure 4. Reference architecture: MongoDB persists UNS data and
+   context to power industrial AI use case.
+
+Data Model Approach
+-------------------
+
+The data model for this solution brings industrial events, manufacturing
+context, and agent knowledge together in one persistent data layer. The
+flexible structure of the MongoDB document model accommodates
+heterogeneous machine data and evolving manufacturing requirements,
+while supporting ISA-95 hierarchies, reusable context objects, knowledge
+retrieval, and auditable AI workflows. This shared data foundation gives
+applications and agents a consistent view of the factory without
+repeatedly reconstructing information from individual systems.
+
+Collection Organization
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The solution organizes collections into the following functional groups:
+
+- **UNS operational data:** Stores information generated across the
+  factory and enterprise systems. Representative collections include
+  ``telemetry`` for machine data, ``production_units`` for production
+  genealogy, and ``workorders``, ``materials``, ``inventory``, and
+  ``alerts`` for operational context.
+
+- **Knowledge base and agentic long-term memory:** Stores manuals,
+  technician interviews, and approved procedures (``manuals``,
+  ``interviews``, ``change_procedures``), alongside the
+  ``knowledge_graph`` connecting assets, processes, alarms, and
+  procedures. It also retains agent-generated knowledge, including
+  ``incident_reports``, ``argument_records``, and
+  ``contestable_sessions``.
+
+- **Agentic short-term memory:** Stores agent execution state through
+  ``checkpoints`` and ``checkpoint_writes``, allowing agents to resume
+  multi-step workflows.
+
+- **Agentic audit trail:** Stores production intervention records in
+  ``change_records`` and their versioned history in
+  ``change_record_revisions``, preserving decisions, approvals, and
+  outcomes.
+
+Data Flow and Modeling Patterns
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The following examples illustrate how MongoDB models industrial data and
+turns operational events into reusable context for applications and AI
+agents.
+
+Capture Heterogeneous Machine Events With the Polymorphic Pattern
+`````````````````````````````````````````````````````````````````
+
+The machines in the simulated production line generate different types
+of measurements. A cell screening station reports voltage and cell
+grade, while a laser welding station reports power and weld quality.
+
+The :ref:`Polymorphic Pattern <polymorphic-data>` stores these different
+event types in a common collection. Each document follows the same
+structure for core fields such as ``event_id``, ``station``,
+``order_id``, ``batch_id``, ``status``, and ``timestamp``, while the
+``metrics`` field accommodates station-specific measurements. New
+machines and measurements can be introduced without redesigning the
+collection. The following example shows an event from the laser tab
+welding station:
+
+.. code-block:: JSON
+
+   {
+      "event_id": "88efefaf-3a69-45f3-a674-322df920ea2",
+      "station": "Laser Tab Welding",
+      "order_id": "ORD-20260910180600",
+      "batch_id": 1,
+      "ok": true,
+      "ts_iso": "2026-09-10T16:06:12Z",
+      "metrics": {
+         "laser_power_w": 612,
+         "weld_points": 6,
+         "weld_ok": true
+      }
+   }
+
+For high-frequency signals, MongoDB uses native time-series collections
+for efficient storage and automatic data expiration. Unlike a
+traditional historian, which focuses primarily on collecting and
+analyzing time-stamped measurements, MongoDB can bring these signals
+together with machine events and their manufacturing context.
+
+Create Reusable Context Objects With the Extended Reference Pattern
+```````````````````````````````````````````````````````````````````
+
+Applications and AI agents need more than isolated events. They need
+contextualized information that connects operational data with the
+manufacturing entities and processes it describes.
+
+The `Extended Reference Pattern
+<https://www.mongodb.com/company/blog/building-with-patterns-the-extended-reference-pattern>`__
+brings this information together in reusable context objects. In this
+solution, ``production_units`` constitutes an example, materializing a
+battery pack's production history and related order context in a single
+document. The following code shows an example of this structure:
+
+.. code-block:: JSON
+
+   {
+      "order_id": "ORD-20260910180600",
+      "batch_id": 1,
+      "final_status": "pass",
+      "order": {
+         "product_desc": "EV-PM-4C-S",
+         "sales_order": "SAL-ORD-2026-00001",
+         "customer": "H Motors"
+      },
+      "cells": [
+         {
+            "cell_id": 1,
+            "ocv_v": 3.72,
+            "grade": "A"
+         }
+      ],
+      "process": {
+         "laser_welding": {
+            "laser_power_w": 612,
+            "weld_ok": true
+         },
+         "eol_test": {
+            "pack_voltage_v": 14.81,
+            "passed": true
+         }
+      }
+   }
+
+Dashboards, chatbots, and AI agents can retrieve this context from a
+single object instead of repeatedly reconstructing it from ERP, MES, and
+machine events.
+
+Connect Industrial Knowledge With the Tree Pattern
+``````````````````````````````````````````````````
+
+Industrial AI needs to understand how factory assets, processes, alarms,
+materials, and procedures relate to one another.
+
+The ``knowledge_graph`` collection represents the ISA-95 hierarchy and
+broader operational ontology in MongoDB. The `Tree Pattern
+<https://www.mongodb.com/company/blog/building-with-patterns-the-tree-pattern>`__
+models parent-child relationships, while typed edges capture connections
+between entities. MongoDB's ``$graphLookup`` enables multi-hop traversal
+across these relationships. The following example shows a parent-child
+relationship model with the document model:
+
+.. code-block:: JSON
+
+   {
+      "_id": "machine:LTW-04",
+      "label": "Tab Laser Welding Cell",
+      "node_type": "machine",
+      "parent_id": "station:laser-welding",
+      "attributes": {
+         "legacy_id": "M1",
+         "signals": ["weld-zone-temp", "laser-power"]
+      },
+      "edges": [
+         {
+            "target": "alarm:E12",
+            "rel": "RAISES"
+         },
+         {
+            "target": "material:MAT-CU-020",
+            "rel": "WELDS"
+         },
+         {
+            "target": "sop:SOP-LTW-014",
+            "rel": "GOVERNED_BY"
+         }
+      ]
+   }
+
+Agents can traverse these relationships to investigate an alarm,
+identify potential failure modes, find relevant procedures, or determine
+which downstream production steps may be affected. References to
+operational collections also let agents connect the graph to the
+operational data.
+
+A knowledge graph provides the relationships, while the broader document
+model makes the underlying events, context, and evidence accessible.
+
+Persist Decisions and Maintain Traceability With the Document Versioning Patttern
+`````````````````````````````````````````````````````````````````````````````````
+
+The Intelligence Context Layer must preserve what happens on the
+production line, along with what agents and human experts decide and
+why.
+
+The `Document Versioning Pattern
+<https://www.mongodb.com/company/blog/building-with-patterns-the-document-versioning-pattern>`__
+maintains intervention records in ``change_records``, while
+``change_record_revisions`` stores an append-only history of changes.
+Each revision captures the state of the record and its supporting
+evidence, providing a traceable history across the intervention
+lifecycle. The following code shows a capture of the intervention
+records: 
+
+.. code-block:: JSON
+
+   {
+      "intervention_id": "CHG-2026-0084",
+      "schema_version": 1,
+      "v": 4,
+      "status": "closed_verified",
+      "intervention": {
+         "machine_id": "LTW-04",
+         "parameter": "laser_power_w",
+         "before_value": 1475,
+         "proposed_value": 1430,
+         "applied_value": 1430
+      },
+      "policy_evaluation": {
+         "classification": "routine_adjustment",
+         "all_passed": true
+      },
+      "outcome": {
+         "verified": true,
+         "weld_ok": true
+      },
+      "evidence_sha256": "9f86d081884c7d659a2feaa0c55ad015..."
+   }
+
+Additionally, MongoDB schema validation can enforce required fields and
+data structures at the database level. This validation helps maintain
+consistent records, even when multiple applications and agents write to
+the same collections.
+
+Build the Solution
+------------------
+
+The reference implementation uses the `Factory Simulator
+<https://github.com/mongodb-industry-solutions/ist-factory-simulator/>`__
+and the `UNS Agentic Use Cases
+<https://github.com/mongodb-industry-solutions/multiagent-predictive-maintenance/>`__
+repositories. You can deploy them for a complete environment or run the
+application independently using its built-in factory simulator.
+
+.. procedure::
+   :style: normal
+
+   .. step:: (Optional) Use the Factory Simulator
+
+      The `Factory Simulator repository
+      <https://github.com/mongodb-industry-solutions/ist-factory-simulator/>`__
+      provides a containerized manufacturing environment with simulated
+      machines, SCADA, MES, ERP, an Eclipse Mosquitto MQTT broker, and
+      MongoDB as the UNS persistence layer.
+
+      Run this component when you want to generate live operational data
+      across a connected stack. Otherwise, skip to the application setup.
+
+      - **Prepare the environment:** Install Docker and Docker Compose,
+        and provision a :ref:`MongoDB Atlas <atlas-index>` cluster or
+        prepare a MongoDB connection string. 
+
+      - **Clone and configure the repository:** Clone the repository and
+        configure the environment variables, including your MongoDB
+        connection details. 
+
+      - **Start the simulator:** Launch the environment with Docker
+        Compose. This step builds and starts all the components. 
+
+      - **Verify data persistence:** Open the local interface, create a
+        production order, and confirm that documents appear in MongoDB.
+
+   .. step:: Use the UNS Agentic Use Cases Repository
+
+      The `UNS Agentic Use Cases repository
+      <https://github.com/mongodb-industry-solutions/multiagent-predictive-maintenance/>`__
+      contains the application and agentic layer. You can run it
+      independently of the factory simulator. Its built-in local
+      simulator can also generate the data needed to explore the use
+      cases.
+
+      - **Prepare the environment:** Install Node.js 20+, provide a
+        :ref:`MongoDB Atlas <atlas-index>` cluster, configure a chat
+        completion provider (AWS Bedrock or an OpenAI-compatible
+        gateway) and an embedding provider (Voyage AI or AWS Bedrock).
+
+      - **Clone and configure the repository:** Clone the repository,
+        configure the environment variables and run ``npm install``.
+
+      - **Start the application and initialize MongoDB:** Run ``npm run
+        dev`` or ``docker compose up`` to start the application at
+        http://localhost:8080. On startup, the application initializes
+        the required collections, time-series settings, schema
+        validators, seed data, knowledge graph, and Atlas Vector Search
+        indexes.
+
+      - **Explore the use cases:** Open the application in a browser and
+        validate the main capabilities: Explore live factory metrics and
+        natural-language queries through UNS chat, trigger equipment
+        deviations to explore root-cause analysis, and inspect versioned
+        intervention records in the agentic audit trail.
+
+      - **Adapt the solution to your plant:** Load your own equipment
+        manuals, SOPs, and technician interviews, then run ``npm run
+        embed`` to generate embeddings and update vector indexes. You
+        can also extend the agentic workflows by adding specialist
+        agents, defining their tools and prompts, and registering them
+        in ``src/agents/config.js``.
+
+Key Learnings
+-------------
+
+- **Give your UNS a memory:** Go beyond real-time event distribution.
+  Persist operational history, relationships, and context in a shared
+  data layer, giving the UNS a memory that applications and AI agents
+  can access without overloading operational systems.
+
+- **Make your UNS the foundation for industrial AI:** Give agents the
+  context they need to understand factory operations and retrieve
+  relevant information. Combine reusable context, knowledge graphs,
+  vector search, and agentic memory management in an AI-ready data layer
+  that simplifies architecture and supports new agentic use cases.
+
+- **Make AI actions traceable:** Persist agent decisions, actions,
+  outcomes, and supporting evidence to enable traceability,
+  auditability, human oversight, and continuous improvement.
+
+- **Build once and reuse across evolving needs:** Establish a flexible
+  data foundation that adapts to changing systems, data, and
+  manufacturing requirements. Use the document model to accommodate
+  evolving information without rigid schema redesign, and deploy across
+  cloud and on-premises environments with a consistent query interface.
+ 
+Authors
+-------
+
+- Rami Pinto, MongoDB
+
+- Humza Akhtar, MongoDB
+
+- Raphael Schor, MongoDB
+
+Learn More
+----------
+
+- :ref:`arch-center-is-agentic-predictive-maintenance`
+
+- :ref:`arch-center-is-unified-namespace`
+
+- `Unified Namespace Needs Memory for Agentic AI
+  <https://www.mongodb.com/resources/solutions/industries/mongodb-unified-namespace>`__
+
+- `Why MongoDB is the Perfect Fit for a Unified Namespace
+  <https://www.mongodb.com/company/blog/innovation/why-mongodb-is-perfect-fit-for-a-unified-namespace>`__
