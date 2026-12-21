@@ -46,7 +46,25 @@ const DISPLAY_LABELS: Record<string, string> = {
   Admonition: "Note",
 };
 
-export function transformAdmonitions() {
+export type AdmonitionLabels = Partial<
+  Record<"note" | "tip" | "important" | "warning" | "example", string>
+>;
+
+export interface TransformAdmonitionsOptions {
+  /**
+   * Localized labels keyed by lowercase admonition name. Missing keys fall
+   * back to the English label. `See`/`Seealso` have no site string and always
+   * stay "See also".
+   */
+  labels?: AdmonitionLabels;
+}
+
+export function transformAdmonitions(options: TransformAdmonitionsOptions = {}) {
+  const labels = options.labels ?? {};
+  const localize = (englishLabel: string) =>
+    labels[englishLabel.toLowerCase() as keyof AdmonitionLabels] ??
+    englishLabel;
+
   return (tree: Root) => {
     const replacements: Array<{
       parent: { children: any[] };
@@ -72,6 +90,8 @@ export function transformAdmonitions() {
           baseLabel = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
         }
       }
+
+      baseLabel = localize(baseLabel);
 
       const titleAttr = node.attributes?.find((a: any) => a.name === "title");
       const label = titleAttr?.value

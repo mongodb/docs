@@ -1,5 +1,6 @@
 import { renderPageMarkdown } from '@/mdx-utils/render-page-markdown';
 import { findProjectPathAndSiteJson } from '@/mdx-utils/load-metadata';
+import { mdxToMarkdown } from 'mdx-to-md';
 import { buildPageLocation } from '@/mdx-utils/page-location';
 
 jest.mock('mdx-to-md', () => ({ mdxToMarkdown: jest.fn().mockResolvedValue('# Shards') }), { virtual: true });
@@ -67,5 +68,36 @@ describe('renderPageMarkdown page location', () => {
     const markdown = await renderPageMarkdown(PAGE, 'default');
 
     expect(markdown).toBe('> For the complete MongoDB documentation index, see www.mongodb.com/docs/llms.txt\n\n# Shards');
+  });
+});
+
+describe('renderPageMarkdown admonition labels', () => {
+  const original = process.env.NEXT_PUBLIC_DOCS_LOCALE;
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_DOCS_LOCALE;
+    else process.env.NEXT_PUBLIC_DOCS_LOCALE = original;
+    jest.mocked(mdxToMarkdown).mockClear();
+  });
+
+  const renderWithLocale = async (locale: string) => {
+    process.env.NEXT_PUBLIC_DOCS_LOCALE = locale;
+    mockSiteJson(true);
+    await renderPageMarkdown(PAGE, 'default');
+    return jest.mocked(mdxToMarkdown).mock.lastCall?.[3]?.admonitionLabels;
+  };
+
+  it('passes the ja-jp site labels on a ja-jp build', async () => {
+    expect(await renderWithLocale('ja-jp')).toEqual({
+      note: '注記',
+      tip: 'ヒント',
+      important: '重要',
+      warning: '警告',
+      example: '例',
+    });
+  });
+
+  it('passes the English labels on an en-us build', async () => {
+    expect(await renderWithLocale('en-us')).toMatchObject({ note: 'Note', warning: 'Warning' });
   });
 });

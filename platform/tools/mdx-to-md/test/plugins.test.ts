@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { testContains, testNotContains, getFixturesDir } from './helpers.js';
-import { join } from 'path';
+import { join, dirname } from 'path';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { mdxToMarkdown } from '../src/parse.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
  * This file serves as a template for testing new component plugins.
@@ -636,3 +641,42 @@ describe('Substitution References from _references.ts', () => {
   });
 });
 
+
+describe('Admonition labels', () => {
+  const siteStrings = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        join(
+          __dirname,
+          '../../../docs-site/src/internationalization',
+          `platform-strings.${locale}.json`
+        ),
+        'utf-8'
+      )
+    ) as Record<string, string>;
+
+  it('uses the site ja-jp labels when provided', async () => {
+    const ja = siteStrings('ja-jp');
+    const labels = {
+      note: ja['admonition.note'],
+      warning: ja['admonition.warning'],
+    };
+    const out = await mdxToMarkdown(
+      '<Note>Body</Note>\n\n<Warning title="Backups">Body</Warning>',
+      undefined,
+      undefined,
+      { admonitionLabels: labels }
+    );
+    expect(out).toContain(`**${ja['admonition.note']}:**`);
+    expect(out).toContain(`**${ja['admonition.warning']}: Backups**`);
+    expect(out).not.toContain('Note:');
+  });
+
+  it('keeps English labels without a locale and for See also', async () => {
+    const out = await mdxToMarkdown('<Tip>A</Tip>\n\n<Seealso>B</Seealso>', undefined, undefined, {
+      admonitionLabels: { note: '注記' },
+    });
+    expect(out).toContain('**Tip:**');
+    expect(out).toContain('**See also:**');
+  });
+});

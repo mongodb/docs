@@ -9,6 +9,7 @@ import { loadDirNameToPrefixMap, blobRelativeToDiskCandidates } from '@/mdx-util
 import { getStaticVersion } from '@/utils/extract-mdx-routes-from-toc';
 import { getUnlocalizedBasePath, toFullUrlPath } from '@/utils/base-path';
 import { buildPageLocation } from '@/mdx-utils/page-location';
+import { getTranslator } from '@/internationalization/get-translator';
 import type { RemoteMetadata } from '@/types/data';
 
 /**
@@ -22,6 +23,17 @@ import type { RemoteMetadata } from '@/types/data';
  *   answer `?allTabs=true` and `?tabs=<id,...>`.
  */
 export type MarkdownTabMode = 'default' | 'all';
+
+function getAdmonitionLabels() {
+  const { t } = getTranslator();
+  return {
+    note: t('admonition.note'),
+    tip: t('admonition.tip'),
+    important: t('admonition.important'),
+    warning: t('admonition.warning'),
+    example: t('admonition.example'),
+  };
+}
 
 const TAB_INFO_PREAMBLE_LINES = [
   'Tab options on this page. Append to the .md URL to filter:',
@@ -100,6 +112,7 @@ export async function renderPageMarkdown(relativePath: string[], mode: MarkdownT
       ? { tabMarkers: true }
       : { defaultTabsOnly: true, tabsetDefaults: resolveTabDefaults(mdxString) }),
     tabInfoComment,
+    admonitionLabels: getAdmonitionLabels(),
   });
 
   // EOL docsets keep their own TOC, so the unified TOC cannot place their pages.

@@ -15,6 +15,7 @@ import type { TabInfoSink } from "./plugins/collect-tab-info.js";
 import { transformProcedure } from "./plugins/transform-procedure.js";
 import { transformAbbr } from "./plugins/transform-abbr.js";
 import { transformAdmonitions } from "./plugins/transform-admonitions.js";
+import type { AdmonitionLabels } from "./plugins/transform-admonitions.js";
 import { transformVersionDirectives } from "./plugins/transform-version-directives.js";
 import { transformDescribe } from "./plugins/transform-describe.js";
 import { transformCollapsible } from "./plugins/transform-collapsible.js";
@@ -48,6 +49,8 @@ interface MdxToMarkdownOptions extends ResolveReferencesOptions {
   /** Route-supplied preamble; when set and the page has tabs, the output is
    *  prefixed with an HTML comment listing available tabs and this preamble. */
   tabInfoComment?: string;
+  /** Localized admonition labels; omitted keys stay English. */
+  admonitionLabels?: AdmonitionLabels;
 }
 
 export async function mdxToMarkdown(
@@ -56,7 +59,7 @@ export async function mdxToMarkdown(
   sourceFilePath?: string,
   options: MdxToMarkdownOptions = {}
 ) {
-  const { tabFilters, defaultTabsOnly, tabsetDefaults, tabMarkers, tabInfoComment, ...referenceOptions } =
+  const { tabFilters, defaultTabsOnly, tabsetDefaults, tabMarkers, tabInfoComment, admonitionLabels, ...referenceOptions } =
     options;
   // Pre-process table rows before parsing
   source = preprocessTableRows()(source);
@@ -89,7 +92,7 @@ export async function mdxToMarkdown(
     .use(transformTabs({ tabFilters, defaultTabsOnly, tabsetDefaults, tabMarkers }))
     .use(transformProcedure)
     .use(transformAbbr)
-    .use(transformAdmonitions)
+    .use(transformAdmonitions, { labels: admonitionLabels })
     .use(transformVersionDirectives)
     .use(transformDescribe)
     .use(transformCollapsible)
