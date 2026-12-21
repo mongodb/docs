@@ -3,6 +3,8 @@ name: drivers-release-notes
 internal: true
 description: Draft MongoDB drivers release notes for a new version by fetching the corresponding release from the driver source code and adding them to the documentation. Use when asked to create release notes or What's New sections for the drivers and frameworks listed in the Workflow section.
 argument-hint: "<driver> <version> e.g. pymongo 4.10.1"
+metadata:
+  labelText: Draft MongoDB drivers release notes from GitHub releases
 ---
 
 ## Workflow
@@ -42,7 +44,7 @@ This skill writes release notes for the following drivers and frameworks: C++, C
 
 | Placeholder | Value |
 |---|---|
-| `{VERSION}` | `$ARGUMENTS` |
+| `{VERSION}` | The version number in `$ARGUMENTS`. |
 | `{FULL_VERSION}` | If `{VERSION}` is a patch version (e.g. X.Y.Z), use the same value. If `{VERSION}` is a major or minor version (e.g. X.Y), append `.0` to the version (e.g. X.Y.0). |
 | `{GITHUB_REPO}` | Driver specific. See the driver reference file. |
 | `{RELEASE_NOTES_FILE}` | Driver specific. See the driver reference file. |
