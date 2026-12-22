@@ -394,6 +394,7 @@ jobs:
             --model claude-sonnet-5-5
             --source-commit "$SOURCE_SHA"
             --target-commit "$TARGET_SHA"
+            --warnings-out "$RUNNER_TEMP/shard/warnings.jsonl"
           )
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           pnpm exec tsx src/cli.ts sync "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/sync.log"
@@ -418,7 +419,7 @@ jobs:
           if [ -f translation-manifest.json ]; then cp translation-manifest.json "$out/manifest.json"; fi
           printf '%s\n' "$LABEL" > "$out/label.txt"
           if [ -f "$RUNNER_TEMP/sync.log" ]; then
-            grep -E '^(translated=|usage:)' "$RUNNER_TEMP/sync.log" > "$out/summary.txt" || true
+            grep -E '^(translated=|usage:|warnings=)' "$RUNNER_TEMP/sync.log" > "$out/summary.txt" || true
             grep '^FAIL ' "$RUNNER_TEMP/sync.log" > "$out/failures.txt" || true
           fi
 
@@ -444,7 +445,7 @@ jobs:
             echo ""
             echo "- Dry run: \`$DRY_RUN\`"
             if [ -f "$log" ]; then
-              grep -E '^(translated=|usage:)' "$log" | sed 's/^/- `/; s/$/`/' || true
+              grep -E '^(translated=|usage:|warnings=)' "$log" | sed 's/^/- `/; s/$/`/' || true
               failed="$(grep -c '^FAIL ' "$log" || true)"
               if [ "${failed:-0}" -gt 0 ]; then
                 echo ""
@@ -572,6 +573,7 @@ jobs:
             --locale "$LOCALE"
             --mode "$MODE"
             --model claude-sonnet-5-5
+            --warnings-out "$RUNNER_TEMP/tocout/warnings.jsonl"
           )
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           pnpm exec tsx src/cli.ts toc "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/toc.log"
@@ -589,7 +591,7 @@ jobs:
           if [ -s "$out/changed.z" ]; then tar --null -T "$out/changed.z" -czf "$out/changes.tar.gz"; fi
           rm -f "$out/changed.z"
           if [ -f "$RUNNER_TEMP/toc.log" ]; then
-            grep -E '^(toc:|usage:)' "$RUNNER_TEMP/toc.log" > "$out/summary.txt" || true
+            grep -E '^(toc:|usage:|warnings=)' "$RUNNER_TEMP/toc.log" > "$out/summary.txt" || true
             grep '^FAIL ' "$RUNNER_TEMP/toc.log" > "$out/failures.txt" || true
           fi
 
@@ -615,7 +617,7 @@ jobs:
             echo ""
             echo "- Mode: \`$MODE\`, dry run: \`$DRY_RUN\`"
             if [ -f "$log" ]; then
-              grep -E '^(toc:|usage:)' "$log" | sed 's/^/- `/; s/$/`/' || true
+              grep -E '^(toc:|usage:|warnings=)' "$log" | sed 's/^/- `/; s/$/`/' || true
               if grep -q '^FAIL ' "$log"; then
                 echo ""
                 echo '```'
@@ -833,6 +835,29 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Every shard and the TOC job wrote its own warnings file outside the
+      # clone, so they are joined here into one file for the whole run. A run
+      # with no warnings adds no file, which keeps "nothing changed" runs from
+      # committing. Warnings are diagnostics, so a failure here is reported as
+      # an annotation and never blocks the commit below.
+      - name: Collect warnings
+        working-directory: platform/tools/translation-sync
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          files=()
+          while IFS= read -r file; do files+=("$file"); done < <(find "$RUNNER_TEMP/shards" "$RUNNER_TEMP/tocout" -name warnings.jsonl 2>/dev/null | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No shard or TOC job uploaded a warnings file"
+            exit 0
+          fi
+          if summary="$(pnpm exec tsx src/cli.ts merge-warnings --target "$RUNNER_TEMP/target" --run-id "$RUN_ID" --files "$(IFS=,; echo "${files[*]}")")"; then
+            printf '%s\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Translation warnings not recorded::merge-warnings failed, so this run's warnings are not in the locale repo. The sync itself is unaffected."
+          fi
 
       - name: Commit and push
         env:

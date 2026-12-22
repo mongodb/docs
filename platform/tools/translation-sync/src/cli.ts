@@ -18,6 +18,7 @@ import { buildStatus, statusMarkdown, type ReportContext } from './status.js';
 import { runSync, type SyncOptions } from './sync.js';
 import { TOC_PATH } from './toc.js';
 import type { FileUsage } from './types.js';
+import { mergeWarnings } from './merge-warnings.js';
 
 export interface ParsedArgs {
   command: string;
@@ -142,6 +143,11 @@ function translationOptions(
   };
 }
 
+function warningsOption(flags: Record<string, string | boolean>): { warningsOut?: string } {
+  const out = optional(flags, 'warnings-out');
+  return out === undefined ? {} : { warningsOut: out };
+}
+
 /** A shard number, written with or without leading zeros (`7` or `007`). */
 export function parseShardIndex(raw: string): number {
   if (!/^\d+$/.test(raw) || Number(raw) < 1) throw new Error(`--shard must be a number from 1; got "${raw}"`);
@@ -166,6 +172,7 @@ export function syncOptions(flags: Record<string, string | boolean>): SyncOption
     sourceCommit: str(flags, 'source-commit', '') || null,
     targetCommit: str(flags, 'target-commit', '') || null,
     dryRun: flags['dry-run'] === true,
+    ...warningsOption(flags),
   };
 
   if (planFile === undefined || shardRaw === undefined) {
@@ -217,8 +224,13 @@ export function tocOptions(flags: Record<string, string | boolean>): TocRunOptio
     locale: str(flags, 'locale', 'es'),
     ...translationOptions(flags),
     dryRun: flags['dry-run'] === true,
+    ...warningsOption(flags),
   };
 }
+
+const logLine = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
 
 /** Reads nothing but the two clones, so it runs on its own, with no backend or API key. */
 export function runStatusCommand(flags: Record<string, string | boolean>): { markdown: string; json: string } {
@@ -272,13 +284,14 @@ export async function main(argv: string[]): Promise<number> {
     if (!options.sourceRoot || !options.targetRoot) {
       throw new Error('--source and --target are required');
     }
-    const summary = await runSync(options);
+    const summary = await runSync(options, { log: logLine });
     process.stdout.write(
       `translated=${summary.translated.length} copied=${summary.copied.length} ` +
         `removed=${summary.removed.length} failed=${summary.failures.length}\n`,
     );
 
     if (summary.usage) process.stdout.write(usageLine(summary.usage));
+    if (summary.warnings) process.stdout.write(`warnings=${summary.warnings}\n`);
 
     for (const failure of summary.failures) {
       process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
@@ -307,7 +320,7 @@ export async function main(argv: string[]): Promise<number> {
     if (!options.sourceRoot || !options.targetRoot) {
       throw new Error('--source and --target are required');
     }
-    const { toc, failures, usage } = await runToc(options);
+    const { toc, failures, usage, warnings } = await runToc(options, { log: logLine });
     if (toc.status === 'synced') {
       process.stdout.write(
         `toc: translated=${toc.translated} reused=${toc.reused} removed=${toc.removed} failed=${toc.failures.length}\n`,
@@ -316,10 +329,28 @@ export async function main(argv: string[]): Promise<number> {
       process.stdout.write(`toc: skipped (the source has no ${TOC_PATH})\n`);
     }
     if (usage) process.stdout.write(usageLine(usage));
+    if (warnings > 0) process.stdout.write(`warnings=${warnings}\n`);
     for (const failure of failures) {
       process.stderr.write(`FAIL ${failure.file}: ${failure.error}\n`);
     }
     return failures.length > 0 ? 1 : 0;
+  }
+  if (command === 'merge-warnings') {
+    const target = str(flags, 'target', '');
+    const runId = str(flags, 'run-id', '');
+    if (!target || !runId) throw new Error('--target and --run-id are required');
+    const files = str(flags, 'files', '')
+      .split(',')
+      .map((file) => file.trim())
+      .filter((file) => file !== '');
+    const result = mergeWarnings({ files, targetRoot: target, runId, now: new Date() });
+    process.stdout.write(result.markdown);
+    process.stderr.write(
+      (result.written === null ? 'warnings: none' : `warnings: ${result.count} written to ${result.written}`) +
+        (result.skipped > 0 ? ` (${result.skipped} unreadable line(s) skipped)` : '') +
+        '\n',
+    );
+    return 0;
   }
   if (command === 'merge-manifest') {
     const target = str(flags, 'target', '');

@@ -10,6 +10,7 @@ import { MANIFEST_FILENAME, emptyManifest, readManifest, sha256File, writeManife
 import { translateReferencesJson } from './references.js';
 import type { FileUsage, ManifestEntry, SyncSummary } from './types.js';
 import { EMPTY_FILE_USAGE, UsageBucket, mergeFileUsage } from './usage.js';
+import { WarningsLog } from './warnings.js';
 
 export interface SyncOptions {
   sourceRoot: string;
@@ -35,11 +36,19 @@ export interface SyncOptions {
    */
   assigned?: { assignment: Assignment; index: number; file?: string };
   dryRun: boolean;
+  /** JSONL file that receives one line per translation warning. */
+  warningsOut?: string;
 }
+
+type Translator =
+  | { kind: 'injected'; fn: TranslateFn }
+  | { kind: 'backend'; backend: TranslationBackend };
 
 export interface SyncDeps {
   translateFn?: TranslateFn;
   now?: () => Date;
+  /** Receives one line per new translation warning. */
+  log?: (line: string) => void;
 }
 
 function isReferencesJson(rel: string): boolean {
@@ -85,8 +94,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
   // injected a translateFn; an injected fn owns its own backend. When we own
   // the backend it is metered so each file's manifest entry and the run
   // summary carry the usage its calls reported.
-  let backend: TranslationBackend | undefined;
-  let translateFn: TranslateFn;
+  const warningsLog = new WarningsLog(options.warningsOut, options.locale, now, deps.log);
   const fileBucket = new UsageBucket();
   const runUsage: FileUsage = { ...EMPTY_FILE_USAGE };
   const recordFileUsage = (): FileUsage => {
@@ -94,24 +102,29 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     fileBucket.totals = { ...EMPTY_FILE_USAGE };
     return totals;
   };
-  if (deps.translateFn) {
-    translateFn = deps.translateFn;
-  } else {
-    const selected = selectBackend(options.model, options.backend);
-    backend = meterBackend(selected, (usage) => fileBucket.add(usage));
-    translateFn = makeTranslateFn(backend, options.locale);
-  }
+  const translator: Translator = deps.translateFn
+    ? { kind: 'injected', fn: deps.translateFn }
+    : {
+        kind: 'backend',
+        backend: meterBackend(selectBackend(options.model, options.backend), (usage) => fileBucket.add(usage)),
+      };
   // Record what actually ran: the backend may come from the model name and the
   // model from the backend's default. With an injected translateFn no backend
   // was built, and the resolver is skipped because it also parses env vars.
   const provider = resolveBackendName(options.model, options.backend);
-  const model = backend ? resolveModel(provider, options.model) : (options.model ?? null);
+  const model = translator.kind === 'backend' ? resolveModel(provider, options.model) : (options.model ?? null);
 
   const translateSource = (rel: string, sourceText: string): Promise<string> => {
-    if (isReferencesJson(rel)) return translateReferencesJson(sourceText, translateFn);
-    return backend
-      ? translateMdxFile(sourceText, backend, options.locale)
-      : translateMdx(sourceText, translateFn);
+    const isReferences = isReferencesJson(rel);
+    if (translator.kind === 'injected') {
+      return isReferences
+        ? translateReferencesJson(sourceText, translator.fn)
+        : translateMdx(sourceText, translator.fn);
+    }
+    const onWarnings = warningsLog.forFile(rel);
+    return isReferences
+      ? translateReferencesJson(sourceText, makeTranslateFn(translator.backend, options.locale, onWarnings))
+      : translateMdxFile(sourceText, translator.backend, options.locale, onWarnings);
   };
 
   const summary: SyncSummary = { translated: [], copied: [], removed: [], failures: [] };
@@ -178,5 +191,6 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
   }
 
   if (runUsage.calls > 0) summary.usage = runUsage;
+  summary.warnings = warningsLog.count;
   return summary;
 }

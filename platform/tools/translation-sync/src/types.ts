@@ -44,4 +44,6 @@ export interface SyncSummary {
   failures: SyncFailure[];
   /** Run-wide usage totals across every translated file. */
   usage?: FileUsage;
+  /** Translations accepted with a protected-term count change. */
+  warnings?: number;
 }

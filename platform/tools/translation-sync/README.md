@@ -162,6 +162,14 @@ protected-term tokens it changed (`PLACEHOLDER_RESTORATION_FAILED`) are sent
 again once, on their own. The file fails only if a key fails that second
 request too. The extra request counts in the file's usage.
 
+## Warnings
+
+A translation that is accepted but worth a look is a warning, not a failure. Today that is a protected term that comes back a different number of times than the English had it: fewer, but at least once (`PLACEHOLDER_COUNT_REDUCED`), or more (`PLACEHOLDER_COUNT_INCREASED`). A translator that rephrases a paragraph does this, and the text is still correct. A term that is dropped entirely, or a token that was never sent, still fails the file.
+
+With `--warnings-out <file>`, `sync` and `toc` append one JSON line per warning to that file as they go (`at`, `locale`, `provider`, `model`, `file`, `key`, `direction`, `code`, `term`, `expected`, `found`, `source`, `translated`). No file is created when there are none. The run also prints one line per warning as it happens, for example `WARN content-mdx/manual/a.mdx k1: "oplog" 3/2 (increased)` (found/expected), and `warnings=<n>` at the end when there are some. These lines are in the step log even on a dry run, which discards the file.
+
+In the workflow, each shard and the TOC job write their file outside the clone, and the publish job joins them with `merge-warnings` into `warnings/<UTC timestamp>-<run id>.jsonl` in the locale repo (for example `warnings/20261217T153045Z-49837810975.jsonl`), commits it with the sync, and adds a table of the first 100 to the job summary. A run with no warnings adds no file.
+
 ## Commands
 
 Run every command from this directory.
@@ -191,6 +199,15 @@ Flags:
 | `--plan` | No | — | An assignment file made by `plan`. Needs `--shard`. The run works on that shard's files instead of planning from `--scope`. |
 | `--shard` | With `--plan` | — | Which shard of the assignment to run, counting from 1 (`7` and `007` are the same). |
 | `--dry-run` | No | off | Plan and report without writing files or the manifest. |
+| `--warnings-out` | No | — | JSONL file to append translation warnings to. `toc` takes it too. |
+
+### merge-warnings
+
+```
+pnpm exec tsx src/cli.ts merge-warnings --target /tmp/target --run-id 49837810975 --files a/warnings.jsonl,b/warnings.jsonl
+```
+
+Joins the files into `<target>/warnings/<UTC timestamp>-<run id>.jsonl` and prints a Markdown table of the warnings to stdout. Missing files are skipped, and nothing is written when there are no warnings.
 
 With `--plan`, the assignment already holds the files, so `--scope`, `--exclude`, `--english-only` and `--mode` are errors. The run stops, without touching anything, if the assignment is for another locale, if `--source-commit` or `--target-commit` differ from the commits the plan was made from, or if the source clone lacks a file the plan names.
 

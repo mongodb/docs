@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StubBackend, type TranslationBackend, type Usage } from '@mongodb-docs/translation-service';
 import { RebuildError } from 'translation-mdx-adapter';
+import { makeTocTranslateFn } from './toc.js';
 import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
 
 const MDX = `---
@@ -102,6 +103,57 @@ describe('translateMdxFile', () => {
 
     expect(calls).toBe(3);
     expect(out).toBe(INLINE_MARKUP);
+  });
+});
+
+describe('translation warnings', () => {
+  const repeating = (times: number): TranslationBackend => ({
+    name: 'repeating',
+    async translateBatch(batch) {
+      return {
+        items: batch.items.map((item) => ({
+          key: item.key,
+          status: 'ok' as const,
+          text: Array(times).fill('__PROT1__').join(' y '),
+        })),
+        meta: { provider: 'repeating', model: 'repeating-1' },
+      };
+    },
+  });
+
+  it('accepts a protected term used more often than the source and reports it', async () => {
+    const seen: unknown[] = [];
+    const fn = makeTranslateFn(repeating(3), 'es', (warnings, meta) => seen.push({ warnings, meta }));
+    const out = await fn({ a: 'Atlas and Atlas' }, ['Atlas']);
+    expect(out).toEqual({ a: 'Atlas y Atlas y Atlas' });
+    expect(seen).toMatchObject([
+      {
+        warnings: { a: [{ code: 'PLACEHOLDER_COUNT_INCREASED', term: 'Atlas', expected: 2, found: 3 }] },
+        meta: { provider: 'repeating' },
+      },
+    ]);
+  });
+
+  it('accepts a protected term used less often than the source and reports it', async () => {
+    const seen: unknown[] = [];
+    const fn = makeTranslateFn(repeating(1), 'es', (warnings) => seen.push(warnings));
+    await fn({ a: 'Atlas and Atlas' }, ['Atlas']);
+    expect(seen).toMatchObject([{ a: [{ code: 'PLACEHOLDER_COUNT_REDUCED', expected: 2, found: 1 }] }]);
+  });
+
+  it('still fails a key whose protected term is dropped entirely, and reports nothing', async () => {
+    const seen: unknown[] = [];
+    const fn = makeTranslateFn(repeating(0), 'es', (warnings) => seen.push(warnings));
+    await expect(fn({ a: 'Atlas and Atlas' }, ['Atlas'])).rejects.toThrow(/failed/);
+    expect(seen).toEqual([]);
+  });
+
+  it('reports warnings for table-of-contents strings too', async () => {
+    const seen: unknown[] = [];
+    const fn = makeTocTranslateFn(repeating(3), 'es', (warnings) => seen.push(warnings));
+    const res = await fn({ a: 'Atlas and Atlas' }, ['Atlas']);
+    expect(res.errors).toEqual({});
+    expect(seen).toMatchObject([{ a: [{ code: 'PLACEHOLDER_COUNT_INCREASED' }] }]);
   });
 });
 

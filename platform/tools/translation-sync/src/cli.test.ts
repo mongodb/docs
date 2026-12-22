@@ -121,6 +121,24 @@ describe('parseExclude', () => {
   });
 });
 
+describe('--warnings-out', () => {
+  const base = { source: '/s', target: '/t' };
+
+  it('is passed through to the sync and toc options', () => {
+    expect(
+      syncOptions({ ...base, 'warnings-out': '/w.jsonl' }).warningsOut,
+    ).toBe('/w.jsonl');
+    expect(
+      tocOptions({ ...base, 'warnings-out': '/w.jsonl' }).warningsOut,
+    ).toBe('/w.jsonl');
+  });
+
+  it('is absent by default', () => {
+    expect(syncOptions(base)).not.toHaveProperty('warningsOut');
+    expect(tocOptions(base)).not.toHaveProperty('warningsOut');
+  });
+});
+
 describe('parseEnglishOnly', () => {
   it('splits a comma-separated list and rejects a path', () => {
     expect(parseEnglishOnly('upcoming, drafts ,upcoming')).toEqual(['upcoming', 'drafts']);

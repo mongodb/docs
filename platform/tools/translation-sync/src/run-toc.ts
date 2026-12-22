@@ -4,6 +4,7 @@ import { meterBackend } from './batch.js';
 import { TOC_PATH, makeTocTranslateFn, syncToc, type TocSummary, type TocTranslateFn } from './toc.js';
 import type { FileUsage, SyncFailure } from './types.js';
 import { UsageBucket } from './usage.js';
+import { WarningsLog } from './warnings.js';
 
 export interface TocRunOptions {
   sourceRoot: string;
@@ -13,16 +14,19 @@ export interface TocRunOptions {
   backend?: BackendName;
   model?: string;
   dryRun: boolean;
+  warningsOut?: string;
 }
 
 export interface TocRunDeps {
   tocTranslateFn?: TocTranslateFn;
+  log?: (line: string) => void;
 }
 
 export interface TocRunSummary {
   toc: TocSummary;
   failures: SyncFailure[];
   usage?: FileUsage;
+  warnings: number;
 }
 
 /**
@@ -34,11 +38,13 @@ export interface TocRunSummary {
  */
 export async function runToc(options: TocRunOptions, deps: TocRunDeps = {}): Promise<TocRunSummary> {
   const bucket = new UsageBucket();
+  const warningsLog = new WarningsLog(options.warningsOut, options.locale, undefined, deps.log);
   const translateFn =
     deps.tocTranslateFn ??
     makeTocTranslateFn(
       meterBackend(selectBackend(options.model, options.backend), (usage) => bucket.add(usage)),
       options.locale,
+      warningsLog.forFile(TOC_PATH),
     );
 
   const failures: SyncFailure[] = [];
@@ -65,5 +71,5 @@ export async function runToc(options: TocRunOptions, deps: TocRunDeps = {}): Pro
     failures.push({ file: TOC_PATH, error: error instanceof Error ? error.message : String(error) });
   }
 
-  return { toc, failures, ...(bucket.totals.calls > 0 ? { usage: bucket.totals } : {}) };
+  return { toc, failures, warnings: warningsLog.count, ...(bucket.totals.calls > 0 ? { usage: bucket.totals } : {}) };
 }

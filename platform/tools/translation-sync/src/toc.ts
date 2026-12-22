@@ -4,6 +4,7 @@ import type { TranslationBackend } from '@mongodb-docs/translation-service';
 import type { TranslateFn } from 'translation-mdx-adapter';
 import { requestTranslation } from './batch.js';
 import { identifierTerms, isIdentifierLabel } from './toc-identifiers.js';
+import type { WarningsHandler } from './warnings.js';
 
 export const TOC_PATH = 'table-of-contents/toc.json';
 export const TOC_MEMORY_PATH = 'table-of-contents/toc-strings.json';
@@ -50,11 +51,16 @@ export interface TocSummary {
   failures: TocFailure[];
 }
 
-export function makeTocTranslateFn(backend: TranslationBackend, targetLocale: string): TocTranslateFn {
+export function makeTocTranslateFn(
+  backend: TranslationBackend,
+  targetLocale: string,
+  onWarnings?: WarningsHandler,
+): TocTranslateFn {
   return async (payload, nonTranslatableTerms) => {
     const res = await requestTranslation(backend, targetLocale, payload, nonTranslatableTerms);
     const errors: Record<string, string> = {};
     for (const [key, error] of Object.entries(res.errors)) errors[key] = `${error.code}: ${error.message}`;
+    if (res.warnings !== undefined) onWarnings?.(res.warnings, res.meta);
     return { translations: res.translations, errors };
   };
 }

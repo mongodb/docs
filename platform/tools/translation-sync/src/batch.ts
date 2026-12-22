@@ -8,6 +8,7 @@ import {
   type TranslationErrorCode,
   type Usage,
 } from '@mongodb-docs/translation-service';
+import type { WarningsHandler } from './warnings.js';
 
 export function requestTranslation(
   backend: TranslationBackend,
@@ -54,16 +55,22 @@ const RETRYABLE_CODES: ReadonlySet<TranslationErrorCode> = new Set([
   'PLACEHOLDER_RESTORATION_FAILED',
 ]);
 
-export function makeTranslateFn(backend: TranslationBackend, targetLocale: string): TranslateFn {
+export function makeTranslateFn(
+  backend: TranslationBackend,
+  targetLocale: string,
+  onWarnings?: WarningsHandler,
+): TranslateFn {
   return async (payload, nonTranslatableTerms) => {
     const res = await requestTranslation(backend, targetLocale, payload, nonTranslatableTerms);
     const translations = { ...res.translations };
     const errors = { ...res.errors };
+    const responses = [res];
 
     const retryKeys = Object.keys(errors).filter((key) => RETRYABLE_CODES.has(errors[key]!.code));
     if (retryKeys.length > 0) {
       const retryPayload = Object.fromEntries(retryKeys.map((key) => [key, payload[key]!]));
       const retry = await requestTranslation(backend, targetLocale, retryPayload, nonTranslatableTerms);
+      responses.push(retry);
       for (const key of retryKeys) {
         const error = retry.errors[key];
         if (error) {
@@ -89,6 +96,11 @@ export function makeTranslateFn(backend: TranslationBackend, targetLocale: strin
       }
       throw new Error(message);
     }
+    // A key that was retried has no warnings in the first response, so the
+    // two responses never report the same key.
+    for (const response of responses) {
+      if (response.warnings !== undefined) onWarnings?.(response.warnings, response.meta);
+    }
     return translations;
   };
 }
@@ -97,6 +109,7 @@ export async function translateMdxFile(
   mdx: string,
   backend: TranslationBackend,
   targetLocale: string,
+  onWarnings?: WarningsHandler,
 ): Promise<string> {
-  return translateMdx(mdx, makeTranslateFn(backend, targetLocale));
+  return translateMdx(mdx, makeTranslateFn(backend, targetLocale, onWarnings));
 }
