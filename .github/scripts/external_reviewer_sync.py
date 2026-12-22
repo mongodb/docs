@@ -33,6 +33,10 @@ class SyncError(RuntimeError):
     """A safe-to-report failure that should prevent a Jira write."""
 
 
+class NoIssueKeyError(SyncError):
+    """The PR has no DOCSP key, so it is not ours to sync. Not a failure."""
+
+
 def normalize_name(value: str | None) -> str:
     """Normalize names for strict equality matching, not fuzzy matching."""
     return " ".join((value or "").split()).casefold()
@@ -57,7 +61,7 @@ def jira_key_from_pr(title: str, branch: str) -> str:
         return title_keys[0]
     if branch_keys:
         return branch_keys[0]
-    raise SyncError("No DOCSP-12345 key found in PR title or branch; skipping Jira sync.")
+    raise NoIssueKeyError("No DOCSP-12345 key found in PR title or branch; skipping Jira sync.")
 
 
 def parse_jira_datetime(value: str) -> dt.datetime:
@@ -552,6 +556,10 @@ def main() -> int:
                     raise SyncError("GITHUB_EVENT_PATH or --pr-number is required for sync.")
                 event = json.loads(Path(args.event_file).read_text(encoding="utf-8"))
             sync(event, dry_run=args.dry_run, manual_test=args.manual_test)
+        return 0
+    except NoIssueKeyError as exc:
+        print(f"::notice::{exc}")
+        append_summary(f"### External Reviewer sync skipped\n\n{exc}")
         return 0
     except (SyncError, KeyError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"::error::{exc}", file=sys.stderr)

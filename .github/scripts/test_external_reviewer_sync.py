@@ -19,8 +19,8 @@ class IdentityHelpersTest(unittest.TestCase):
             syncer.jira_key_from_pr("DOCSP-81234", "DOCSP-81235-branch")
         with self.assertRaises(syncer.SyncError):
             syncer.jira_key_from_pr("DOCSP-81234 / DOCSP-81235", "feature/test")
-        with self.assertRaises(syncer.SyncError):
-            syncer.jira_key_from_pr("No ticket", "feature/test")
+        with self.assertRaises(syncer.NoIssueKeyError):
+            syncer.jira_key_from_pr("DOP-123 fix", "dop-123-fix")
 
     def test_exact_user_match_requires_one_active_company_account(self):
         users = [
