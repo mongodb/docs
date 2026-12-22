@@ -648,7 +648,7 @@ describe('Admonition labels', () => {
       readFileSync(
         join(
           __dirname,
-          '../../../docs-site/src/internationalization',
+          '../../../packages/i18n/src',
           `platform-strings.${locale}.json`
         ),
         'utf-8'
