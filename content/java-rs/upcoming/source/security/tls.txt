@@ -1,8 +1,8 @@
 .. _javars-tls:
 
-=======
-TLS/SSL
-=======
+========================================
+Enable and Configure TLS/SSL Connections
+========================================
 
 .. facet::
    :name: genre
@@ -168,13 +168,130 @@ If your application needs to disable hostname verification, you must
 explicitly indicate this in ``MongoClientSettings``:
 
 .. code-block:: java
-   
+
    MongoClientSettings settings = MongoClientSettings.builder()
        .applyToSslSettings(builder -> {
                builder.enabled(true);
                builder.invalidHostNameAllowed(true);
            })
        .build();
+
+.. _java-rs-tls-pqc:
+
+Post-Quantum Cryptography and TLS
+---------------------------------
+
+.. sharedinclude:: dbx/pqc-tls-intro.rst
+
+{+driver-short+} Requirements
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Support for the X25519MLKEM768 group depends on your TLS provider. Most
+JDKs use the SunJSSE provider by default, but your JDK or app might be
+configured to use a different provider. To use a different provider,
+configure a custom ``javax.net.ssl.SSLContext`` or a custom
+``io.netty.handler.ssl.SslContext``. If your provider meets the
+requirements in this section, it offers X25519MLKEM768 by default
+during the TLS 1.3 handshake.
+
+SunJSSE
+```````
+
+The following OpenJDK JDK and Oracle JDK versions support the
+X25519MLKEM768 group:
+
+- 27 or later
+- 25.0.5 or later
+- 21.0.14 or later
+- OpenJDK JDK 17.0.23 or later
+- Oracle JDK 17.0.22 or later
+
+Other JDK distributions might include X25519MLKEM768 in different
+versions.
+
+To determine the JDK version in your current shell, run the following
+command:
+
+.. literalinclude:: /includes/pqc/check-jdk-version.sh
+   :language: sh
+   :category: usage example
+
+No additional configuration is required beyond enabling TLS. If your
+JDK uses SunJSSE by default, the driver uses SunJSSE for both MongoDB
+and KMS connections.
+
+BCJSSE
+``````
+
+To use BCJSSE with the X25519MLKEM768 group, use {+driver-short+} 4.4.0
+or later and Bouncy Castle Java 1.87 or later. You can configure BCJSSE
+for MongoDB and KMS connections.
+
+You can use one of the following commands to find your project's driver
+and Bouncy Castle dependency versions. Select the tab that corresponds
+to your build tool.
+
+.. tabs::
+
+   .. tab:: Maven
+      :tabid: bcjsse-dependencies-maven
+
+      .. literalinclude:: /includes/pqc/check-dependencies-maven-bcjsse.sh
+         :language: sh
+         :category: usage example
+
+   .. tab:: Gradle
+      :tabid: bcjsse-dependencies-gradle
+
+      .. literalinclude:: /includes/pqc/check-dependencies-gradle.sh
+         :language: sh
+         :category: usage example
+
+After you add the ``org.bouncycastle:bctls-jdk18on`` dependency, which
+supports Java 8 and later, configure a custom
+``javax.net.ssl.SSLContext``. The following example sets the context
+for MongoDB connections. It also sets the context for KMS connections,
+which the driver configures separately through the
+``kmsProviderSslContextMap`` setting. If your app doesn't use
+:ref:`In-Use Encryption <javars-encrypt>`, omit the
+``autoEncryptionSettings`` call.
+
+.. literalinclude:: /includes/pqc/bcjsse.java
+   :language: java
+   :category: snippet
+   :copyable: false
+
+If your app uses explicit encryption, pass the same map to the
+``kmsProviderSslContextMap`` setting in ``ClientEncryptionSettings``.
+
+OpenSSL through Netty
+`````````````````````
+
+OpenSSL 3.5 and later support the X25519MLKEM768 group. To use OpenSSL,
+use {+driver-short+} 4.11.0 or later, add a Netty tcnative dependency to
+your project, and configure an ``io.netty.handler.ssl.SslContext``, as
+shown in the following example:
+
+.. literalinclude:: /includes/pqc/openssl.java
+   :language: java
+   :category: snippet
+   :copyable: false
+
+Netty tcnative connects your app to a native OpenSSL library. The
+``io.netty:netty-tcnative`` artifact uses the OpenSSL library installed
+on your system, so your system must have OpenSSL 3.5 or later. Other
+artifacts, such as ``io.netty:netty-tcnative-boringssl-static``, bundle
+their own library. Version 2.0.65.Final of this artifact bundles
+BoringSSL, a fork of OpenSSL that supports the X25519MLKEM768 group.
+When you use an artifact that bundles its own library, the
+OpenSSL version installed on your system does not affect
+X25519MLKEM768 support.
+
+.. note:: Netty and KMS
+
+   The driver uses OpenSSL through Netty only for MongoDB connections.
+   To use the X25519MLKEM768 group for KMS connections, configure your
+   KMS provider SSL contexts with SunJSSE or BCJSSE.
 
 Common TLS/SSL Configuration Tasks
 ----------------------------------

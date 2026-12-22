@@ -1,0 +1,1 @@
+grep '^go ' go.mod

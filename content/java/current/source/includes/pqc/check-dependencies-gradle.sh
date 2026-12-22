@@ -1,0 +1,1 @@
+gradle dependencies --configuration runtimeClasspath

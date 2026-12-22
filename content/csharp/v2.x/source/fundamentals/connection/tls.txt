@@ -206,7 +206,7 @@ Windows, macOS, and Linux:
 - :wikipedia:`Online Certificate Status Protocol (OCSP) <Online_Certificate_Status_Protocol>`,
   a common mechanism for checking revocation 
 - :wikipedia:`OCSP stapling <OCSP_stapling>`, a mechanism in which the server 
-  includes a time-stamped OCSP response to the client along with the certificate
+  includes a time-stamped OCSP response to the client with the certificate
 - :wikipedia:`Certificate revocation lists (CRLs), <Certificate_revocation_list>`,
   an alternative to OCSP
 
@@ -233,6 +233,112 @@ Linux
 `````
 
 On Linux, the {+driver-short+} supports OCSP, OCSP stapling, and CRLs without OCSP.
+
+.. _csharp-tls-pqc:
+
+Post-Quantum Cryptography and TLS
+---------------------------------
+
+.. sharedinclude:: dbx/pqc-tls-intro.rst
+
+.NET/C# Driver Requirements
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+{+driver-short+} 2.24 and later use TLS 1.3 by default, but your
+operating system's TLS stack must also support the X25519MLKEM768
+group. To determine whether your environment supports the group,
+select the tab that corresponds to your operating system:
+
+.. tabs::
+
+   .. tab:: Windows
+      :tabid: windows
+
+      PQC requires Windows 11 24H2 or 25H2, or Windows Server 2025. You
+      must enable the ``X25519_MLKEM768`` curve by running the
+      following shell command as an administrator:
+
+      .. literalinclude:: /includes/fundamentals/code-examples/connection/PqcEnableTlsEccCurve.ps1
+         :language: powershell
+         :category: snippet
+
+      To learn more, see the `Windows TLS 1.3 and Post Quantum Crypto
+      FAQ
+      <https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389>`__.
+
+   .. tab:: Linux
+      :tabid: linux
+
+      PQC requires OpenSSL 3.5 or later. To check your OpenSSL version,
+      run the following shell command:
+
+      .. io-code-block::
+         :copyable: true
+
+         .. input:: /includes/fundamentals/code-examples/connection/PqcCheckOpensslVersion.sh
+            :language: sh
+            :category: usage example
+
+         .. output::
+            :language: console
+            :visible: false
+
+            OpenSSL 3.5.8 1 Dec 2026
+
+      If your system uses an earlier version of OpenSSL, upgrade it
+      by using your package manager or by following the :github:`OpenSSL
+      installation instructions
+      <openssl/openssl/blob/master/INSTALL.md>`.
+
+   .. tab:: macOS
+      :tabid: macos
+
+      PQC requires macOS 26 or later and .NET 10 or later. By default,
+      .NET on macOS uses the SecureTransport backend, which supports
+      only TLS 1.2. To use TLS 1.3, complete the following steps:
+
+      .. procedure::
+         :style: connected
+
+         .. step:: Switch to the Network.framework backend
+
+            You can switch your app's TLS backend to Network.framework
+            by adding the following line to your app's startup code.
+            This line must run before your app makes its first TLS
+            connection:
+
+            .. literalinclude:: /includes/fundamentals/code-examples/connection/PqcTlsNetworkFramework.cs
+               :language: csharp
+               :category: snippet
+               :start-after: // start network framework backend
+               :end-before: // end network framework backend
+
+            Instead of adding the preceding code to your app, you
+            can set the following environment variable:
+
+            .. literalinclude:: /includes/fundamentals/code-examples/connection/PqcNetworkFrameworkEnv.sh
+               :language: sh
+               :category: snippet
+
+         .. step:: Set the enabled SSL protocols
+
+            .NET 10 uses the Network.framework backend only when
+            the enabled SSL protocols are ``SslProtocols.None``,
+            ``SslProtocols.Tls13``, or ``SslProtocols.Tls12 |
+            SslProtocols.Tls13``. If you specify ``SslProtocols.None``, macOS chooses the
+            best protocol and uses TLS 1.3 by default.
+
+            The following example shows how to set the enabled SSL
+            protocols to TLS 1.2 or TLS 1.3:
+
+            .. literalinclude:: /includes/fundamentals/code-examples/connection/PqcTlsSslProtocols.cs
+               :language: csharp
+               :start-after: // start enabled ssl protocols
+               :end-before: // end enabled ssl protocols
+               :emphasize-lines: 2,3
+
+      To learn how to install .NET, see the `.NET 10 download page
+      <https://dotnet.microsoft.com/download/dotnet/10.0>`__.
 
 API Documentation
 -----------------

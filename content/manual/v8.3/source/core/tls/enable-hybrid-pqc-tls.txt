@@ -1,0 +1,210 @@
+.. _tls-enable-hybrid-pqc:
+
+==================================================
+Enable Hybrid Post-Quantum Key Exchange in MongoDB
+==================================================
+
+.. meta::
+   :description: Enable hybrid post-quantum key exchange on self-managed MongoDB deployments so that clients can negotiate X25519MLKEM768 over TLS 1.3.
+
+.. contents:: On This Page
+   :local:
+   :backlinks: none
+   :depth: 1
+   :class: singlecol
+
+Enable hybrid post-quantum key exchange so your deployment can
+negotiate the ``X25519MLKEM768`` group with clients that support it.
+
+.. include:: /includes/tls/note-self-managed-only.rst
+
+About This Task
+---------------
+
+The following procedure sets the system crypto policy on each host to
+``DEFAULT:PQ``. With this policy, the hybrid ``X25519MLKEM768`` group becomes
+available, but isn't required. 
+
+A connection continues to use a classical key exchange in the following cases:
+
+- The client or peer doesn't support the group.
+- The ``mongod`` or ``mongos`` process started before you changed the
+  crypto policy. Restart the process to apply the new policy.
+
+Hybrid key exchange increases the size of |tls| handshake
+messages. Some proxies and firewalls can drop connections that
+contain larger handshake messages. Before you enable hybrid key
+exchange in production, test connections through your full network
+path, including any proxies, firewalls, and load balancers.
+
+Limitations
+~~~~~~~~~~~
+  
+- ``mongod`` and ``mongos`` follow the system crypto policy. MongoDB
+  does not have a server option for key exchange groups. To override the
+  system policy for an individual process, set the ``OPENSSL_CONF``
+  environment variable to a configuration file that defines the
+  ``Groups`` setting. OpenSSL reads this file when the process
+  starts.
+
+- ``mongod`` and ``mongos`` don't report the key exchange group that a
+  connection negotiates.
+
+Before You Begin
+----------------
+
+Verify that you have the following resources before you start:
+
+- A self-managed deployment that runs any supported MongoDB Community
+  or Enterprise version on Linux, with |tls| 1.3. To configure TLS,
+  see :ref:`configure-server-tls-tutorial`.
+
+- OpenSSL 3.5 or later with the ``openssl`` package on each host.
+
+- The ``crypto-policies-scripts`` package on each host. This package
+  provides the ``update-crypto-policies`` command that the steps use.
+
+.. important::
+
+   The steps in this procedure use Amazon Linux 2023. You can
+   configure the server for hybrid key exchange on other Linux
+   distributions, but the configuration method differs. Consult
+   your system documentation. Configuring OpenSSL 3.5 or later
+   doesn't guarantee that every component on the host that uses
+   |tls| is post-quantum ready. For example, some distributions
+   build OpenLDAP on GnuTLS, which doesn't support post-quantum
+   algorithms.
+
+For language-specific requirements, refer to your
+:driver:`driver documentation </>`.
+
+Steps
+-----
+
+.. procedure::
+   :style: normal
+
+   .. step:: Verify the OpenSSL version.
+
+      On each host, run the following command:
+
+      .. code-block:: sh
+
+         openssl version
+
+      The output must show OpenSSL 3.5 or later.
+
+   .. step:: Confirm that the post-quantum policy module exists.
+
+      On each host, run the following command:
+
+      .. code-block:: sh
+
+         test -f /usr/share/crypto-policies/policies/modules/PQ.pmod && echo "PQ policy module found" || echo "PQ policy module not found"
+
+      The command prints ``PQ policy module found`` if the policy module
+      exists on the host.
+
+   .. step:: Confirm that OpenSSL supports the ML-KEM groups.
+
+      On each host, run the following command:
+
+      .. code-block:: sh
+
+         openssl list -tls-groups | grep -i mlkem
+
+      The output lists the ML-KEM groups that your OpenSSL version
+      supports. This output doesn't depend on the system crypto
+      policy.
+
+   .. step:: Set the system crypto policy.
+
+      On each host, run the following commands to set the crypto
+      policy to ``DEFAULT:PQ`` and display the active policy:
+
+      .. code-block:: sh
+
+         sudo update-crypto-policies --no-reload --set DEFAULT:PQ
+         update-crypto-policies --show
+
+      The second command prints ``DEFAULT:PQ``.
+
+      This command changes the cryptographic settings for every
+      program on the host that follows the system crypto policy, not
+      only ``mongod`` and ``mongos``.
+
+      To confirm that OpenSSL uses the new policy, run the following
+      command:
+
+      .. code-block:: sh
+         
+         grep Groups /etc/crypto-policies/back-ends/opensslcnf.config
+
+      The ``Groups`` line includes ``X25519MLKEM768``.
+
+   .. step:: Restart your deployment.
+
+      The new policy applies when a process starts. To restart without
+      downtime, restart the ``mongod`` nodes in a rolling fashion.
+
+      On each host, starting with the secondary nodes and finishing with
+      the primary node, run the following command:
+
+      .. code-block:: sh
+
+         sudo systemctl restart mongod
+
+      To verify the restart, connect to your deployment with
+      {+mongosh+} and run :method:`rs.status()` for a replica set or
+      :method:`sh.status()` for a sharded cluster. Confirm that all
+      nodes are up and connected to the primary.
+
+      Restart your ``mongos`` instances in a rolling fashion.
+
+   .. step:: Verify the negotiated key exchange group.
+
+      ``mongod`` and ``mongos`` don't report the key exchange group that
+      a connection negotiates. To verify the group, connect to a
+      ``mongod`` or ``mongos`` process with ``openssl s_client`` from a
+      host that runs OpenSSL 3.5 or later:
+
+      .. code-block:: sh
+
+         openssl s_client -connect <hostname>:<port> -groups X25519MLKEM768 -CAfile <ca-file>
+
+      The output includes the following line:
+
+      .. code-block:: none
+
+         Negotiated TLS1.3 group: X25519MLKEM768
+
+      If the process doesn't offer the ``X25519MLKEM768`` group, the
+      handshake fails.
+
+Roll Back to Classical Key Exchange
+-----------------------------------
+
+To stop using hybrid key exchange, set the crypto policy back to
+``DEFAULT`` on each host:
+
+.. code-block:: sh
+
+   sudo update-crypto-policies --no-reload --set DEFAULT
+
+After you set the crypto policy back to ``DEFAULT``, restart your
+deployment in a rolling fashion. The change applies when each process
+restarts.
+
+After the rollback, connections use a classical key exchange group
+such as ``X25519``. The rollback does not affect processes with a
+per-process OpenSSL configuration that enables hybrid key exchange.
+That process continues to use hybrid key exchange.
+
+Learn More
+----------
+
+- :ref:`manual-hybrid-pqc`
+
+- :ref:`tls-plan-deployment`
+
+- :ref:`configure-server-tls-tutorial`

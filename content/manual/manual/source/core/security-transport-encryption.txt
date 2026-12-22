@@ -169,6 +169,55 @@ parameter, as in the following example:
 
    mongod --setParameter opensslCipherConfig='HIGH:!EXPORT:!aNULL:!DHE:!kDHE@STRENGTH'
 
+.. _manual-hybrid-pqc:
+
+Hybrid Post-Quantum Key Exchange
+--------------------------------
+
+In a harvest-now-decrypt-later (HNDL) attack, an attacker records encrypted
+traffic with the intention of using a quantum computer to decrypt it.
+In-transit data protected with only traditional cryptography is vulnerable to
+these attacks. 
+
+Defending against HNDL attacks requires post-quantum cryptography
+(PQC), cryptographic algorithms designed to resist attacks from
+quantum computers. TLS 1.3 supports the hybrid
+`X25519MLKEM768 <https://www.rfc-editor.org/info/rfc10024/>`__ group,
+which combines the classical :wikipedia:`X25519 <Curve25519>` exchange
+with the post-quantum :wikipedia:`ML-KEM-768 <ML-KEM>`
+(Module-Lattice-Based Key-Encapsulation Mechanism). This ensures that even 
+if a quantum computer becomes capable of breaking traditional cryptography,
+the post-quantum component of the key exchange can protect the 
+confidentiality of the session keys. 
+
+To learn how to enable hybrid PQC key exchange in MongoDB, see 
+:ref:`tls-enable-hybrid-pqc`.
+
+MongoDB recommends enabling the group as soon as your environment supports
+it. Support varies by platform, driver, runtime, cryptographic
+library, and OS. For language-specific guidance, refer to your
+:driver:`driver documentation </>`.
+
+.. important::
+   
+   The X25519MLKEM768 group changes only how the connection's encryption
+   keys are established. The group doesn't replace certificates, provide
+   post-quantum authentication, encrypt data at rest, or protect traffic
+   recorded before you enabled the group.
+
+If you :ref:`encrypt data at rest <security-encryption-at-rest>`, you 
+don't need to make any changes at-rest for post-quantum security. The
+`National Institute of Standards and Technology (NIST)
+<https://csrc.nist.gov/pubs/ir/8547/final>`__ doesn't expect to
+transition away from symmetric cryptography standards, such as the
+Advanced Encryption Standard (AES), as a part of post-quantum
+migration. The following MongoDB features use the AES-256 symmetric
+cipher:
+
+- The :ref:`encrypted-storage-engine`, available in MongoDB Enterprise only
+- :ref:`manual-csfle-feature`
+- :ref:`qe-manual-feature-qe`
+
 .. |binary| replace:: MongoDB
 
 Certificates
@@ -239,3 +288,4 @@ For an example, see :doc:`/tutorial/configure-fips`.
    Generate Certificates </core/tls/certificate-tutorial>
    Connect Server </core/tls/configure-server-tls-tutorial>
    Connect Client </core/tls/configure-client-tls-tutorial>
+   Enable Hybrid PQC </core/tls/enable-hybrid-pqc-tls>

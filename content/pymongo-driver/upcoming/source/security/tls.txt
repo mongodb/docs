@@ -236,6 +236,82 @@ To disable only hostname verification, set the ``tlsAllowInvalidHostnames`` opti
    vulnerable to expired certificates and to foreign processes posing
    as valid client instances.
 
+.. _pymongo-tls-pqc:
+
+Post-Quantum Cryptography and TLS
+---------------------------------
+
+.. sharedinclude:: dbx/pqc-tls-intro.rst
+
+{+driver-short+} Requirements
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Using the X25519MLKEM768 group does not require changes to your
+{+driver-short+} code or configuration. {+driver-short+} can use the
+hybrid key exchange when the OpenSSL library that your TLS connection
+uses is version 3.5 or later.
+
+{+driver-short+} supports two TLS backends, and your backend
+determines which OpenSSL library your connection uses:
+
+- The Python ``ssl`` module. Asynchronous clients always use this
+  backend. Synchronous clients use it by default.
+- PyOpenSSL, which uses the ``cryptography`` package. Synchronous
+  clients use this backend instead of ``ssl`` if it is
+  installed.
+
+The following table shows what OpenSSL library each backend uses
+depending on the environment:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 20 55
+
+   * - Environment
+     - Backend
+     - OpenSSL Source
+
+   * - CPython on Linux
+     - ``ssl``
+     - System OpenSSL.
+
+   * - CPython on macOS and Windows
+     - ``ssl``
+     - The python.org installers bundle OpenSSL 3.5 starting with
+       CPython 3.13.16, 3.14.6, and 3.15.0. CPython 3.12 and earlier
+       don't bundle OpenSSL 3.5.
+
+   * - PyPy
+     - ``ssl``
+     - The OpenSSL that PyPy bundles. PyPy 8.0.1 is the first version
+       that bundles OpenSSL 3.5 or later.
+
+   * - ``cryptography`` wheels
+     - PyOpenSSL
+     - Wheels bundle OpenSSL 3.5.x in versions 45.0.1 through 46.0.7,
+       and OpenSSL 4.x in versions 47.0.0 and later.
+
+   * - ``cryptography`` source builds and distribution packages
+     - PyOpenSSL
+     - System OpenSSL.
+
+{+driver-short+} 4.19 and later doesn't support PyPy.
+{+driver-short+} 4.18 and later requires ``cryptography>=47`` when you
+install ``pymongo[ocsp]``.
+
+To check which OpenSSL version your TLS backend uses, run the command
+for your backend:
+
+.. code-block:: sh
+
+   # ssl module
+   python -c "import ssl; print(ssl.OPENSSL_VERSION)"
+
+   # PyOpenSSL
+   python -c "from OpenSSL import SSL; print(SSL.SSLeay_version(SSL.SSLEAY_VERSION))"
+
+If your OpenSSL version is earlier than 3.5, upgrade to OpenSSL 3.5 or later.
+
 .. _pymongo-troubleshoot-tls:
 
 Troubleshooting

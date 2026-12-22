@@ -98,6 +98,107 @@ Select from the following :guilabel:`Connection String` and
 To view a full list of client options, see the
 :ref:`golang-connection-options` guides.
 
+.. _golang-tls-pqc:
+
+Post-Quantum Cryptography and TLS
+---------------------------------
+
+.. sharedinclude:: dbx/pqc-tls-intro.rst
+
+Go Version Requirements
+~~~~~~~~~~~~~~~~~~~~~~~
+
+If your app uses {+driver-short+} 2.9 or later, X25519MLKEM768 is
+enabled.
+
+If your app uses {+driver-short+} 2.8.2 or earlier, X25519MLKEM768
+support depends on your Go runtime version and your ``go.mod``
+minimum version. The following table shows X25519MLKEM768 enablement
+for each combination of ``go.mod`` minimum version and Go runtime
+version:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 35 40
+
+   * - ``go.mod`` Minimum Version
+     - Go Runtime 1.24 to 1.26
+     - Go Runtime 1.27 or Later
+
+   * - ``1.24`` or later
+     - Your app uses X25519MLKEM768 by default.
+     - Your app uses X25519MLKEM768 by default.
+
+   * - Earlier than ``1.24``
+     - Your app doesn't use X25519MLKEM768.
+     - Your app doesn't use X25519MLKEM768 by default.
+
+To determine the minimum Go version in your ``go.mod`` file, run the
+following shell command from your app's root directory:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /includes/security/checkGoModVersion.sh
+      :language: sh
+
+   .. output::
+      :language: console
+      :visible: false
+
+      go 1.24.0
+
+If the minimum version is ``1.24`` or later, your app uses
+X25519MLKEM768 by default.
+
+If the minimum version is ``1.23`` or earlier, run the following
+shell command to determine your Go runtime version:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /includes/security/checkGoVersion.sh
+      :language: sh
+
+   .. output::
+      :language: console
+      :visible: false
+
+      go version go1.27.1 darwin/arm64
+
+If your ``go.mod`` minimum version is earlier than ``1.24``, run the
+following command to update your minimum version to ``1.24``, which
+enables X25519MLKEM768:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /includes/security/updateGoModMinimum.sh
+      :language: sh
+
+If your runtime version is Go 1.27 or later, enable
+X25519MLKEM768 by adding it to the ``CurvePreferences`` field of your
+``tls.Config`` instance:
+
+.. io-code-block::
+   :copyable: true
+
+   .. input:: /includes/security/enableX25519MLKEM768.go
+      :language: go
+
+.. important::
+
+   Adding X25519MLKEM768 to the ``CurvePreferences`` field has the
+   following consequences:
+
+   - ``go vet`` and ``go test`` fail with ``tls.X25519MLKEM768
+     requires go1.24 or later``. To avoid this error, update your
+     ``go.mod`` minimum version to ``1.24`` or later.
+
+   - If your app tries to connect to a server that doesn't support
+     post-quantum key exchange, the connection fails with a
+     ``tls: handshake failure`` error.
+
 .. _golang-configure-tls-certificates:
 
 Configure Certificates
