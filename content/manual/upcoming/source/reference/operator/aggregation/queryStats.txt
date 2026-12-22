@@ -247,6 +247,58 @@ contains a ``topKSortOptimization`` document:
 If the optimization does not apply, the ``topKSortOptimization``
 document is absent.
 
+.. _queryStats-keyHash-match-pushdown:
+
+How $queryStats Optimizes keyHash Filters
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. versionadded:: 9.1
+
+When a ``$match`` stage that filters on ``keyHash`` directly follows
+``$queryStats``, MongoDB pushes the ``$match`` filter into the
+``$queryStats`` stage. ``$queryStats`` then uses a secondary index to
+look up only the entries with the specified ``keyHash`` values.
+
+This optimization applies to pipelines that filter on a single
+``keyHash`` value, or on a list of values with the :query:`$in`
+operator. For more information on the ``keyHash`` field, see
+:ref:`queryStats-output`.
+
+For example, to optimize a ``keyHash`` filter, create a pipeline where
+a ``$match`` stage on ``keyHash`` directly follows ``$queryStats``.
+Then provide ``keyHash`` a single value, or use :query:`$in` to pass
+multiple values:
+
+.. code-block:: javascript
+
+   db.adminCommand( {
+      aggregate: 1,
+      pipeline: [
+         { $queryStats: {} },
+         { $match: { keyHash: { $in: [ "<keyHash1>", "<keyHash2>" ] } } }
+      ],
+      cursor: {}
+   } )
+
+The optimization doesn't change the documents that the pipeline
+returns. The ``$match`` stage still runs.
+
+To see whether ``$queryStats`` applies the optimization, set
+``explain`` to ``true`` on the pipeline, then inspect the
+``$queryStats`` stage. When the optimization is used, the stage
+contains a ``keyHashLookupLocations`` array with the ``keyHash`` values
+that ``$queryStats`` looks up:
+
+.. code-block:: javascript
+   :copyable: false
+
+   "$queryStats" : {
+      "keyHashLookupLocations" : [ "<keyHash1>", "<keyHash2>" ]
+   }
+
+If the optimization doesn't apply, the ``keyHashLookupLocations``
+array is absent.
+
 How $queryStats Transforms Data Using transformIdentifiers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -528,7 +580,8 @@ Each document in the output array contains the following fields:
      - Literal
      - A hashed representation of the values in the ``key``. Each unique
        ``keyHash`` value corresponds to a unique entry in the
-       ``$queryStats`` memory store.
+       ``$queryStats`` memory store. To learn how to filter efficiently
+       on this field, see :ref:`queryStats-keyHash-match-pushdown`.
    
    * - ``queryShapeHash``
      - String
