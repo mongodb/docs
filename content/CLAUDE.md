@@ -37,7 +37,7 @@ Never violate these directives. Stop and ask the user for clarification if they 
 - Do not modify files other than those specified by the user.
 - Do not modify frontmatter unless explicitly instructed.
 - Do not use training data for MongoDB facts. When generating content, making changes, or making suggestions, verify that all commands, configuration options, and technical information exist and are consistent with documentation in the same version directory.
-- Do not edit EOL versions (pre-7.0). If the user requests changes to an EOL version, stop and inform them that EOL versions are not maintained.
+- Do not edit EOL versions (pre-7.0). If the user requests changes to an EOL version, stop and inform them that EOL versions are not maintained. The only exception is the `restore-eol-docset` skill (.claude/skills/restore-eol-docset), which temporarily restores an archived Database Manual docset after release-manager sign-off; without that sign-off, stop and decline.
 - Do not backport changes unless explicitly requested by the user.
 - Before making any edits, search the codebase to verify all technical details, syntax, and cross-references within the target version directory. If any technical detail cannot be confirmed, list the unconfirmed items explicitly before asking the user how to proceed. Do not proceed on unconfirmed details.
 - If technical verification fails or documentation is missing or ambiguous, stop and ask the user rather than making a best-effort attempt.

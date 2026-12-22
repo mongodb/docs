@@ -19,6 +19,7 @@ Skills every writer should know, regardless of team.
 | `/lucid-diagram` | Create MongoDB architecture diagrams in Lucidchart via the Lucid MCP — sharded clusters, replica sets, Atlas topologies, data flows, connection architectures — using official MongoDB brand icons from the repo icon catalog (diagram-icons.csv) |
 | `/open-pr` | Opens a GitHub Pull Request with the standard PR template: Description, Staging Links, and JIRA ticket |
 | `/pr-coverage-check` | Compare a docs PR against the engineering PR (and Jira) it documents, and produce a short list of pointers — not a full report — telling an engineering reviewer exactly where to look and why, to speed up tech review |
+| `/restore-eol-docset` | Temporarily restore an archived (EOL) Database Manual version directory from git history, add required content to it, then remove it again across three sequential PRs |
 | `/staging-preview` | Generate staging preview links for a MongoDB docs PR |
 | `/unified-toc` | Update the unified table of contents when pages are added, removed, or moved |
 | `/version-update` | Create a new version of any versioned MongoDB documentation docset — drivers, providers, or product docsets |
