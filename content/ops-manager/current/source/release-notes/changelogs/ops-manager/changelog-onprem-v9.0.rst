@@ -153,6 +153,7 @@ Bug Fixes
   - `CVE-2026-110879 <https://nvd.nist.gov/vuln/detail/CVE-2026-110879>`__
   - `CVE-2026-114938 <https://nvd.nist.gov/vuln/detail/CVE-2026-114938>`__
   - `CVE-2026-116587 <https://nvd.nist.gov/vuln/detail/CVE-2026-116587>`__
+  - `CVE-2026-155101 <https://nvd.nist.gov/vuln/detail/CVE-2026-155101>`__
 
 .. _opsmgr-server-9.0.2:
 
