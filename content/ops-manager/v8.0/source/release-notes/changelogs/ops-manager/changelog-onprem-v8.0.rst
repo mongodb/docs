@@ -135,6 +135,11 @@ Bug Fixes
   patterns. If a pattern doesn't finish matching within the limit,
   |onprem| treats it as no match and logs a warning, so that
   preferred hostname isn't applied to the host.
+- Fixes a Unicode case-handling mismatch in the password reset feature
+  (`CVE-2026-155101 <https://nvd.nist.gov/vuln/detail/CVE-2026-155101>`__).
+- Fixes a memory-safety weakness in a third-party Java runtime bundled
+  with |onprem|
+  (`CVE-2026-155099 <https://nvd.nist.gov/vuln/detail/CVE-2026-155099>`__).
 - Fixes the following CVEs:
 
   - `CVE-2026-59171 <https://nvd.nist.gov/vuln/detail/CVE-2026-59171>`__
