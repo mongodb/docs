@@ -1,35 +1,35 @@
 db.all_dims_amazon_dataset.createSearchIndex(
-  "all_dims_vector_index",
+  "all_dims_scalar", // the binary quantized index is "all_dims_binary"
   "vectorSearch",
   {
     "fields": [
       {
+        "type": "vector",
+        "path": "embedding", // 2048-dimension voyage-3.5 embedding
         "numDimensions": 2048,
-        "path": "embedding", // original 2048d embedding produced by voyage-3-large
-        "quantization": "scalar", // adjust to binary when needed
-        "similarity": "dotProduct",
-        "type": "vector"
+        "similarity": "cosine",
+        "quantization": "scalar" // "binary" for all_dims_binary
       },
       {
+        "type": "vector",
+        "path": "1024_embedding", // first 1024 dimensions, renormalized
         "numDimensions": 1024,
-        "path": "1024_embedding",
-        "quantization": "scalar",
-        "similarity": "cosine", // sliced embeddings aren't normalized, so must use cosine
-        "type": "vector"
+        "similarity": "cosine",
+        "quantization": "scalar"
       },
       {
-        "numDimensions": 512,
+        "type": "vector",
         "path": "512_embedding",
-        "quantization": "scalar",
+        "numDimensions": 512,
         "similarity": "cosine",
-        "type": "vector"
+        "quantization": "scalar"
       },
       {
-        "numDimensions": 256,
+        "type": "vector",
         "path": "256_embedding",
-        "quantization": "scalar",
+        "numDimensions": 256,
         "similarity": "cosine",
-        "type": "vector"
+        "quantization": "scalar"
       }
     ]
   }

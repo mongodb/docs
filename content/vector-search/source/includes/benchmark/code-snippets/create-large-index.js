@@ -1,23 +1,19 @@
-db.large_amazon_dataset.createSearchIndex(
+db.amazon_ecommerce_voyage_latest_2048_binData.createSearchIndex(
+  "scalar-quantized", // the binary quantized index is "binary-quantized"
   "vectorSearch",
-  "large_vector_index",
   {
     "fields": [
       {
+        "type": "vector",
+        "path": "vector",
         "numDimensions": 2048,
-        "path": "embedding",
-        "quantization": "scalar", // adjust to binary when needed
-        "similarity": "dotProduct",
-        "type": "vector"
+        "similarity": "cosine",
+        "quantization": "scalar" // "binary" for binary-quantized
       },
-      {
-        "path": "category",
-        "type": "filter"
-      },
-      {
-        "path": "price",
-        "type": "filter"
-      }
+      { "type": "filter", "path": "lowCardinalityCategoryInt" },
+      { "type": "filter", "path": "highCardinalityCategoryInt" },
+      { "type": "filter", "path": "category" },
+      { "type": "filter", "path": "price" }
     ]
   }
 )

@@ -1,8 +1,8 @@
 .. _avs-benchmark-results:
 
-=======================================
-{+avs+} Benchmark Results
-=======================================
+===================================================
+{+avs+} Performance Benchmark Results
+===================================================
 
 .. default-domain:: mongodb
 
@@ -10,225 +10,541 @@
    :name: genre
    :values: reference
 
+.. facet::
+   :name: target_product
+   :values: atlas
+
+   .. facet::
+      :name: sub_product
+      :values: atlas-vector-search
+
 .. meta::
-   :keywords: MongoDB vector search, performance, benchmark
+   :keywords: MongoDB vector search, quantization, numCandidates, recall, latency, filtering, concurrency, sharding, exact search, hybrid search, reranking
    :description: See the results of the MongoDB Vector Search performance benchmark, including recall, latency, quantization, filtering, concurrency, and sharding metrics.
 
 .. contents:: On this page
    :local:
    :backlinks: none
-   :depth: 2
+   :depth: 3
    :class: singlecol
-   
-This page explores the results of our {+avs+} :ref:`performance benchmark
-<avs-benchmark-overview>`. MongoDB offers a range of solutions that support
-various implementation needs. Customers can choose the levels of performance
-and accuracy that are suited to their specific business setup.
 
-.. _avs-benchmark-results-summary:
+This page presents the results of the {+avs+} :ref:`performance
+benchmark <avs-benchmark-overview>`. This benchmark demonstrates how
+various aspects of index and query configuration affect vector search
+performance. The results cover recall accuracy, query latency, and
+:abbr:`QPS (queries per second)`. Use this benchmark as a guide for
+tuning performance to meet your search requirements.
 
-Summary of Results
-------------------
+**{+avs+} delivers high-performance retrieval over quantized vectors,
+at a fraction of the cost of full-fidelity vectors.**
 
-- At 15.3M vectors using ``voyage-3-large`` embeddings at 2048 dimensions, 
-  {+avs+} with quantization configured retains 90-95% 
-  accuracy with < 50ms query latency.
-  
-- Binary quantization offers a cheaper solution, at about one fourth the price of
-  serving the index. Since it rescores with full-fidelity vectors, it can be a
-  preferable option for many large scale workloads, though we recommend running
-  tests on the sample data set to ensure the performance fits your needs.
-  
-- We recommend over 1024 dimensions when running 
-  larger workloads with quantization.
-  
-- Selective filters can improve or worsen performance depending on the value 
-  selected for ``numCandidates``.
-  
-- The additional cost of rescoring for binary quantization shows up in 
-  reduced throughput when running highly concurrent workloads.
-  
-- Sharding slightly improves throughput, but we still recommend scaling 
-  out number of Search Nodes or the number of available cores on a Search Node 
-  to improve throughput.
+.. figure:: /images/performance/perf-recall-p99-limit10.svg
+   :alt: p99 latency versus recall for float32, scalar, and binary quantization at limit 10
+   :figwidth: 650px
+
+   p99 latency versus recall at ``limit`` 10: quantized formats match
+   full-fidelity vectors.
+
+**Quantize your vectors for near-identical performance.** {+avs+}
+sustains p99 latency under 15 ms with 95% or higher recall on
+quantized formats at large vector scale, and we recommend quantized
+formats by default for vectors above 512 dimensions.
+
+**Choose your quantization format based on your workload.** Scalar
+quantization is the balanced default: the lowest query latency at 25%
+of the memory of float32. Binary quantization is the most
+memory-optimized: 4% of the memory of float32, with very high recall
+available through rescoring.
+
+.. _avs-benchmark-results-takeaways:
+
+Key Takeaways
+-------------
+
+Use these takeaways to tune your deployment for the concern that
+matters most to you.
+
+Recall
+~~~~~~
+
+- MongoDB computes ``numCandidates`` automatically when omitted.
+  We recommend testing recall on the system-computed value, and
+  raising ``numCandidates`` until you reach your recall target. See
+  :ref:`avs-recall-latency-analysis`.
+
+- We recommend scalar quantization as a default for all workloads,
+  which achieves an optimized balance between recall accuracy and
+  required memory. For workloads that require very high recall
+  accuracy, we recommend binary quantization with high
+  ``numCandidates`` values. See :ref:`avs-recall-latency-analysis`.
+
+- We recommend using hybrid search and reranking to improve relevance
+  over lexical or vector search alone. Use :pipeline:`$rerank` as a
+  follow-on stage after a lexical, vector, or hybrid search, and
+  choose a rerank depth that is higher than your specified ``limit``.
+
+Cost
+~~~~
+
+- We recommend binary quantization as the most impactful lever in
+  reducing cost, as it reduces required memory by 25x compared to
+  full-fidelity vectors. Using scalar quantization also reduces
+  required memory by 4x.
+
+- We recommend using a flat index or ``exact: true`` when each query
+  searches approximately 10,000 vectors or fewer, such as a small
+  collection, or a large collection filtered to a small set. Flat
+  indexes use less memory than an |hnsw| index. See
+  :ref:`avs-benchmark-results-exact`.
+
+- We recommend ingesting all vectors as BSON binData, whether
+  full-fidelity or pre-quantized. Float32 binData uses ~25–30% less
+  disk than a BSON array of doubles, and reduces CPU utilization when
+  indexing.
+
+Latency and Throughput
+~~~~~~~~~~~~~~~~~~~~~~
+
+- Filters that exclude 90 to 99% of the corpus create a performance
+  valley that raises latency and lowers throughput. We recommend
+  testing exact search and flat indexes for your queries in this
+  selectivity range to determine the optimal search strategy for your
+  queries. See :ref:`avs-benchmark-results-filtering`.
+
+- We recommend using ``storedSource`` to significantly reduce vector
+  search latency on clusters running MongoDB 8.3+. On clusters running
+  MongoDB 9.0+, the document-fetch path is optimized by default, so
+  queries that can't use ``storedSource`` still get faster document
+  lookups.
+
+- We recommend using dedicated Search nodes to get isolated resources
+  for your vector search workload, with sufficient memory, disk, and
+  compute for your workload.
 
 .. _avs-multi-dimensional-benchmark:
 
-Recall and Latency Analysis Across Multidimensional Benchmark
--------------------------------------------------------------
+Recall and Latency by Vector Dimensionality
+-------------------------------------------
 
-The first set of results shows the tests that we ran against a 5.5M document dataset 
-containing multiple dimensionalities of vectors (256, 512, 1024, 2048), 
-all produced using ``voyage-3-large``, within each document.
+The first set of results shows recall and latency performance on a
+range of dimensionalities on a 5.5M document dataset. Each document
+contains vectors at four dimensionalities (256, 512, 1024, 2048), all
+produced with |voyage|'s ``voyage-3.5``.
 
-.. figure:: /images/performance/quantization.png
-   :alt: {+avs+} Quantization Benchmark Results
-   :figwidth: 650px
+.. tabs::
 
-.. cta-banner::
-   :url: https://claude.ai/public/artifacts/3a204871-ddcd-4010-a522-d8b03c98fdfd
-   :icon: wizard
+   .. tab:: Recall
+      :tabid: fig1-recall
 
-   To view the full chart, see the `Claude artifact <https://claude.ai/public/artifacts/3a204871-ddcd-4010-a522-d8b03c98fdfd>`__.
+      .. figure:: /images/performance/dimensionality-recall.svg
+         :alt: Recall versus numCandidates for scalar and binary quantization at 256 to 2048 dimensions
+         :figwidth: 650px
 
-The scalar quantized results all start at higher levels 
-than the binary quantized results, but stay at their asymptotic level 
-even as ``numCandidates`` increases. Conversely, binary quantized queries 
-yield more accurate results as more ``numCandidates`` are requested, 
-approaching the asymptote of scalar quantization, and in some cases 
-passing it, at the cost of higher latency, particularly above 
-``numCandidates`` of 1000.
+         Figure 1. Recall versus ``numCandidates`` at 256 to 2048
+         dimensions.
 
-Lower values of ``limit`` generally require higher ``numCandidates`` to
-approach 100% accuracy, because the query is more selective about the very top
-results. This effect is particularly visible in the binary quantization plot.
-Higher-dimensional vectors (1024d and above) reach the 90-95% target range at
-lower ``numCandidates``, as the richer representation makes near neighbors
-easier to distinguish. The tests that ``limit`` the results to ``100`` reach
-the 90-95% target range with lower ``numCandidates`` than the tests that
-``limit`` the results to ``10``, because the larger result set gives the search
-more opportunities to surface relevant neighbors.
+   .. tab:: p99 latency
+      :tabid: fig1-p99
 
-Given this information, we determined that when working with a large 
-dataset, we recommend having dimensionality of at least 1024d and applying 
-quantization to scale than having lower dimensionality and not using 
-quantization, with the amount of vectors requested for the use case playing 
-a factor as well.
+      .. figure:: /images/performance/dimensionality-p99.svg
+         :alt: p99 latency versus numCandidates for scalar and binary quantization at 256 to 2048 dimensions
+         :figwidth: 650px
+
+         Figure 1. p99 latency versus ``numCandidates`` at 256 to 2048
+         dimensions.
+
+Recall accuracy is a function of both dimensionality and quantization,
+and we recommend that customers use higher dimensionalities and
+quantization, rather than lowering dimensionality without
+quantization. Recall for scalar quantization is modestly affected by
+dimensionality, and is appropriate for most workloads when tuned with
+sufficient ``numCandidates``.
+
+Recall for binary quantization is strongly affected by low
+dimensionality because of the lossy compression, so we recommend using
+binary with higher dimensionalities and sufficient ``numCandidates``.
+For all methods, latency rises modestly with ``numCandidates`` while
+recall rises sharply, so customers can achieve high recall with modest
+impact to query latency.
 
 .. _avs-multi-larger-benchmark:
 
-Larger Benchmark Results
-------------------------
+Results on the 15.3M Corpus
+---------------------------
 
-For the larger 15.3M vector dataset, we fixed the dimensionality to 2048d 
-and examined the impact of quantization, filtering and concurrency on 
-performance. We chose to pin on 2048d based on the results from the previous 
-set of tests showing that higher dimensions retained recall in a more 
-favorable manner, though 1024d would have likely served just as well to reach 
-the 90-95% recall target.
+For the 15.3M vector dataset, the benchmark used 2048 dimensional
+vectors and examined how quantization, filtering, concurrency, and
+sharding affect performance.
 
 .. _avs-recall-latency-analysis:
 
-Recall and Latency Analysis
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Quantization Recall and Latency
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-We observed that it takes significantly more ``numCandidates`` when using 
-binary quantization to achieve the 90-95% recall target compared 
-to baseline. Higher ``numCandidates`` generally means higher latency, 
-but this might vary.
+Scalar quantization achieves p99 latency of 13 ms and ~900
+:abbr:`QPS (queries per second)` at 97% recall with ``limit`` 100, and
+binary quantization achieves p99 latency of 14 ms and ~900 QPS at 96%
+recall with ``limit`` 100.
 
-.. figure:: /images/performance/recall-latency.png
-   :alt: {+avs+} Concurrency Benchmark Results
-   :figwidth: 650px
+.. tabs::
 
-.. cta-banner::
-   :url: https://claude.ai/public/artifacts/6459f0c6-e3b1-4e8e-99ca-9dde5439a93d
-   :icon: wizard
+   .. tab:: p99 latency - limit 10
+      :tabid: fig2-p99-10
 
-   To view the full chart, see the `Claude artifact <https://claude.ai/public/artifacts/6459f0c6-e3b1-4e8e-99ca-9dde5439a93d>`__.
+      .. figure:: /images/performance/perf-recall-p99-limit10.svg
+         :alt: p99 latency versus recall for float32, scalar, and binary quantization at limit 10
+         :figwidth: 650px
+
+         Figure 2. p99 latency versus recall for float32, scalar, and
+         binary quantization at ``limit`` 10.
+
+   .. tab:: p99 latency - limit 100
+      :tabid: fig2-p99-100
+
+      .. figure:: /images/performance/perf-recall-p99-limit100.svg
+         :alt: p99 latency versus recall for float32, scalar, and binary quantization at limit 100
+         :figwidth: 650px
+
+         Figure 2. p99 latency versus recall for float32, scalar, and
+         binary quantization at ``limit`` 100.
+
+   .. tab:: Peak QPS - limit 10
+      :tabid: fig2-qps-10
+
+      .. figure:: /images/performance/perf-recall-qps-limit10.svg
+         :alt: Peak QPS versus recall for float32, scalar, and binary quantization at limit 10
+         :figwidth: 650px
+
+         Figure 2. Peak QPS versus recall for float32, scalar, and
+         binary quantization at ``limit`` 10.
+
+   .. tab:: Peak QPS - limit 100
+      :tabid: fig2-qps-100
+
+      .. figure:: /images/performance/perf-recall-qps-limit100.svg
+         :alt: Peak QPS versus recall for float32, scalar, and binary quantization at limit 100
+         :figwidth: 650px
+
+         Figure 2. Peak QPS versus recall for float32, scalar, and
+         binary quantization at ``limit`` 100.
+
+Scalar stays within 1-2 points of recall as compared to full-fidelity
+vectors at equal ``numCandidates`` at comparable p99 and QPS. Binary
+has reduced recall at low ``numCandidates`` but closes to within ~1
+point of full-fidelity at ``numCandidates`` ≥ 2,000, with comparable
+performance throughout. Quantization therefore delivers comparable
+recall to unquantized indexes at 4 to 25 times less memory, with
+minimal performance cost.
+
+Peak QPS holds steady at low ``numCandidates``, achieving ~2,500 QPS
+at ``limit`` 10. There is a steep drop at high ``numCandidates``, with
+both quantized methods outperforming full-fidelity vectors at the same
+``numCandidates``, demonstrating that quantization enables higher
+throughput at the same recall.
 
 .. _avs-benchmark-results-filtering:
 
 Filtering
 ~~~~~~~~~
 
-We observed what happens to recall and latency when using a selective filter on the dataset
-for ~500k items of the 15.3M items are in the Pet Supplies Category (~3% of the corpus):
+The benchmark measured how filter selectivity affects recall, latency,
+and peak QPS, at ``limit`` 100 with system-computed ``numCandidates``
+(800 scalar, 1,600 binary). Filter levels are the percentage of the
+corpus excluded.
 
-.. figure:: /images/performance/filtering.png
-   :alt: {+avs+} Filtering Benchmark Results
-   :figwidth: 650px
+.. tabs::
 
-.. cta-banner::
-   :url: https://claude.ai/public/artifacts/10af9b38-3aca-4a1f-ac55-17f151e850dd
-   :icon: wizard
+   .. tab:: Recall
+      :tabid: fig3-recall
 
-   To view the full chart, see the `Claude artifact <https://claude.ai/public/artifacts/10af9b38-3aca-4a1f-ac55-17f151e850dd>`__.
+      .. figure:: /images/performance/filtering-recall.svg
+         :alt: Recall versus filter selectivity for scalar quantization on HNSW and on a flat index
+         :figwidth: 650px
 
-A selective filter is a filter that matches only a small slice of the data (in this
-case, ~3%). Because the search engine must now find nearest neighbors within this
-small subset, it has to explore more of the index and evaluate more candidates to
-reach the same recall. Each query does more work than an unfiltered query.
+         Figure 3. Recall by filtering ratio, scalar quantization on
+         HNSW and on a flat index.
 
-As anticipated, we can see that the 3% selective filter can cause queries to
-do more work. For binary quantization at lower ``limit`` values, this required
-roughly 4x as much work to achieve 90-95% recall compared to the unfiltered
-queries.
+   .. tab:: p99 latency
+      :tabid: fig3-p99
 
-Future improvements in Lucene 10, which support Acorn-1 search strategies for 
-|hnsw|, might improve this process. However, performing 
-|enn| when the number of requested candidates exceeds the number of vectors 
-matching the metadata filter within a segment demonstrates that filter 
-selectivity plays a large part in query performance, regardless of the 
-selected quantization regime.
+      .. figure:: /images/performance/filtering-p99.svg
+         :alt: p99 latency versus filter selectivity for scalar quantization on HNSW and on a flat index
+         :figwidth: 650px
+
+         Figure 3. p99 latency by filtering ratio, scalar quantization
+         on HNSW and on a flat index.
+
+   .. tab:: Peak QPS
+      :tabid: fig3-qps
+
+      .. figure:: /images/performance/filtering-qps.svg
+         :alt: Peak QPS versus filter selectivity for scalar quantization on HNSW and on a flat index
+         :figwidth: 650px
+
+         Figure 3. Peak QPS by filtering ratio, scalar quantization on
+         HNSW and on a flat index.
+
+In approximate vector search, to find sufficient nearest neighbors that
+satisfy filter conditions, the search must explore more of the index
+and evaluate more candidates. A filtered query does more work than an
+otherwise unfiltered query.
+
+This results in a performance valley for moderately to highly selective
+filters. Throughput falls by up to half as the filter excludes 90 to
+99% of the corpus, and mean latency rises (19 to 29 ms at 95%). At the
+highest selectivities (greater than 99%), performance recovers as the
+system falls back to exact search.
+
+When you create filtered queries, consider how selective your filters
+are, and tune ``numCandidates`` with those filters applied. Also
+consider using flat indexes or ``exact: true`` for highly filtered
+queries, which outperform approximate search in this range. If your
+common filters exclude 90 to 99% of the data, check latency and
+throughput at your recall target.
 
 .. _avs-benchmark-results-concurrency:
 
 Concurrency
 ~~~~~~~~~~~
 
-These tests scale concurrent requests between 1, 10, and 100 at the various 
-``limit`` values when using scalar and binary quantization. ``numCandidates`` are 
-selected by choosing values that allow 90-95% recall to be achieved:
+The benchmark measured throughput by raising the requests in flight from
+a single client process (1, 10, 25, 50, and 100). The tests used scalar
+quantization with ``numCandidates`` 50 at ``limit`` 10 and
+``numCandidates`` 200 at ``limit`` 100.
 
-.. figure:: /images/performance/concurrency.png
-   :alt: {+avs+} Concurrency Benchmark Results
-   :figwidth: 650px
+.. tabs::
 
-.. cta-banner::
-   :url: https://claude.ai/public/artifacts/a60b1ed9-1b87-4806-b6cc-63594def621b
-   :icon: wizard
+   .. tab:: Peak QPS
+      :tabid: fig4-qps
 
-   To view the full chart, see the `Claude artifact <https://claude.ai/public/artifacts/a60b1ed9-1b87-4806-b6cc-63594def621b>`__.
+      .. figure:: /images/performance/throughput-ladder-qps.svg
+         :alt: Peak QPS versus requests in flight for a single client process, saturating near 2,500 QPS
+         :figwidth: 650px
 
-We observe that scalar quantization achieves higher :abbr:`QPS (queries per second)`
-at all values of ``limit``, likely because each query can complete with lower
-``numCandidates`` and without rescoring. At higher concurrencies, the
-:abbr:`QPS (queries per second)` curves for concurrency 10 and concurrency 100 are
-close together, suggesting that the system is efficiently using available CPU resources,
-and that extra concurrency primarily affects latency.
+         Figure 4. Peak QPS for a single client process as concurrency
+         scales.
 
-One exceptional data point is limit ``10``, concurrency ``100`` for scalar quantization 
-yielding significantly higher QPS. This is likely because no rescoring and lower
-``limit`` values means fewer comparisons are performed for this query, allowing each
-request to return more quickly and make the cores available to serve other queries.
+   .. tab:: p99 latency
+      :tabid: fig4-p99
 
-Scaling out the number of available vCPUs to serve requests, either by scaling 
-up the Search Node tier or scaling up the number of Search Nodes from the 
-minimum of 2 up to 32 nodes might help resolve concurrency bottlenecks and allow 
-you to scale well into the thousands of QPS.
+      .. figure:: /images/performance/throughput-ladder-p99.svg
+         :alt: p99 latency versus requests in flight for a single client process
+         :figwidth: 650px
+
+         Figure 4. p99 latency for a single client process as
+         concurrency scales.
+
+Throughput rises with concurrency and saturates at approximately 2,500
+:abbr:`QPS (queries per second)` for scalar quantization. Latency rises
+from ~5 ms at one request in flight to over 100 ms at 100.
+
+This benchmark shows saturation on a single client process, but a
+cluster can reach higher throughput with multiple client processes. To
+raise the throughput ceiling of the cluster, scale the number of Search
+Nodes or the number of cores per Search Node.
+
+.. _avs-benchmark-results-sharding:
 
 Sharding
 ~~~~~~~~
 
-We also observed what would happen if the cluster and collection were sharded 
-(on ``_id``) and unfiltered queries were issued against a binary quantized index.
+The benchmark compared a three-shard cluster, sharded on a hashed
+``_id``, with an unsharded cluster. Both used a binary quantized index
+at ``limit`` 10 and ``limit`` 100. In the sharded deployment, each of
+the 3 shards has a 2-node replica set of Search Nodes, compared to a
+single 2-node replica set in an unsharded environment.
 
-.. figure:: /images/performance/sharding.png
-   :alt: {+avs+} Concurrency Benchmark Results
-   :figwidth: 650px
+.. tabs::
 
-.. cta-banner::
-   :url: https://claude.ai/public/artifacts/bc02a204-5741-47a4-a007-2f334ad7624f
-   :icon: wizard
+   .. tab:: Recall
+      :tabid: fig5-recall
 
-   To view the full chart, see the `Claude artifact <https://claude.ai/public/artifacts/bc02a204-5741-47a4-a007-2f334ad7624f>`__.
+      .. figure:: /images/performance/sharding-recall.svg
+         :alt: Recall versus numCandidates for a three-shard and an unsharded cluster
+         :figwidth: 650px
 
-Here, we see that the sharded results have a higher QPS at limit ``10`` as the
-lower value of ``numCandidates`` can be provided to produce results in the
-90-95% recall range. This is because the 15.3M dataset is split across three
-shards, each of which have their own indexes filled with 5.1M vectors spread
-across segments containing HNSW graphs. We are functionally doing a less
-advanced search where it is more likely that each query scatter gathered across
-3 shards simultaneously could find the closest ``n`` vectors. For this reason,
-the QPS is slightly higher when sharding since you can reduce ``numCandidates``
-and have more cores available to serve queries, but the difference is not very
-significant. Since vector search performance remains reliable, you don't need to
-shard your cluster to scale its throughput. 
+         Figure 5. Recall versus ``numCandidates`` for a three-shard and
+         an unsharded cluster.
 
+   .. tab:: p99 latency
+      :tabid: fig5-p99
+
+      .. figure:: /images/performance/sharding-p99.svg
+         :alt: p99 latency versus numCandidates for a three-shard and an unsharded cluster
+         :figwidth: 650px
+
+         Figure 5. p99 latency versus ``numCandidates`` for a
+         three-shard and an unsharded cluster.
+
+   .. tab:: Peak QPS
+      :tabid: fig5-qps
+
+      .. figure:: /images/performance/sharding-qps.svg
+         :alt: Peak QPS from one client process versus numCandidates for a three-shard and an unsharded cluster
+         :figwidth: 650px
+
+         Figure 5. Peak QPS from one client process versus
+         ``numCandidates`` for a three-shard and an unsharded cluster.
+
+Each shard holds approximately 5.1M vectors and returns its own set of
+``numCandidates`` candidates. A sharded cluster examines approximately
+three times as many candidates as an unsharded one, and therefore
+achieves higher recall: 91% compared to 80% at ``numCandidates`` 100.
+Equivalently, it reaches the same recall at roughly a third of the
+``numCandidates``. In the sharded configuration, each query goes to
+every shard, which adds latency at low ``numCandidates``.
+
+Throughput depends on the recall target. At 90 to 95% recall, both
+configurations sustain ~2,500 :abbr:`QPS (queries per second)` from a
+single client process. At 98% recall and above, the sharded cluster
+still holds ~2,500 QPS, while the unsharded cluster drops to between
+900 and 1,700.
+
+If your collection is sharded, plan for performance changes in your
+search deployment. Tune ``numCandidates`` on the sharded cluster
+against your recall, latency, and throughput goals.
 
 .. note::
 
-   The values are similar for limit ``100``, numCandidates ``200``. 
-   We might expect this to perform better for filtered queries with an 
-   intelligent shard key matching used as a filter.
+   ``mongos`` broadcasts :pipeline:`$vectorSearch` to every shard, so a
+   filter inside :pipeline:`$vectorSearch` does not narrow the set of
+   shards queried.
+
+.. _avs-benchmark-results-exact:
+
+Exact Search
+------------
+
+Exact (brute force) search compares every vector in the collection with
+the query vector and returns the exact nearest neighbors. Its cost grows
+linearly with collection size. The benchmark measured filtered and
+unfiltered exact search queries on collections from 1,000 to 5,000,000
+documents. The measurements compared a flat index, an |hnsw| index with
+``exact: true``, and an |hnsw| index with approximate search.
+
+.. tabs::
+
+   .. tab:: p99 - 95% excluded
+      :tabid: fig6-p99-filtered
+
+      .. figure:: /images/performance/exact-filtered-p99.svg
+         :alt: p99 latency versus collection size for flat exact, HNSW exact, and HNSW approximate search, 95 percent of the corpus excluded
+         :figwidth: 650px
+
+         Figure 6. Exact search p99 latency by collection size to 5M,
+         with 95% of the corpus excluded.
+
+   .. tab:: QPS - 95% excluded
+      :tabid: fig6-qps-filtered
+
+      .. figure:: /images/performance/exact-filtered-qps.svg
+         :alt: Peak QPS versus collection size for flat exact, HNSW exact, and HNSW approximate search, 95 percent of the corpus excluded
+         :figwidth: 650px
+
+         Figure 6. Exact search peak QPS by collection size to 5M, with
+         95% of the corpus excluded.
+
+   .. tab:: p99 - unfiltered
+      :tabid: fig6-p99-unfiltered
+
+      .. figure:: /images/performance/exact-unfiltered-p99.svg
+         :alt: p99 latency versus collection size for flat exact, HNSW exact, and HNSW approximate search, unfiltered
+         :figwidth: 650px
+
+         Figure 6. Exact search p99 latency by collection size to 5M,
+         unfiltered.
+
+   .. tab:: QPS - unfiltered
+      :tabid: fig6-qps-unfiltered
+
+      .. figure:: /images/performance/exact-unfiltered-qps.svg
+         :alt: Peak QPS versus collection size for flat exact, HNSW exact, and HNSW approximate search, unfiltered
+         :figwidth: 650px
+
+         Figure 6. Exact search peak QPS by collection size to 5M,
+         unfiltered.
+
+Unfiltered exact and approximate search have equivalent performance up
+to 10k documents (~5 ms p99), and exact stays highly performant up to
+100k documents (under 30 ms p99 and ~1,000 QPS). For highly-filtered
+search, exact and approximate search have equivalent performance up to
+collections with 1M vectors, with exact outperforming approximate
+search on larger collections.
+
+Flat indexes also do not build or store an |hnsw| graph, so they use
+less memory than an |hnsw| index on the same collection. Therefore, flat
+indexes and ``exact: true`` are the recommended pattern for workloads
+searching over small collections, multi-tenant collections filtered by
+tenant, and large collections with highly selective filters. Use exact
+search as the recall reference when you tune ``numCandidates``.
+
+.. _avs-benchmark-results-hybrid:
+
+Hybrid Search and Reranking
+---------------------------
+
+Hybrid search combines lexical and vector retrieval with
+:pipeline:`$rankFusion` or :pipeline:`$scoreFusion`. The benchmark used
+:pipeline:`$rankFusion`. :ref:`Reranking <rerank-agg-pipeline>` reorders
+a candidate set with a model that reads the query and each candidate
+together. The benchmark measured relevance on the scifact corpus, which
+has human-judged relevance labels, with the following metrics:
+
+- :abbr:`NDCG@10 (Normalized Discounted Cumulative Gain at rank 10)`
+  measures how well the system ranks the most relevant documents in the
+  top 10 results.
+
+- :abbr:`MAP (Mean Average Precision)` measures how well relevant
+  documents rank across the entire result set.
+
+- :abbr:`MRR (Mean Reciprocal Rank)` measures how quickly the first
+  relevant document appears in the result set.
+
+Judged relevance is the correct method for measuring fusion and
+reranking quality. Recall against exact nearest neighbors, used
+elsewhere on this page, measures index quality.
+
+.. tabs::
+
+   .. tab:: NDCG@10
+      :tabid: fig7-ndcg
+
+      .. figure:: /images/performance/quality-rerank-depth-50-ndcg10.svg
+         :alt: NDCG at 10 for lexical, vector, hybrid, and reranked systems at rerank depth 50
+         :figwidth: 650px
+
+         Figure 7. NDCG@10 by system at a rerank depth of 50.
+
+   .. tab:: MAP
+      :tabid: fig7-map
+
+      .. figure:: /images/performance/quality-rerank-depth-50-map.svg
+         :alt: MAP for lexical, vector, hybrid, and reranked systems at rerank depth 50
+         :figwidth: 650px
+
+         Figure 7. MAP by system at a rerank depth of 50.
+
+   .. tab:: MRR
+      :tabid: fig7-mrr
+
+      .. figure:: /images/performance/quality-rerank-depth-50-mrr.svg
+         :alt: MRR for lexical, vector, hybrid, and reranked systems at rerank depth 50
+         :figwidth: 650px
+
+         Figure 7. MRR by system at a rerank depth of 50.
+
+Reranking is the largest single relevance lever. At depth 50,
+:pipeline:`$rerank` lifts NDCG@10 by 13 points over vector search
+alone, and 10 points over hybrid, with similar gains in MAP and MRR.
+Depth matters because a reranker can promote only documents passed to
+this stage. We recommend tuning rerank depth according to your
+``limit`` value and desired relevance and latency thresholds.
+
+Hybrid search is also highly effective: hybrid alone beats vector alone
+by 3 to 4 points and lexical alone by 5 points. With reranking added,
+hybrid and vector score about the same, because both candidate sets
+already contain most of the relevant documents. Use hybrid search to
+improve relevance without reranking inference latency, and tune the
+lexical and vector pipeline weights to fit your data.
+
+To learn how to run hybrid search, see :ref:`avs-hybrid-search`.

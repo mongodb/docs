@@ -2,14 +2,15 @@
 query = [
   {
     "$vectorSearch": {
-      "index": "large_vector_index",
-      "path": "embedding",
+      "index": "scalar-quantized",  # or "binary-quantized"
+      "path": "vector",
       "queryVector": embedding.tolist(),
-      "limit": k,
       "numCandidates": candidates,
+      "limit": k,
+      "concurrent": True
     }
   },
   {
-    "$project": {"embedding": 0}
+    "$project": {"vector": 0}
   }
 ]

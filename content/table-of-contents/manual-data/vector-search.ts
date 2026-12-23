@@ -191,6 +191,7 @@ const tocData: TocItem[] = [
   {
     label: 'Performance Benchmark',
     contentSite: 'vector-search',
+    url: '/docs/vector-search/benchmark/benchmark-tests',
     collapsible: true,
     items: [
       {
