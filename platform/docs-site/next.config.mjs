@@ -164,7 +164,7 @@ function bundleStatsPlugin() {
 const nextConfig = {
   // `versioning` ships as TypeScript, not built to JS, so Next has to
   // compile it like first-party code.
-  transpilePackages: ['versioning', '@platform/i18n'],
+  transpilePackages: ['versioning', '@platform/i18n', '@platform/heading-ids'],
   pageExtensions: ['mdx', 'tsx', 'ts'],
   trailingSlash: true,
   // Next treats a last-segment dot as a file and 308s `/foo.bar/` → `/foo.bar`,
@@ -298,7 +298,7 @@ const nextConfig = {
 const staticExportConfig = {
   // `versioning` ships as TypeScript, not built to JS, so Next has to
   // compile it like first-party code.
-  transpilePackages: ['versioning', '@platform/i18n'],
+  transpilePackages: ['versioning', '@platform/i18n', '@platform/heading-ids'],
   output: 'export',
   trailingSlash: true,
   skipTrailingSlashRedirect: true,

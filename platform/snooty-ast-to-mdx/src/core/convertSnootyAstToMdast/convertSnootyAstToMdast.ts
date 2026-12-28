@@ -25,7 +25,8 @@ import { buildVersionElementParts } from './buildVersionElementParts';
 import { computeComposableTutorialData, buildComposableOptionsFromNode } from './computeComposableTutorialData';
 import { extractInlineDisplayText } from './extractInlineDisplayText';
 import { parseAbbrText } from './parseAbbrText';
-import { normalizeHeadingOptions, assignRenderedHeadingIds, collectRenderedHeadings } from './normalizeHeadingOptions';
+import { collectRenderedHeadings } from '@platform/heading-ids';
+import { normalizeHeadingOptions, assignRenderedHeadingIds } from './normalizeHeadingOptions';
 import stableStringify from 'fast-json-stable-stringify';
 
 // Toctree is navigation structure only – not rendered in page content
@@ -2647,7 +2648,7 @@ export const convertSnootyAstToMdast = (root: SnootyNode, options?: ConvertSnoot
   if (Array.isArray(pageOptions.headings)) {
     pageOptions.headings = assignRenderedHeadingIds(
       normalizeHeadingOptions(pageOptions.headings as Parameters<typeof normalizeHeadingOptions>[0]),
-      collectRenderedHeadings(contentChildren as SnootyNode[]),
+      collectRenderedHeadings(contentChildren),
     );
   }
 

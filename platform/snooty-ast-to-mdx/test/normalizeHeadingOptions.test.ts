@@ -1,7 +1,5 @@
-import type { SnootyNode } from '../src/core/convertSnootyAstToMdast/types';
 import {
   normalizeHeadingOptions,
-  collectRenderedHeadings,
   assignRenderedHeadingIds,
 } from '../src/core/convertSnootyAstToMdast/normalizeHeadingOptions';
 
@@ -99,35 +97,6 @@ describe('normalizeHeadingOptions', () => {
 
     expect(heading.title).toEqual([{ type: 'strong', children: [{ type: 'text', value: 'MQL' }] }]);
     expect(heading.id).toBe('mql');
-  });
-});
-
-describe('collectRenderedHeadings', () => {
-  it('collects StepHeading and Collapsible titles, which are not heading nodes in the mdast', () => {
-    const jsx = (name: string, attrs: { name: string; value: unknown }[], children: SnootyNode[] = []): SnootyNode => ({
-      type: 'mdxJsxFlowElement',
-      name,
-      attributes: attrs,
-      children,
-    });
-    const headings = collectRenderedHeadings([
-      { type: 'heading', depth: 2, children: [{ type: 'text', value: 'Overview' }] },
-      jsx(
-        'StepHeading',
-        [{ name: 'headingLevel', value: { type: 'mdxJsxAttributeValueExpression', value: '3' } }],
-        [{ type: 'paragraph', children: [{ type: 'text', value: 'Create the index.' }] }],
-      ),
-      jsx('Collapsible', [
-        { name: 'heading', value: 'Which fields contain search terms?' },
-        { name: 'headingLevel', value: { type: 'mdxJsxAttributeValueExpression', value: '3' } },
-      ]),
-    ]);
-
-    expect(headings).toEqual([
-      { depth: 2, text: 'Overview', matchText: 'Overview' },
-      { depth: 3, text: 'Create the index.', matchText: 'Create the index.' },
-      { depth: 3, text: 'Which fields contain search terms?', matchText: 'Which fields contain search terms?' },
-    ]);
   });
 });
 
