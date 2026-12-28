@@ -105,6 +105,7 @@ For detecting and fixing linter-flagged issues in content/.
 |---|---|
 | `/ai-integration-page` | Generate a new AI framework integration page for content/atlas/source/ai-integrations/ — either a reference page or a get started tutorial page |
 | `/atlas-qa-setup` | Provision a temporary Atlas test cluster for testing documentation examples |
+| `/dop-pr` | Write or shorten the description of a pull request for a DOP ticket: a short summary, one review-focus pointer, and proof the change works on a real run (current vs staging links, a CI log line, or short local steps) |
 
 ## Other Tools
 
