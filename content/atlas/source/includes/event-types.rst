@@ -1,4 +1,4 @@
-.. Last updated: December 10, 2026 at 10:42 AM EST
+.. Last updated: December 24, 2026 at 01:19 PM EST
 
 .. list-table::
    :header-rows: 1
@@ -156,6 +156,18 @@
      - .. _atlas_event_alert_config_enabled_audit:
 
        Alert configuration enabled
+     - no
+
+   * - ``ALERT_CONFIG_SNOOZED_AUDIT``
+     - .. _atlas_event_alert_config_snoozed_audit:
+
+       Alert configuration snoozed
+     - no
+
+   * - ``ALERT_CONFIG_UNSNOOZED_AUDIT``
+     - .. _atlas_event_alert_config_unsnoozed_audit:
+
+       Alert configuration unsnoozed
      - no
 
    * - ``ALERT_HOST_SSH_SESSION_STARTED``
@@ -864,6 +876,12 @@
      - .. _atlas_event_bucket_deleted_audit:
 
        A export bucket has been deleted
+     - no
+
+   * - ``BUCKET_PRIVATE_NETWORKING_TOGGLED_AUDIT``
+     - .. _atlas_event_bucket_private_networking_toggled_audit:
+
+       An export bucket's private networking setting has been updated
      - no
 
    * - ``BULK_HEAD_MOVE``
@@ -2126,6 +2144,12 @@
        Too much time has passed since the last successful snapshot
      - yes
 
+   * - ``CPS_RESTORE_ADMIN_FAILED_AUDIT``
+     - .. _atlas_event_cps_restore_admin_failed_audit:
+
+       An admin marked a non-terminal Cloud Backup collection restore job as failed
+     - no
+
    * - ``CPS_RESTORE_AUTH_AUDIT``
      - .. _atlas_event_cps_restore_auth_audit:
 
@@ -2252,6 +2276,12 @@
        Credit Amount Remaining Cents Modified
      - no
 
+   * - ``CREDIT_APPLIED_RETROACTIVELY``
+     - .. _atlas_event_credit_applied_retroactively:
+
+       Credit applied retroactively to invoice
+     - no
+
    * - ``CREDIT_AWS_ACCOUNT_ID_MODIFIED``
      - .. _atlas_event_credit_aws_account_id_modified:
 
@@ -2286,6 +2316,12 @@
      - .. _atlas_event_credit_azure_subscription_id_modified:
 
        Credit Azure Subscription ID Modified
+     - no
+
+   * - ``CREDIT_BACKFILLED``
+     - .. _atlas_event_credit_backfilled:
+
+       Credit backfilled to invoice
      - no
 
    * - ``CREDIT_CARD_ABOUT_TO_EXPIRE``
@@ -2334,6 +2370,12 @@
      - .. _atlas_event_credit_issued:
 
        Credit issued
+     - no
+
+   * - ``CREDIT_LINE_ITEMS_DELETED``
+     - .. _atlas_event_credit_line_items_deleted:
+
+       Credit line items deleted from invoice
      - no
 
    * - ``CREDIT_PULLED_FWD``
@@ -3017,7 +3059,7 @@
    * - ``FTS_INDEX_DELETION_FAILED``
      - .. _atlas_event_fts_index_deletion_failed:
 
-       Failed to delete Atlas Search indexes
+       Failed to delete MongoDB Search indexes
      - yes
 
    * - ``FTS_INDEX_PARTITIONS_CHANGED``
@@ -3407,7 +3449,7 @@
    * - ``HOST_EXTERNAL_LOG_SINK_DROPPING_RECORDS``
      - .. _atlas_event_host_external_log_sink_dropping_records:
 
-       Log records are dropping on this host before collection and cannot be recovered or exported.
+       Log records are dropping on this host before collection and cannot be recovered or exported
      - yes
 
    * - ``HOST_EXTERNAL_LOG_SINK_EXPORT_DOWN``
@@ -3425,7 +3467,7 @@
    * - ``HOST_EXTERNAL_LOG_SINK_STOPPED_DROPPING_RECORDS``
      - .. _atlas_event_host_external_log_sink_stopped_dropping_records:
 
-       Log records stopped dropping on this host during log collection.
+       Log records stopped dropping on this host during log collection
      - yes
 
    * - ``HOST_HAS_INDEX_SUGGESTIONS``
@@ -3541,6 +3583,12 @@
 
        Host experienced a rollback
      - yes
+
+   * - ``HOST_SEARCH_CONFIG_OVERRIDES_UPDATED``
+     - .. _atlas_event_host_search_config_overrides_updated:
+
+       The search configuration admin overrides of a host were updated by an administrator
+     - no
 
    * - ``HOST_SEARCH_NODE_INDEX_FAILED``
      - .. _atlas_event_host_search_node_index_failed:
@@ -4004,6 +4052,24 @@
        Log Streaming enabled
      - no
 
+   * - ``LOG_STREAMING_EVENT_BACKFILL_FAILED``
+     - .. _atlas_event_log_streaming_event_backfill_failed:
+
+       Event export backfill failed. Some historical events may not have been delivered.
+     - yes
+
+   * - ``LOG_STREAMING_EVENT_BACKFILL_STARTED``
+     - .. _atlas_event_log_streaming_event_backfill_started:
+
+       Event export backfill started.
+     - no
+
+   * - ``LOG_STREAMING_EVENT_BACKFILL_SUCCEEDED``
+     - .. _atlas_event_log_streaming_event_backfill_succeeded:
+
+       Event export backfill completed. All historical events were delivered.
+     - yes
+
    * - ``LOG_STREAMING_EXPORT_FAILED_NONRETRYABLE``
      - .. _atlas_event_log_streaming_export_failed_nonretryable:
 
@@ -4392,6 +4458,12 @@
      - .. _atlas_event_mongosqld_logs_downloaded:
 
        User downloaded logs for a BI Connector instance in this project.
+     - no
+
+   * - ``MONGOS_TOPOLOGY_STAGED``
+     - .. _atlas_event_mongos_topology_staged:
+
+       Dedicated mongos topology staged ahead of cluster creation
      - no
 
    * - ``MONGOTUNE_ALERT``
@@ -5474,6 +5546,12 @@
        Monitoring for host paused
      - no
 
+   * - ``PAYMENT_CANCELLED``
+     - .. _atlas_event_payment_cancelled:
+
+       Payment cancelled
+     - no
+
    * - ``PAYMENT_DUE_DATE_EXTENDED``
      - .. _atlas_event_payment_due_date_extended:
 
@@ -5749,6 +5827,18 @@
 
        Profiler configured to capture all operations on a host, which might result in a significant performance impact.
      - yes
+
+   * - ``PROJECT_ALERTS_SNOOZED``
+     - .. _atlas_event_project_alerts_snoozed:
+
+       Project alerts snoozed
+     - no
+
+   * - ``PROJECT_ALERTS_UNSNOOZED``
+     - .. _atlas_event_project_alerts_unsnoozed:
+
+       Project alerts unsnoozed
+     - no
 
    * - ``PROJECT_BYPASSED_MAINTENANCE``
      - .. _atlas_event_project_bypassed_maintenance:
@@ -6290,6 +6380,12 @@
        Search node tier overrides were updated by an administrator
      - no
 
+   * - ``SEARCH_AUTOSCALING_EVALUATION_UPDATED``
+     - .. _atlas_event_search_autoscaling_evaluation_updated:
+
+       Search autoscaling evaluations were paused or resumed by an administrator
+     - no
+
    * - ``SEARCH_AUTO_MIGRATION_ADVISORY``
      - .. _atlas_event_search_auto_migration_advisory:
 
@@ -6313,6 +6409,30 @@
 
        The cluster mongot version override was updated by an administrator
      - no
+
+   * - ``SEARCH_COMPUTE_AUTO_SCALE_COMPLETED``
+     - .. _atlas_event_search_compute_auto_scale_completed:
+
+       Search compute auto-scaling completed
+     - no
+
+   * - ``SEARCH_COMPUTE_AUTO_SCALE_HEAP_BLOCKED``
+     - .. _atlas_event_search_compute_auto_scale_heap_blocked:
+
+       Search autoscaling could not relieve heap pressure
+     - yes
+
+   * - ``SEARCH_COMPUTE_AUTO_SCALE_INITIATED``
+     - .. _atlas_event_search_compute_auto_scale_initiated:
+
+       Search compute auto-scaling initiated
+     - yes
+
+   * - ``SEARCH_COMPUTE_AUTO_SCALE_MAX_TIER_FAIL``
+     - .. _atlas_event_search_compute_auto_scale_max_tier_fail:
+
+       Search auto-scaling did not initiate due to maximum configured search tier
+     - yes
 
    * - ``SEARCH_DEPLOYMENT_CREATED``
      - .. _atlas_event_search_deployment_created:
@@ -6758,6 +6878,12 @@
        New SSL certificate has been successfully issued for a cluster instance
      - no
 
+   * - ``STAGED_MONGOS_TOPOLOGY_REMOVED``
+     - .. _atlas_event_staged_mongos_topology_removed:
+
+       Dedicated mongos topology staged ahead of cluster creation removed
+     - no
+
    * - ``STANDBY_LINK_INITIALIZATION_STUCK``
      - .. _atlas_event_standby_link_initialization_stuck:
 
@@ -7044,12 +7170,6 @@
      - .. _atlas_event_sync_store_config_change:
 
        Sync store configuration changed
-     - no
-
-   * - ``SYNC_STORE_DELETED``
-     - .. _atlas_event_sync_store_deleted:
-
-       Sync store deleted
      - no
 
    * - ``TAGS_MODIFIED``
