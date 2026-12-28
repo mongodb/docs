@@ -30,9 +30,9 @@ its batches (see [Pipeline](#pipeline)), so callers can
 track spend without extra API traffic. The LLM backends report the token
 counts from the provider's `usage` block — `input`, `output`, and
 `cache_read`/`cache_write` when the provider reports prompt caching — plus
-`attempts` (2) when a timeout caused one retry, since that call billed the
-provider twice even though the reported counts cover only the successful
-attempt. `StubBackend` reports rough token estimates (~4 chars/token). When a
+`attempts` when a call was retried (2 after one retry), since a timed-out
+attempt may have billed the provider even though the reported counts cover
+only the successful attempt. `StubBackend` reports rough token estimates (~4 chars/token). When a
 backend cannot report usage it leaves `meta.usage` absent rather than
 guessing.
 
@@ -157,10 +157,16 @@ take precedence over whichever gateway's default is in play.
 
 Whole-request failures (HTTP error, timeout, unparseable or mis-shaped
 output) throw `BackendError`; the pipeline degrades them to per-key
-errors so the response shape stays stable. A timed-out request is retried
-once after a delay of up to 1 s, so a timed-out call can take up to twice
-its configured timeout plus a second, and the same batch may reach the
-provider twice.
+errors so the response shape stays stable. Before that, the transport
+retries a request that failed with a network error, HTTP 408, 429 or 5xx,
+or a timeout: up to 4 attempts in all, waiting about 2 s, 4 s, then 8 s
+between them, and logging a `translation provider retry` line for each.
+The first failure always gets a retry. A later one does only while the
+failed attempts have used less than the configured timeout between them,
+so a slow failure (a timeout, or a gateway 504 that arrives just before
+it) gets one retry and a call takes at most about twice its configured
+timeout. The same batch may reach the provider more than once. Other
+statuses (400, 401, ...) are not retried.
 
 `AnthropicBackend` (`src/backends/llm/anthropic/backend.ts`) calls the AI
 Gateway's Anthropic Messages API (`claude-sonnet-5-5`) and implements the

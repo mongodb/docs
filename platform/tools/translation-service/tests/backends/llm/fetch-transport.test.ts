@@ -63,6 +63,8 @@ describe("createFetchTransport", () => {
   });
 
   it("labels a non-abort failure with the provider", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const fetchImpl = (() =>
       Promise.reject(new Error("connection reset"))) as unknown as typeof fetch;
     const transport = createFetchTransport({
@@ -70,7 +72,9 @@ describe("createFetchTransport", () => {
       provider: "openai",
       fetchImpl,
     });
-    await expect(transport(request)).rejects.toMatchObject({
+    const pending = transport(request).catch((cause: unknown) => cause);
+    await jest.runAllTimersAsync();
+    expect(await pending).toMatchObject({
       constructor: BackendError,
       reason: "provider_http_error",
       provider: "openai",
@@ -155,7 +159,7 @@ describe("createFetchTransport retry", () => {
 
     const pending = transport(wholeFileRequest);
     await jest.advanceTimersByTimeAsync(50);
-    await jest.advanceTimersByTimeAsync(249);
+    await jest.advanceTimersByTimeAsync(1249);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(1);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
@@ -183,7 +187,7 @@ describe("createFetchTransport retry", () => {
     expect(await response.text()).toBe("second-body");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
-      "translation provider retry: provider=openai failed_attempt=1 next_attempt=2 reason=provider_timeout timeout_ms=50 delay_ms=250",
+      "translation provider retry: provider=openai failed_attempt=1 next_attempt=2 reason=provider_timeout timeout_ms=50 delay_ms=1250",
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-test-value");
     expect(JSON.stringify(warn.mock.calls)).not.toContain("source-marker");
@@ -212,7 +216,7 @@ describe("createFetchTransport retry", () => {
 
     const pending = transport(request).catch((cause: unknown) => cause);
     await jest.advanceTimersByTimeAsync(50);
-    await jest.advanceTimersByTimeAsync(250);
+    await jest.advanceTimersByTimeAsync(1250);
     await jest.runOnlyPendingTimersAsync();
     const error = await pending;
 
@@ -225,25 +229,60 @@ describe("createFetchTransport retry", () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
-  it("does not retry a non-timeout fetch rejection", async () => {
-    const cause = new Error("connection reset");
+  it("does not fail a request that gets HTTP 500 twice and then succeeds", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
-    const fetchImpl = jest.fn(async () => Promise.reject(cause));
+    const replies = [
+      new Response("oops", { status: 500 }),
+      new Response("oops", { status: 500 }),
+      new Response("translated", { status: 200 }),
+    ];
+    const fetchImpl = jest.fn(async () => replies.shift()!);
     const transport = createFetchTransport({
       timeoutMs: 1000,
-      provider: "openai",
+      provider: "anthropic",
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
 
-    await expect(transport(request)).rejects.toMatchObject({
-      reason: "provider_http_error",
-      cause,
-    });
+    const pending = transport(request);
+    await jest.advanceTimersByTimeAsync(999);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(warn).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(2000);
+    const response = await pending;
+
+    expect(response.ok).toBe(true);
+    expect(response.attempts).toBe(3);
+    expect(await response.text()).toBe("translated");
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      "translation provider retry: provider=anthropic failed_attempt=1 next_attempt=2 reason=http_500 delay_ms=1000",
+      "translation provider retry: provider=anthropic failed_attempt=2 next_attempt=3 reason=http_500 delay_ms=2000",
+    ]);
+    expect(jest.getTimerCount()).toBe(0);
   });
 
-  it("does not retry a returned non-OK HTTP response", async () => {
+  it.each([408, 429, 503])("retries HTTP %i", async (status) => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const replies = [new Response("", { status }), new Response("ok", { status: 200 })];
+    const fetchImpl = jest.fn(async () => replies.shift()!);
+    const transport = createFetchTransport({
+      timeoutMs: 1000,
+      provider: "anthropic",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pending = transport(request);
+    await jest.runAllTimersAsync();
+
+    expect((await pending).status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns the last response when every attempt gets a retryable status", async () => {
+    jest.useFakeTimers();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const fetchImpl = jest.fn(async () => new Response("unavailable", { status: 503 }));
     const transport = createFetchTransport({
@@ -252,11 +291,71 @@ describe("createFetchTransport retry", () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
 
-    const response = await transport(request);
+    const pending = transport(request);
+    await jest.runAllTimersAsync();
+    const response = await pending;
+
     expect(response.ok).toBe(false);
     expect(response.status).toBe(503);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not retry a status the same request would get again", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchImpl = jest.fn(async () => new Response("bad request", { status: 400 }));
+    const transport = createFetchTransport({
+      timeoutMs: 1000,
+      provider: "openai",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const response = await transport(request);
+    expect(response.status).toBe(400);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("retries a network error and recovers", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    let attempt = 0;
+    const fetchImpl = jest.fn(async () => {
+      if (++attempt === 1) throw new Error("fetch failed");
+      return new Response("ok", { status: 200 });
+    });
+    const transport = createFetchTransport({
+      timeoutMs: 1000,
+      provider: "anthropic",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pending = transport(request);
+    await jest.runAllTimersAsync();
+
+    expect((await pending).attempts).toBe(2);
+    expect(warn).toHaveBeenCalledWith(
+      "translation provider retry: provider=anthropic failed_attempt=1 next_attempt=2 reason=network_error delay_ms=1000",
+    );
+  });
+
+  it("throws the last network error after four failed attempts", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const cause = new Error("connection reset");
+    const fetchImpl = jest.fn(async () => Promise.reject(cause));
+    const transport = createFetchTransport({
+      timeoutMs: 1000,
+      provider: "openai",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pending = transport(request).catch((error: unknown) => error);
+    await jest.runAllTimersAsync();
+
+    expect(await pending).toMatchObject({ reason: "provider_http_error", cause });
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
 
   it("uses the current attempt signal when classifying a later network failure", async () => {
@@ -284,10 +383,56 @@ describe("createFetchTransport retry", () => {
 
     const pending = transport(request).catch((cause: unknown) => cause);
     await jest.advanceTimersByTimeAsync(50);
-    await jest.runOnlyPendingTimersAsync();
+    await jest.runAllTimersAsync();
     const error = await pending;
     expect(error).toMatchObject({ reason: "provider_http_error" });
     expect((error as BackendError).cause).toBe(secondCause);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a gateway error that arrives just before the timeout once only", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchImpl = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          setTimeout(() => resolve(new Response("gateway timeout", { status: 504 })), 231);
+        }),
+    );
+    const transport = createFetchTransport({
+      timeoutMs: 232,
+      provider: "anthropic",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pending = transport(request);
+    await jest.runAllTimersAsync();
+    const response = await pending;
+
+    expect(response.status).toBe(504);
+    expect(response.attempts).toBe(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops retrying once the failed attempts have used up the timeout", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchImpl = jest.fn(
+      () =>
+        new Promise<Response>((_resolve, reject) => {
+          setTimeout(() => reject(new Error("socket hang up")), 40);
+        }),
+    );
+    const transport = createFetchTransport({
+      timeoutMs: 100,
+      provider: "openai",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pending = transport(request).catch((cause: unknown) => cause);
+    await jest.runAllTimersAsync();
+
+    expect(await pending).toMatchObject({ reason: "provider_http_error" });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 });

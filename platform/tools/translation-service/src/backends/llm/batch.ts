@@ -11,9 +11,10 @@ import { buildUserPrompt } from "./prompt.js";
 
 /**
  * Attach the transport's attempt count to a usage record. A retried call
- * billed the provider twice but reported usage only for the final attempt,
- * so the recorded totals understate the bill; `attempts` makes that visible
- * without inflating the token counts the provider actually reported.
+ * reports usage only for its final attempt, and an earlier attempt that
+ * timed out may have been billed too, so the recorded totals can understate
+ * the bill; `attempts` makes that visible without inflating the token counts
+ * the provider actually reported.
  */
 export function usageAttempts(
   usage: Usage | undefined,
