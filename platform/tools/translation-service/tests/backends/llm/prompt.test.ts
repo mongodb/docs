@@ -158,13 +158,13 @@ describe("prompt", () => {
     });
 
     it("gives locales with no rules written yet no language block", () => {
-      for (const locale of ["ja-jp", "ko-kr", "zh-cn", "fr", "es-mx"]) {
+      for (const locale of ["ko-kr", "zh-cn", "fr", "es-mx"]) {
         expect(buildLanguageRules(locale)).toBe("");
       }
     });
 
     it("keeps user prompts byte-identical for locales with no rules written yet", () => {
-      for (const locale of ["ja-jp", "ko-kr", "zh-cn"]) {
+      for (const locale of ["ko-kr", "zh-cn"]) {
         const translate = closing.replace("LOCALE", locale);
         expect(buildUserPrompt("en", locale, content)).toBe(translate);
         expect(buildUserPrompt("en", locale, content, sheet)).toBe(
@@ -204,6 +204,40 @@ describe("prompt", () => {
       expect(
         buildLanguageRules("pt-br").endsWith("does not break the rule to preserve structure.")
       ).toBe(true);
+    });
+  });
+
+  describe("Japanese language rules", () => {
+    const content = '[{"key":"a","value":"Hi"}]';
+
+    it("leads the ja-jp user prompt with the Japanese block", () => {
+      const prompt = buildUserPrompt("en", "ja-jp", content, sheet);
+      expect(prompt.startsWith(buildLanguageRules("ja-jp"))).toBe(true);
+      expect(prompt.indexOf("Glossary terms")).toBeGreaterThan(
+        prompt.indexOf(buildLanguageRules("ja-jp"))
+      );
+    });
+
+    it("still sends the Japanese block when the batch has no glossary terms", () => {
+      const prompt = buildUserPrompt("en", "ja-jp", content);
+      expect(prompt.startsWith(buildLanguageRules("ja-jp"))).toBe(true);
+      expect(prompt).not.toContain("Glossary terms");
+    });
+
+    it("covers redundant 内, 専用, word order around kept terms and one spelling per page", () => {
+      const rules = buildLanguageRules("ja-jp");
+      expect(rules).toContain("内");
+      expect(rules).toContain("専用");
+      expect(rules).toContain("word order");
+      expect(rules).toContain("one spelling");
+    });
+
+    it("leaves out the optional からなる preference", () => {
+      expect(buildLanguageRules("ja-jp")).not.toContain("からなる");
+    });
+
+    it("lets the glossary win over the spelling rule", () => {
+      expect(buildLanguageRules("ja-jp")).toContain("glossary option takes precedence");
     });
   });
 

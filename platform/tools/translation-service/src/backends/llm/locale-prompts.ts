@@ -26,8 +26,15 @@ export const PORTUGUESE_LANGUAGE_RULES: readonly string[] = [
   "Adding articles and reordering words as these rules describe does not break the rule to preserve structure.",
 ];
 
-/** Japanese language rules — not written yet. */
-export const JAPANESE_LANGUAGE_RULES: readonly string[] = [];
+export const JAPANESE_LANGUAGE_RULES: readonly string[] = [
+  "Japanese",
+  "Write natural Japanese technical documentation, not a word-for-word copy of the English sentence.",
+  '- Avoid 内 after a noun where の already says that something belongs to or is part of it ("入力ドキュメントのフィールド", "パイプラインの次のステージ", not "入力ドキュメント内のフィールド", "パイプライン内の次のステージ"). Keep 内 where the sentence contrasts inside with outside.',
+  '- Translate "purpose-built" and "specially designed" as 専用 ("専用のステージ"), not 特別に設計された. 特別 reads as "special", not "built for one purpose".',
+  "- Keep Japanese word order and particles around an English term that stays in English or is a placeholder. Treat the term as a noun: the modifier comes before it and the particle comes right after it, as with a translated noun. Do not leave the term as a bare fragment that the sentence runs into.",
+  "- Within one page, write each concept with one spelling. Do not alternate between spellings such as 読み取り and 読取り. A glossary option takes precedence over this rule.",
+  "Reordering words as these rules describe does not break the rule to preserve structure.",
+];
 
 /** Korean language rules — not written yet. */
 export const KOREAN_LANGUAGE_RULES: readonly string[] = [];
