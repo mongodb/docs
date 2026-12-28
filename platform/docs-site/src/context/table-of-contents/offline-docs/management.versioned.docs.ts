@@ -3666,6 +3666,11 @@ export const toc: L1TocItem[] = [
                         url: '/docs/:version/tutorial/configure-ssl',
                       },
                       {
+                        label: 'Enable Hybrid Post-Quantum Key Exchange',
+                        contentSite: 'docs',
+                        url: '/docs/:version/core/tls/enable-hybrid-pqc-tls',
+                      },
+                      {
                         label: 'Upgrade Cluster',
                         contentSite: 'docs',
                         url: '/docs/:version/tutorial/upgrade-cluster-to-ssl',

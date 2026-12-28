@@ -2621,6 +2621,7 @@ export const toc: L1TocItem[] = [
                 label: 'Performance Benchmark',
                 contentSite: 'vector-search',
                 collapsible: true,
+                url: '/docs/vector-search/benchmark/benchmark-tests',
                 items: [
                   {
                     label: 'Benchmark Overview',

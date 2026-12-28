@@ -222,11 +222,39 @@ function formatTocItem(item: TocItemLoose, indent: number = 0): string {
 }
 
 /**
+ * Builds the docset root URL for the top-level link from the first TOC URL
+ * that has a `:version` segment. The URL prefix often differs from the
+ * contentSite (atlas-operator is served under /docs/atlas/operator/), so the
+ * contentSite alone cannot be used.
+ */
+function findDocsetRootUrl(
+  items: TocItemLoose[],
+  contentSite: string,
+  version: string,
+): string | undefined {
+  for (const item of items) {
+    if (item.url && item.contentSite === contentSite && !item.isExternal) {
+      const match = item.url.match(/^(.*?\/):version(?:\/|$)/);
+      if (match) {
+        return `${match[1]}${version}/`;
+      }
+    }
+    if (item.items) {
+      const found = findDocsetRootUrl(item.items, contentSite, version);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
  * Generates the TypeScript file content for the legacy TOC.
  */
 function generateTypeScriptContent(
   contentSite: string,
-  version: string,
+  rootUrl: string,
   tocItems: TocItemLoose[],
   offline?: boolean,
 ): string {
@@ -242,7 +270,7 @@ export const toc: L1TocItem[] = [
   {
     label: '${label}',
     contentSite: '${contentSite}',
-    url: '/docs/${contentSite}/${version}/',
+    url: '${rootUrl}',
     items: [
 ${itemsFormatted},
     ],
@@ -317,10 +345,18 @@ async function generateLegacyToc(options: CommandLineOptions): Promise<void> {
     `\n Total: ${totalItems} item(s) across ${wrappedItems.length} group(s)`,
   );
 
+  let rootUrl = findDocsetRootUrl(AssossiatedGroups, contentSite, version);
+  if (!rootUrl) {
+    rootUrl = `/docs/${contentSite}/${version}/`;
+    console.warn(
+      `\n No :version URL found for ${contentSite}. Check the top-level link: ${rootUrl}`,
+    );
+  }
+
   // Generate TypeScript content
   const tsContent = generateTypeScriptContent(
     contentSite,
-    version,
+    rootUrl,
     wrappedItems,
     offline,
   );
