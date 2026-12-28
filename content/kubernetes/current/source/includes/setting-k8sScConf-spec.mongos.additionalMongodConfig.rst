@@ -6,10 +6,9 @@
    </reference/deployment-advanced-options/>` with
    which you want to start each :term:`mongos` instance.
    
-   The |k8s-op-short| supports all configuration options that the MongoDB
-   version you deploy through the {+mdbagent+} supports, except that the 
-   |k8s-op-short| overrides values that you provide for any of the 
-   following options:
+   The {+mdbagent+} supports all configuration options for the MongoDB
+   version that you deploy. The |k8s-op-short| overrides your values for
+   the following options:
    
    - :setting:`net.tls.certificateKeyFile`
    - :setting:`net.tls.clusterFile`
