@@ -355,6 +355,10 @@
             The MongoDB Backup Restore Utility doesn't support
             authentication, so you can't start this temporary database with
             authentication.
+
+            Because this instance doesn't require credentials, restrict network
+            access to it and stop it as soon as the MongoDB Backup Restore
+            Utility finishes.
       
       #. Run the MongoDB Backup Restore Utility on your target host.
          Run it once for the replica set.
