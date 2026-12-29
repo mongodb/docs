@@ -91,6 +91,35 @@ export function detectTerms(
   return found;
 }
 
+/**
+ * What `term` would be the plural of ("strings" -> "string"). Spelling alone
+ * cannot tell a plural from a word that ends in s, so "Atlas" yields "Atla".
+ * The result is only searched for, and a match is reported as it was written.
+ */
+function possibleSingularsOf(term: string): string[] {
+  return [term.slice(0, -1), term.slice(0, -2), `${term.slice(0, -3)}y`].filter((candidate) =>
+    pluralVariationsOf(candidate).includes(term),
+  );
+}
+
+/**
+ * The first whole-word occurrence of `term` in `text`, singular or plural,
+ * exactly as the text spells it; undefined when there is none. Case is ignored
+ * only for an all-lowercase term ("string" at the start of a sentence): the
+ * lowercase of a capitalised one is often an ordinary word ("Motor", "Go").
+ */
+export function findWrittenTerm(text: string, term: string): string | undefined {
+  const forms = [term, ...pluralVariationsOf(term), ...possibleSingularsOf(term)];
+  const ignoreCase = term === term.toLowerCase();
+  let first: RegExpExecArray | undefined;
+  for (const form of forms) {
+    if (form.length === 0) continue;
+    const found = termPattern(form, ignoreCase).exec(text);
+    if (found !== null && (first === undefined || found.index < first.index)) first = found;
+  }
+  return first?.[0];
+}
+
 /** `text` with every whole-token occurrence of `term` replaced by a space. */
 export function removeTerm(text: string, term: string, options: DetectOptions = {}): string {
   return text.replace(termPattern(term, options.ignoreCase), " ");

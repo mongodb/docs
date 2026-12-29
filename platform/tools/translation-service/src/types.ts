@@ -28,15 +28,20 @@ export interface TranslationError {
 /** Stable identifiers for non-fatal findings on a key that still translated. */
 export type TranslationWarningCode =
   | "PLACEHOLDER_COUNT_REDUCED"
-  | "PLACEHOLDER_COUNT_INCREASED";
+  | "PLACEHOLDER_COUNT_INCREASED"
+  | "PLACEHOLDER_WRITTEN_OUT";
 
 export interface TranslationWarning {
   code: TranslationWarningCode;
   message: string;
-  /** The protected term whose number of mentions changed. */
+  /** The protected term whose number of mentions changed, or that lost its token. */
   term: string;
+  /** Times the term's token was sent. */
   expected: number;
+  /** Times the token came back; 0 for PLACEHOLDER_WRITTEN_OUT. */
   found: number;
+  /** PLACEHOLDER_WRITTEN_OUT only: the term as the translation spells it. */
+  written?: string | undefined;
   /** Full source text of the key, so the drop can be reviewed in context. */
   source: string;
   /** Full translated text of the key, with protected terms restored. */

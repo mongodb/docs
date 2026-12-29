@@ -212,6 +212,81 @@ describe("translate", () => {
     expect(response.meta.partial_failure).toBe(false);
   });
 
+  // The four dropped-token failures from the pt-br bulk run (DOP-7627): each
+  // is the English the sync sent and the text the model returned.
+  it("accepts a protected word the translation writes out, with a warning", async () => {
+    const cases: Record<
+      string,
+      { source: string; returned: string; translated: string; term: string; written?: string }
+    > = {
+      connection_string: {
+        source: "connection string",
+        returned: "string de conexão",
+        translated: "string de conexão",
+        term: "string",
+      },
+      public_api: {
+        source: "public API",
+        returned: "API pública",
+        translated: "API pública",
+        term: "API",
+      },
+      empty_strings: {
+        source: "Empty strings return 0.",
+        returned: "Strings vazias retornam 0.",
+        translated: "Strings vazias retornam 0.",
+        term: "strings",
+        written: "Strings",
+      },
+      role_arn: {
+        source:
+          "Amazon Resource Name (ARN) of the role which Atlas Data Federation uses for accessing the data stores.",
+        returned:
+          "Amazon Resource Name (ARN) da função que o __PROT2__ usa para acessar os armazenamentos de dados.",
+        translated:
+          "Amazon Resource Name (ARN) da função que o Atlas Data Federation usa para acessar os armazenamentos de dados.",
+        term: "Amazon",
+      },
+    };
+    const backend: TranslationBackend = {
+      name: "scripted",
+      async translateBatch(batch: TranslationBatchRequest) {
+        return {
+          items: batch.items.map((item) => ({
+            key: item.key,
+            status: "ok" as const,
+            text: cases[item.key]!.returned,
+          })),
+          meta: { provider: "scripted", model: "scripted-1" },
+        };
+      },
+    };
+
+    const response = await translate(
+      {
+        source_locale: "en",
+        target_locale: "pt-br",
+        content_type: "platform_strings",
+        payload: Object.fromEntries(Object.entries(cases).map(([key, c]) => [key, c.source])),
+      },
+      { backend },
+    );
+
+    expect(response.errors).toEqual({});
+    for (const [key, c] of Object.entries(cases)) {
+      expect(response.translations[key]).toBe(c.translated);
+      expect(response.warnings?.[key]).toMatchObject([
+        {
+          code: "PLACEHOLDER_WRITTEN_OUT",
+          term: c.term,
+          written: c.written ?? c.term,
+          expected: 1,
+          found: 0,
+        },
+      ]);
+    }
+  });
+
   describe("glossary", () => {
     const glossary = {
       nonTranslatableTerms: ["MongoDB"],

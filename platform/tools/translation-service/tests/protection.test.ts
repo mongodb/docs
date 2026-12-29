@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { detectTerms, protect, restore } from "../src/protection-helpers.js";
+import { detectTerms, findWrittenTerm, protect, restore } from "../src/protection-helpers.js";
 
 describe("detectTerms", () => {
   it("returns only terms present in the text, in supplied order", () => {
@@ -38,6 +38,31 @@ describe("detectTerms", () => {
 
   it("stays case-sensitive by default", () => {
     expect(detectTerms("Commit your changes", ["commit"])).toEqual([]);
+  });
+});
+
+describe("findWrittenTerm", () => {
+  it.each([
+    ["string", "string de conexão", "string"],
+    ["string", "Strings vazias", "Strings"],
+    ["strings", "Uma string vazia", "string"],
+    ["queries", "cada query", "query"],
+    ["indexes", "um index composto", "index"],
+    ["API", "API pública", "API"],
+    ["Atlas", "no atlas e no Atlas", "Atlas"],
+  ])("finds %s in %s as it was written", (term, text, written) => {
+    expect(findWrittenTerm(text, term)).toBe(written);
+  });
+
+  it.each([
+    ["API", "responde rapidamente"],
+    ["string", "cadeia de conexão"],
+    ["Atlas", "o cluster"],
+    ["Motor", "o motor de armazenamento"],
+    ["Go", "go to the next step"],
+    ["Amazon", "amazon Resource Name"],
+  ])("does not find %s in %s", (term, text) => {
+    expect(findWrittenTerm(text, term)).toBeUndefined();
   });
 });
 

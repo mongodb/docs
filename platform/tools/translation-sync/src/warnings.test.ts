@@ -55,6 +55,23 @@ describe('WarningsLog', () => {
     ]);
   });
 
+  it('labels a term the translation wrote out in place of its token', () => {
+    const out = tmpFile();
+    const logged: string[] = [];
+    const log = new WarningsLog(out, 'pt-br', undefined, (line) => logged.push(line));
+    log.forFile('content-mdx/manual/a.mdx')(
+      { k1: [{ ...warning('PLACEHOLDER_WRITTEN_OUT', 0, 1), written: 'Oplogs' }] },
+      meta,
+    );
+
+    expect(JSON.parse(fs.readFileSync(out, 'utf8'))).toMatchObject({
+      direction: 'written out',
+      code: 'PLACEHOLDER_WRITTEN_OUT',
+      written: 'Oplogs',
+    });
+    expect(logged).toEqual(['WARN content-mdx/manual/a.mdx k1: "oplog" 0/1 (written out as "Oplogs")']);
+  });
+
   it('writes an identical warning once when a file is translated again after a retry', () => {
     const out = tmpFile();
     const log = new WarningsLog(out, 'es');

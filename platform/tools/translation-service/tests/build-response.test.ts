@@ -257,6 +257,50 @@ describe("buildResponse", () => {
     });
   });
 
+  it("keeps a written-out term as the translator wrote it, restores the rest, and warns", () => {
+    const segment: ProtectedSegment = {
+      key: "role_arn",
+      source_text: "Amazon Resource Name of the role which Atlas uses",
+      source_locale: "en",
+      target_locale: "pt-br",
+      content_type: "platform_strings",
+      protected_terms: ["Amazon", "Atlas"],
+      protected_text: "__PROT1__ Resource Name of the role which __PROT2__ uses",
+      placeholders: { __PROT1__: "Amazon", __PROT2__: "Atlas" },
+    };
+    const response = buildResponse({
+      request,
+      segments: [segment],
+      outcomes: [
+        {
+          key: "role_arn",
+          status: "ok",
+          text: "Amazon Resource Name da função que o __PROT2__ usa",
+          writtenOut: [{ token: "__PROT1__", expected: 1, found: 0, written: "Amazon" }],
+        },
+      ],
+      backendMeta: { provider: "stub", model: "stub-v1" },
+    });
+    const translated = "Amazon Resource Name da função que o Atlas usa";
+    expect(response.translations["role_arn"]).toBe(translated);
+    expect(response.errors).toEqual({});
+    expect(response.warnings).toEqual({
+      role_arn: [
+        {
+          code: "PLACEHOLDER_WRITTEN_OUT",
+          message:
+            'Protected term "Amazon" was written out by the translator as "Amazon" instead of kept as its token',
+          term: "Amazon",
+          expected: 1,
+          found: 0,
+          written: "Amazon",
+          source: segment.source_text,
+          translated,
+        },
+      ],
+    });
+  });
+
   it("omits warnings when no key had a changed token count", () => {
     const outcomes: OutputCheck[] = [
       { key: "ask_mongodb_ai", status: "ok", text: "Pregunta a __PROT1__ AI" },

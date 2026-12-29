@@ -228,6 +228,82 @@ describe("validateOutput", () => {
     });
   });
 
+  describe("a protected term written out instead of its token", () => {
+    const string = (protectedText: string, term: string) =>
+      makeSegment({
+        source_text: protectedText.replace("__PROT1__", term),
+        protected_terms: [term],
+        protected_text: protectedText,
+        placeholders: { __PROT1__: term },
+      });
+    const check = (segment: ProtectedSegment, text: string) =>
+      validateOutput([segment], makeResult([{ key: "ask_mongodb_ai", status: "ok", text }]))[0];
+
+    it("accepts the key and reports the token", () => {
+      expect(check(string("connection __PROT1__", "string"), "string de conexão")).toEqual({
+        key: "ask_mongodb_ai",
+        status: "ok",
+        text: "string de conexão",
+        writtenOut: [{ token: "__PROT1__", expected: 1, found: 0, written: "string" }],
+      });
+    });
+
+    it.each([
+      ["a different case", "Empty __PROT1__ return 0.", "strings", "Strings vazias retornam 0.", "Strings"],
+      ["a plural of a singular term", "a connection __PROT1__", "string", "strings de conexão", "strings"],
+      ["a singular of a plural term", "Empty __PROT1__ return 0.", "strings", "Uma string vazia retorna 0.", "string"],
+    ])("matches the term in %s and reports the spelling used", (_name, protectedText, term, translated, written) => {
+      expect(check(string(protectedText, term), translated)).toMatchObject({
+        status: "ok",
+        writtenOut: [{ written }],
+      });
+    });
+
+    it("still fails when the term is translated away", () => {
+      expect(check(string("connection __PROT1__", "string"), "cadeia de conexão")).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("still fails when the term only occurs inside another word", () => {
+      expect(check(string("public __PROT1__", "API"), "responde rapidamente")).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("still fails when a capitalised term comes back only as a lowercase word", () => {
+      expect(
+        check(string("__PROT1__ supports the storage engine", "Motor"), "Suporta o motor de armazenamento"),
+      ).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("still fails when one term is written out and another is dropped entirely", () => {
+      const segment = makeSegment({
+        source_text: "The public API returns a connection string",
+        protected_terms: ["API", "string"],
+        protected_text: "The public __PROT1__ returns a connection __PROT2__",
+        placeholders: { __PROT1__: "API", __PROT2__: "string" },
+      });
+      expect(check(segment, "A API pública retorna uma cadeia de conexão")).toMatchObject({
+        status: "error",
+        error: { code: "PLACEHOLDER_RESTORATION_FAILED" },
+      });
+    });
+
+    it("accepts a term sent several times and written out once, reporting both counts", () => {
+      const segment = string("Compare a __PROT1__ with a __PROT1__ or a __PROT1__", "string");
+      expect(check(segment, "Compare uma string com outra")).toMatchObject({
+        status: "ok",
+        writtenOut: [{ token: "__PROT1__", expected: 3, found: 0, written: "string" }],
+      });
+    });
+  });
+
   it("flags invented tokens as PLACEHOLDER_RESTORATION_FAILED", () => {
     const checks = validateOutput(
       [makeSegment()],

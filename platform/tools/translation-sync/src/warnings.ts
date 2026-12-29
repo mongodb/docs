@@ -14,7 +14,18 @@ export interface WarningLine extends TranslationWarning {
   model: string;
   file: string;
   key: string;
-  direction: 'reduced' | 'increased';
+  direction: 'reduced' | 'increased' | 'written out';
+}
+
+const DIRECTIONS: Record<TranslationWarning['code'], WarningLine['direction']> = {
+  PLACEHOLDER_COUNT_REDUCED: 'reduced',
+  PLACEHOLDER_COUNT_INCREASED: 'increased',
+  PLACEHOLDER_WRITTEN_OUT: 'written out',
+};
+
+/** The change in words; a written-out term carries the spelling the translator used. */
+export function describeChange(line: Pick<WarningLine, 'direction' | 'written'>): string {
+  return line.written === undefined ? line.direction : `${line.direction} as "${line.written}"`;
 }
 
 /**
@@ -54,9 +65,9 @@ export class WarningsLog {
     if (this.seen.has(identity)) return;
     this.seen.add(identity);
     this.count++;
-    const direction = warning.code === 'PLACEHOLDER_COUNT_INCREASED' ? 'increased' : 'reduced';
+    const direction = DIRECTIONS[warning.code];
     try {
-      this.log?.(`WARN ${file} ${key}: "${warning.term}" ${warning.found}/${warning.expected} (${direction})`);
+      this.log?.(`WARN ${file} ${key}: "${warning.term}" ${warning.found}/${warning.expected} (${describeChange({ ...warning, direction })})`);
       this.write({
         at: this.now().toISOString(),
         locale: this.locale,

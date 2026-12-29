@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { WarningLine } from './warnings.js';
+import { describeChange, type WarningLine } from './warnings.js';
 
 export const WARNINGS_DIR = 'warnings';
 const SUMMARY_ROW_LIMIT = 100;
@@ -47,13 +47,13 @@ function parseLine(line: string): WarningLine | undefined {
 export function summarize(lines: WarningLine[], written: string, skipped = 0): string {
   const rows = lines.slice(0, SUMMARY_ROW_LIMIT).map(
     (line) =>
-      `| \`${escapeCell(line.file)}\` | \`${escapeCell(line.key)}\` | ${escapeCell(line.term)} | ${line.direction} | ${line.found}/${line.expected} |`,
+      `| \`${escapeCell(line.file)}\` | \`${escapeCell(line.key)}\` | ${escapeCell(line.term)} | ${escapeCell(describeChange(line))} | ${line.found}/${line.expected} |`,
   );
   const more = lines.length - rows.length;
   return [
     `### Translation warnings (${lines.length})`,
     '',
-    `Translations accepted with a protected term used a different number of times than the English. Full detail is in \`${written}\`.`,
+    `Translations accepted with a protected term used a different number of times than the English, or written out as a word in place of its token. Full detail is in \`${written}\`.`,
     '',
     '| File | Key | Term | Change | Found/expected |',
     '|---|---|---|---|---|',
