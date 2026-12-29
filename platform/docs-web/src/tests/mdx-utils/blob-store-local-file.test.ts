@@ -42,6 +42,16 @@ describe('createLocalFileStore', () => {
     expect((await branch.list()).blobs).toEqual([{ key: 'atlas/page.mdx' }]);
   });
 
+  it('keeps health-check state out of the production listing', async () => {
+    const production = createLocalFileStore('', root);
+    const healthCheck = createLocalFileStore('health-check/', root);
+    await production.set('atlas/page.mdx', 'production');
+    await healthCheck.set('run-lock', '{}');
+
+    expect((await production.list()).blobs).toEqual([{ key: 'atlas/page.mdx' }]);
+    expect((await healthCheck.list()).blobs).toEqual([{ key: 'run-lock' }]);
+  });
+
   it('deleteAll on production leaves branch content in place', async () => {
     const production = createLocalFileStore('', root);
     const branch = createLocalFileStore('branches/feat/', root);

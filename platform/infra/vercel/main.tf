@@ -41,3 +41,12 @@ resource "vercel_shared_environment_variable_project_link" "app" {
   shared_environment_variable_id = data.vercel_shared_environment_variable.shared[each.key].id
   project_id                     = vercel_project.app.id
 }
+
+# Only production may emit an indexable robots meta tag; every other target
+# omits this and fails closed. See platform/docs-web/src/utils/seo.tsx.
+resource "vercel_project_environment_variable" "allow_indexing" {
+  project_id = vercel_project.app.id
+  key        = "NEXT_PUBLIC_ALLOW_INDEXING"
+  value      = "true"
+  target     = ["production"]
+}

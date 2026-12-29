@@ -1,43 +1,36 @@
 /**
- * Retrieves metadata for a blob in a Netlify Blobs store.
+ * Retrieves metadata for a blob in the Vercel Blob store.
  *
- * Usage: pnpm blobs:check-meta <store> <key>
+ * Usage: pnpm blobs:check-meta <pathname>
  *
  * Must be run from platform/docs-web/.
- * Requires NETLIFY_TOKEN and NETLIFY_SITE_ID environment variables.
+ * Requires the BLOB_READ_WRITE_TOKEN environment variable.
  */
 
-import { getStore } from '@netlify/blobs';
+import { head, BlobNotFoundError } from '@vercel/blob';
 
 async function main() {
-  const [store, key] = process.argv.slice(2);
+  const [pathname] = process.argv.slice(2);
 
-  if (!store || !key) {
-    console.error('Usage: pnpm blobs:check-meta <store> <key>');
+  if (!pathname) {
+    console.error('Usage: pnpm blobs:check-meta <pathname>');
     process.exit(1);
   }
 
-  const token = process.env.NETLIFY_TOKEN;
-  const siteID = process.env.NETLIFY_SITE_ID;
-
-  if (!token) {
-    console.error('Error: NETLIFY_TOKEN environment variable is not set.');
-    process.exit(1);
-  }
-  if (!siteID) {
-    console.error('Error: NETLIFY_SITE_ID environment variable is not set.');
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    console.error('Error: BLOB_READ_WRITE_TOKEN environment variable is not set.');
     process.exit(1);
   }
 
-  const blobStore = getStore({ name: store, siteID, token });
-  const meta = await blobStore.getMetadata(key);
-
-  if (!meta) {
-    console.log(`Blob "${key}" does not exist in store "${store}".`);
-    process.exit(0);
+  try {
+    console.log(JSON.stringify(await head(pathname), null, 2));
+  } catch (err) {
+    if (err instanceof BlobNotFoundError) {
+      console.log(`Blob "${pathname}" does not exist.`);
+      return;
+    }
+    throw err;
   }
-
-  console.log(JSON.stringify(meta, null, 2));
 }
 
 main();

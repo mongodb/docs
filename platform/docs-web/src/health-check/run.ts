@@ -1,22 +1,11 @@
 /**
- * Netlify Background Function: health-check-background.ts
- *
- * Triggered by the `health-check` scheduled function every 10 minutes.
- * Pings every URL in the top-pages list. Any response outside 2xx/3xx fires
- * a Slack alert.
- *
- * Background functions get a 15-minute execution limit (vs. the 30-second
- * limit for scheduled functions), which is required here since checking
- * ~700 pages with retries can take several minutes.
+ * Pings every URL in the top-pages list and index-pages list. Any response
+ * outside 2xx/3xx fires a Slack alert. Called by the `/api/health-check`
+ * cron route.
  */
 
-import { TOP_PAGES } from './health-check-utils/top-pages';
-import { loadIndexPages, releaseRunLock } from './health-check-utils/blob-store';
-
-// Background mode is enabled via the `-background` filename suffix — the
-// installed @netlify/functions version doesn't yet support the newer
-// `config.background` property, but the suffix convention is still fully
-// supported. See https://docs.netlify.com/build/functions/background-functions/#legacy-filename-convention
+import { loadIndexPages, releaseRunLock } from './state';
+import { TOP_PAGES } from './top-pages';
 
 // ---------------------------------------------------------------------------
 // CONFIG
@@ -27,10 +16,9 @@ const REQUEST_TIMEOUT_MS = 8_000;
 const CONCURRENCY = 25;
 const MAX_RETRIES = 2;        // re-check a failing URL this many times before alerting
 const RETRY_DELAY_MS = 3_000; // wait between retries
-// Background functions time out at 15 minutes (Netlify hard limit). We stop
-// checking at 13 minutes so there's headroom to send the Slack message
-// before the process is killed.
-const FUNCTION_DEADLINE_MS = 13 * 60 * 1_000;
+// Must stay below the route's `maxDuration` (800s) so there is headroom to send
+// the Slack message before the function is killed.
+export const FUNCTION_DEADLINE_MS = 12 * 60 * 1_000;
 
 // ---------------------------------------------------------------------------
 // TYPES
@@ -142,8 +130,7 @@ async function withConcurrency<T, R>(
 // ---------------------------------------------------------------------------
 
 // Swallows errors rather than throwing: a network blip talking to Slack
-// shouldn't fail the whole invocation and trigger Netlify's automatic
-// full re-run of the (potentially multi-minute) health check.
+// shouldn't fail the whole invocation.
 async function postToSlack(text: string): Promise<void> {
   try {
     const res = await fetch(SLACK_WEBHOOK_URL, {
@@ -210,7 +197,7 @@ function buildTimeoutMessage({
 // HANDLER
 // ---------------------------------------------------------------------------
 
-export default async function handler(): Promise<Response> {
+export async function runHealthCheck(): Promise<Response> {
   try {
     if (!SLACK_WEBHOOK_URL) {
       console.error('SLACK_WEBHOOK_URL is not set — skipping health check');
@@ -243,9 +230,8 @@ export default async function handler(): Promise<Response> {
 
     return new Response('OK', { status: 200 });
   } finally {
-    // Always release the lock the trigger acquired, so the next scheduled
-    // run isn't blocked waiting out LOCK_WINDOW_MS regardless of how this
-    // run ended.
+    // Always release the lock the route acquired, so the next scheduled run
+    // isn't blocked waiting out LOCK_WINDOW_MS regardless of how this run ended.
     await releaseRunLock();
   }
 }

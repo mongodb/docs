@@ -44,7 +44,7 @@ Turbo can still run lint, tests, and builds from `platform/`. Run `pnpm dev` fro
 
 ### Product Updates Page
 
-If you would like to test Aha! integration, grab the `CONTENTSTACK_WEBHOOK_TOKEN` value from Netlify env config.
+If you would like to test Aha! integration, grab the `CONTENTSTACK_WEBHOOK_TOKEN` value from the Vercel project environment variables.
 
 ## Styling conventions
 
@@ -52,7 +52,6 @@ Next.js supports module [css](https://nextjs.org/docs/app/getting-started/css#cs
 
 The design system is moving from [LeafyGreen](https://github.com/mongodb/leafygreen-ui) to Via (`@via-ds/components`, `@via-ds/icons`, `@via-ds/tokens`). This app still uses LeafyGreen, which is built on [Emotion](https://emotion.sh/docs/introduction); pass styles with `className`. `docs-site` is migrating first — follow that pattern when this app's LeafyGreen-to-Via work starts. Do not add new LeafyGreen usage if a Via equivalent already exists there.
 
-## Deploy on Netlify
+## Deploy on Vercel
 
-This application is deployed on Netlify at [Docs on Next](https://app.netlify.com/projects/docs-on-nextjs/overview). Branch and preview deploys can be managed via the UI, under [Project Configuration -> Build & Deploy](https://app.netlify.com/projects/docs-on-nextjs/configuration/deploys#content).
-
+This application deploys to the Vercel project defined in [platform/infra/vercel](../infra/vercel/README.md). The health check runs as a Vercel cron job (`/api/health-check`, schedule in `vercel.json`) and needs the `CRON_SECRET` and `SLACK_HEALTH_CHECK_PRIVATE_WEBHOOK` environment variables.

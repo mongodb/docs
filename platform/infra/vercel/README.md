@@ -48,7 +48,10 @@ terraform apply tfplan
 
 ## Before going to production
 
-- [ ] Add `platform/docs-web/vercel.json`, and make sure its deployment settings let `main` deploy.
+- [ ] Make sure `platform/docs-web/vercel.json` deployment settings let `main` deploy. It already holds the install command, the `_next` asset rewrite, and the health-check cron.
+- [ ] Set `CRON_SECRET` (secret, production) and `SLACK_HEALTH_CHECK_PRIVATE_WEBHOOK` (secret, production) in the Vercel dashboard, and link them as shared variables if they are shared. The health-check cron route returns 401 without `CRON_SECRET`.
+- [ ] Confirm the team is on a Pro plan (or higher) and the project has Fluid compute enabled. The health-check route (`platform/docs-web/src/app/api/health-check/route.ts`) sets `maxDuration = 800`, which is only allowed on Pro with Fluid compute. Terraform does not manage this setting. Without it, the deploy can fail or the function is cut off before the check finishes. If you lower `maxDuration`, update the matching timeout in `platform/docs-web/src/health-check/run.ts`, which must stay below it.
+- [ ] Set `DB_ENV` and the other app variables that `netlify.toml` and the Netlify UI used to provide. Terraform only manages `NEXT_PUBLIC_ALLOW_INDEXING` so far.
 - [ ] Set `git_repository.production_branch` on `vercel_project.app` in `main.tf` to the branch that should produce production deployments, rather than relying on the repository default.
 - [ ] Configure a remote state backend with locking, and move `plan`/`apply` into CI.
 - [ ] Point the production proxy's `/docs/*` origin at the project's domain.

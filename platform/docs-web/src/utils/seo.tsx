@@ -47,8 +47,8 @@ export const getPageMetadata = ({
   const nosnippet = !!robots?.includes('nosnippet');
   // DB_ENV is a UI-managed variable that is not scoped per deploy context, so
   // branch deploys and previews inherit 'dotcomprd'. NEXT_PUBLIC_ALLOW_INDEXING
-  // is set only in netlify.toml's production context, so every other context
-  // fails closed.
+  // is set only for Vercel's production target (see platform/infra/vercel), so
+  // every other environment fails closed.
   const isProduction =
     process.env.DB_ENV === 'dotcomprd' && parseBooleanEnv(process.env.NEXT_PUBLIC_ALLOW_INDEXING);
   const noindex = !isProduction || noIndexing || !!robots?.includes('noindex');

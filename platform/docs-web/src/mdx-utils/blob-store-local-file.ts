@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { BRANCH_KEY_PREFIX } from './blob-constants';
+import { isReservedKey } from './blob-constants';
 import type { ContentStore } from './blob-store';
 
 /** On-disk store for local development and offline builds, populated by `pnpm blobs:seed` / `blobs:watch`. */
@@ -45,10 +45,10 @@ export function createLocalFileStore(prefix: string, root: string = LOCAL_BLOBS_
     }
   }
 
-  // Matches the Vercel store: the production listing skips branch content.
+  // Matches the Vercel store: the production listing skips branch content and health-check state.
   const listKeys = async (): Promise<string[]> => {
     const keys = (await listFiles(base)).map((file) => path.relative(base, file).split(path.sep).join('/'));
-    return prefix ? keys : keys.filter((key) => !key.startsWith(BRANCH_KEY_PREFIX));
+    return prefix ? keys : keys.filter((key) => !isReservedKey(key));
   };
 
   return {

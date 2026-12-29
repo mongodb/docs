@@ -1,5 +1,5 @@
 import { isOfflineBuild } from '@/utils/isOfflineBuild';
-import { BRANCH_KEY_PREFIX } from './blob-constants';
+import { BRANCH_KEY_PREFIX, HEALTH_CHECK_KEY_PREFIX } from './blob-constants';
 import { createLocalFileStore } from './blob-store-local-file';
 import { createVercelStore } from './blob-store-vercel';
 
@@ -23,6 +23,10 @@ const createStore = (prefix: string): ContentStore =>
 
 export function getProductionStore(): ContentStore {
   return createStore('');
+}
+
+export function getHealthCheckStore(): ContentStore {
+  return createStore(HEALTH_CHECK_KEY_PREFIX);
 }
 
 export function getBranchStore(): { store: ContentStore; name: string } | null {
