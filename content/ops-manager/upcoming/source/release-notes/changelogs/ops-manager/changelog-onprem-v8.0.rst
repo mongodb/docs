@@ -637,6 +637,11 @@ Bug Fixes
 - Fixes a cross-tenant write vulnerability through body-trusted
   group IDs in legacy proxy batch ping endpoints by removing the
   three unused Atlas MTM proxy ping endpoints from |onprem|.
+- Fixes a cross-tenant insecure direct object reference (IDOR)
+  vulnerability where a project API key could alter IP access list
+  entries that belong to another tenant.
+- Fixes a vulnerability where automation job results from one
+  project could be tampered with from another project.
 - Fixes a Server-Side Request Forgery (SSRF) vulnerability where
   alert webhook URLs could target non-public addresses. Webhook
   URLs are now validated to block requests to internal networks.
