@@ -83,3 +83,27 @@ describe('substitution <Reference value> (bug 2)', () => {
     for (const v of Object.values(content.payload)) expect(v).not.toContain(value);
   });
 });
+
+describe('<Wayfinding description>', () => {
+  const source = `<Wayfinding title="MongoDB with drivers" description="See the driver page:">
+  <WayfindingOption id="nodejs" title="Node.js" href="https://example.com/node" />
+</Wayfinding>
+`;
+
+  it('extracts the description and writes the translation back', () => {
+    const content = extract(source);
+    expect(content.payload['wayfinding[0].@description']).toBe('See the driver page:');
+
+    const mdx = reconstruct(
+      { ...content.payload, 'wayfinding[0].@description': 'Consulte la página "del driver":' },
+      content,
+    );
+    expect(extract(mdx).payload['wayfinding[0].@description']).toBe('Consulte la página "del driver":');
+    expect(mdx).toContain('href="https://example.com/node"');
+  });
+
+  it('leaves description on other components untranslated', () => {
+    const content = extract('<Card description="Keep me">\n</Card>\n');
+    expect(Object.values(content.payload)).not.toContain('Keep me');
+  });
+});

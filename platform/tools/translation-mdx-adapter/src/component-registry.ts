@@ -79,6 +79,9 @@ const REGISTRY: Record<string, ComponentRule> = {
   Tabs: container(),
   Tab: container(['name']),
 
+  // --- Wayfinding (Wayfinding.tsx) ---
+  Wayfinding: container(['description']),
+
   // --- Tables (transform-table.ts) ---
   // Cell content is recursed into and serialized as inline markdown; there
   // are no translatable attributes on any of these elements.
