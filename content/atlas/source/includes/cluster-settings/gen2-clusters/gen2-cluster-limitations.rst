@@ -20,6 +20,10 @@ limitations. You can also
   cluster.
 - All nodes within a cluster must be of the same generation. You
   can't mix Gen1 and Gen2 nodes within the same cluster.
+- For {+atlas-core-cluster+}s hosted on |gcp|, you can modify the disk
+  size twice within a four-hour window and the provisioned |iops| once
+  every four hours. To learn more, see
+  :ref:`change-storage-capacity-gcp`.
 - When you update a cluster with the :oas-atlas-op:`Update One Cluster
   in One Project </updateGroupCluster>` endpoint, specify an
   ``instanceSize`` that matches the cluster's intended generation. For
