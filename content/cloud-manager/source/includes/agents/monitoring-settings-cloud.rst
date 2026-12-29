@@ -39,7 +39,7 @@ Connection Settings
 
    .. code-block:: ini
 
-      mmsBaseUrl=http://example.com:8080
+      mmsBaseUrl=https://api-agents.mongodb.com
 
 
 HTTP Proxy Settings
