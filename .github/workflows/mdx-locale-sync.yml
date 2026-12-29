@@ -97,7 +97,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -125,12 +125,12 @@ jobs:
           echo "Tooling: ${label} at \`${sha:0:12}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -158,9 +158,10 @@ jobs:
 
       - name: Mint installation token
         id: token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          # v3 warns on `app-id`. `client-id` takes the App ID as well.
+          client-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
           owner: 10gen
           repositories: ${{ env.SOURCE_REPO_NAME }},${{ steps.target.outputs.repo_name }}
@@ -262,7 +263,7 @@ jobs:
       # Every shard and publish read this one file. It is uploaded on dry runs too,
       # because the shards of a dry run need it as well.
       - name: Upload plan
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: plan
           overwrite: true
@@ -284,7 +285,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -297,12 +298,12 @@ jobs:
           git reset --hard "$TOOL_SHA"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -318,9 +319,10 @@ jobs:
 
       - name: Mint installation token
         id: token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          # v3 warns on `app-id`. `client-id` takes the App ID as well.
+          client-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
           owner: 10gen
           repositories: ${{ env.SOURCE_REPO_NAME }},${{ needs.plan.outputs.target_repo_name }}
@@ -347,7 +349,7 @@ jobs:
           fi
 
       - name: Download plan
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: plan
           path: ${{ runner.temp }}/plan
@@ -425,7 +427,7 @@ jobs:
 
       - name: Upload shard
         if: always() && inputs.dry_run != true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: shard-${{ matrix.index }}
           overwrite: true
@@ -488,7 +490,7 @@ jobs:
     timeout-minutes: 240
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -501,12 +503,12 @@ jobs:
           git reset --hard "$TOOL_SHA"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -522,9 +524,10 @@ jobs:
 
       - name: Mint installation token
         id: token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          # v3 warns on `app-id`. `client-id` takes the App ID as well.
+          client-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
           owner: 10gen
           repositories: ${{ env.SOURCE_REPO_NAME }},${{ needs.plan.outputs.target_repo_name }}
@@ -597,7 +600,7 @@ jobs:
 
       - name: Upload TOC
         if: always() && inputs.dry_run != true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: toc
           overwrite: true
@@ -657,7 +660,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -670,12 +673,12 @@ jobs:
           git reset --hard "$TOOL_SHA"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -693,9 +696,10 @@ jobs:
       # installation token lasts one.
       - name: Mint push token
         id: token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          # v3 warns on `app-id`. `client-id` takes the App ID as well.
+          client-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.SERVER_DOCS_PRIVATE_KEY }}
           owner: 10gen
           repositories: ${{ needs.plan.outputs.target_repo_name }}
@@ -726,21 +730,21 @@ jobs:
 
       - name: Download shards
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: shard-*
           path: ${{ runner.temp }}/shards
 
       - name: Download TOC
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: toc
           path: ${{ runner.temp }}/tocout
 
       - name: Download plan
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: plan
           path: ${{ runner.temp }}/plan
@@ -914,15 +918,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
