@@ -294,6 +294,12 @@ function describeSnippetOutputProblems(filePath) {
   if (missingExtension.length > 0) {
     problems.push(`:snippet-output: paths require a file extension: ${missingExtension.join(", ")}`);
   }
+  // Included files must also reach every target docset, or the generated
+  // output carries a broken include
+  const content = fs.readFileSync(filePath, "utf8");
+  for (const name of extractSnippetNames(content)) {
+    problems.push(...resolveSnippetDependencies(filePath, content, name).problems);
+  }
   return problems;
 }
 
@@ -395,14 +401,208 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Calculate a hash of snippet content for change detection.
-// The name is anchored so a snippet named "foo" does not match a "foo-bar"
-// block declared elsewhere in the same file.
-function hashSnippetContent(content, snippetName) {
+// Return the text captured between a snippet's ":snippet-start:" and
+// ":snippet-end:" tags, or null when the snippet is absent. The name is
+// anchored so a snippet named "foo" does not match a "foo-bar" block declared
+// elsewhere in the same file.
+function getSnippetSpan(content, snippetName) {
   const regex = new RegExp(`:snippet-start:\\s*${escapeRegExp(snippetName)}(?=\\s|$)([\\s\\S]*?):snippet-end:`, "g");
   const match = regex.exec(content);
-  if (!match) return null;
-  return crypto.createHash("md5").update(match[1]).digest("hex").slice(0, 8);
+  return match ? match[1] : null;
+}
+
+// Calculate a hash of snippet content for change detection. When filePath is
+// given and the snippet pulls in dependencies whose paths are rewritten for a
+// target docset, the rewrites are hashed too, so moving a dependency's output
+// regenerates the snippet that includes it. The content of every copied file
+// is hashed as well, so editing an image or code sample refreshes its copies.
+// Snippets without rewrites hash only their span.
+function hashSnippetContent(content, snippetName, filePath) {
+  const span = getSnippetSpan(content, snippetName);
+  if (span === null) return null;
+  const hash = crypto.createHash("md5").update(span);
+  if (filePath) {
+    const { rewrites, copies } = resolveSnippetDependencies(filePath, content, snippetName);
+    const entries = [];
+    for (const [targetRoot, map] of rewrites) {
+      for (const [from, to] of map) entries.push(`${targetRoot} ${from} -> ${to}`);
+    }
+    if (entries.length > 0) hash.update("\n" + entries.sort().join("\n"));
+    const copiedSources = [...new Set(copies.map((c) => c.from))].sort();
+    for (const source of copiedSources) hash.update(fs.readFileSync(source));
+  }
+  return hash.digest("hex").slice(0, 8);
+}
+
+// Directives whose argument is a file that must exist in the docset that
+// builds the generated output. "input" and "output" are the file-backed
+// sub-directives of io-code-block; written without an argument, their content
+// is inline and nothing is resolved. code-block content is always inline.
+const DEPENDENCY_DIRECTIVE_PATTERN = /^(\s*\.\.\s+(include|literalinclude|image|figure|input|output)::\s+)(\S+)\s*$/;
+// Files pulled in with "include" and one of these extensions are parsed as
+// RST, so their own nested includes need rewriting too. They are shared
+// through their own snippet markers. Every other dependency, such as an image
+// or a code sample, is displayed as-is and is copied byte for byte instead.
+const SNIPPABLE_EXTENSIONS = new Set([".rst", ".txt"]);
+// Grove output, which docsets reach through a code-examples/tested symlink
+// into the shared content/code-examples/tested directory.
+const GROVE_DOCS_PREFIX = "/code-examples/tested/";
+
+// Return the docset source root of a git-root-relative path, for example
+// "content/search/source" or "content/self-managed-search/current/source".
+function getDocsetRoot(repoRelativePath) {
+  const match = repoRelativePath.replace(/^\/+/, "").match(/^(content\/(?:[^/]+\/)+?source)\//);
+  return match ? match[1] : null;
+}
+
+// Convert an absolute path inside a docset root to the "/"-prefixed form that
+// include directives use.
+function toDocsPath(root, absolutePath) {
+  return "/" + path.relative(root, absolutePath).split(path.sep).join("/");
+}
+
+// Resolve the files a snippet pulls in through include, literalinclude,
+// image, figure, and io-code-block input/output directives, for each docset
+// the snippet is written to. A dependency is usable in a target docset when:
+//   - a file already exists at the same docs path in the target, or
+//   - it is pulled in with "include", is an .rst or .txt file, and its own
+//     snippet block declares exactly one :snippet-output: in the target. The
+//     directive is rewritten to the dependency's generated path, or
+//   - it is any other file. It is copied byte for byte to the same docs path
+//     in the target with the "-snippet-from-<source>" suffix, and the
+//     directive is rewritten to the copy.
+// Grove output is never copied: the target needs its code-examples/tested
+// symlink instead.
+// Returns { rewrites: Map<targetRoot, Map<literalPath, rewrittenPath>>,
+//           problems: string[], dependencies: string[],
+//           copies: { from, to, targetRoot }[] } where dependencies are the
+// absolute paths of source files whose snippet outputs are used, and each
+// copy maps an absolute source path to a git-root-relative destination.
+function resolveSnippetDependencies(filePath, content, snippetName) {
+  const result = { rewrites: new Map(), problems: [], dependencies: [], copies: [] };
+  const span = getSnippetSpan(content, snippetName);
+  if (span === null) return result;
+
+  // Derived from the file rather than DEFAULT_START_DIRECTORY, because a
+  // one-off run can point at any docset
+  const sourceRoot = resolvePathFromGitRoot(
+    getDocsetRoot(path.relative(getGitRoot(), filePath)) || DEFAULT_START_DIRECTORY
+  );
+  const sourceDocset = extractSourceDocset(filePath);
+  const { outputs } = parseSnippetOutputs(content, path.basename(filePath));
+  const targetRoots = [...new Set((outputs.get(snippetName) || []).map(getDocsetRoot).filter(Boolean))];
+  const dependencies = new Set();
+  const addProblem = (message) => result.problems.push(message);
+
+  for (const line of span.split("\n")) {
+    const match = line.match(DEPENDENCY_DIRECTIVE_PATTERN);
+    if (!match) continue;
+    const [, , directive, literal] = match;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(literal)) continue;
+
+    // A leading "/" is relative to the docset's source directory; anything
+    // else is relative to the file containing the directive.
+    const dependencyPath = literal.startsWith("/")
+      ? path.join(sourceRoot, literal)
+      : path.resolve(path.dirname(filePath), literal);
+    const docsPath = toDocsPath(sourceRoot, dependencyPath);
+
+    for (const targetRoot of targetRoots) {
+      const setRewrite = (to) => {
+        if (to === literal) return;
+        if (!result.rewrites.has(targetRoot)) result.rewrites.set(targetRoot, new Map());
+        result.rewrites.get(targetRoot).set(literal, to);
+      };
+
+      // Present at the same docs path, for example a shared includes
+      // directory. A relative literal still needs the absolute form, because
+      // the output lives in a different directory than the source.
+      if (fs.existsSync(path.join(resolvePathFromGitRoot(targetRoot), docsPath))) {
+        setRewrite(docsPath);
+        continue;
+      }
+
+      const missing = `${snippetName}: ${directive} ${literal} is not available in ${targetRoot}`;
+      if (docsPath.startsWith("/includes/extracts/")) {
+        addProblem(`${missing}. Extracts resolve to YAML refs and cannot be shared with snippet markers. Move the content into an .rst include and wrap it in snippet markers.`);
+        continue;
+      }
+      if (!fs.existsSync(dependencyPath)) {
+        addProblem(`${missing}, and no file exists at ${path.relative(getGitRoot(), dependencyPath)}.`);
+        continue;
+      }
+      if (docsPath.startsWith(GROVE_DOCS_PREFIX)) {
+        // The link sits in <targetRoot>/code-examples, one level below the root
+        const depth = path.relative(resolvePathFromGitRoot(targetRoot), resolvePathFromGitRoot("content")).split(path.sep).length + 1;
+        addProblem(`${missing}. Grove output is shared through a symlink, not copied. Add it: mkdir -p ${targetRoot}/code-examples && ln -s ${"../".repeat(depth)}code-examples/tested ${targetRoot}/code-examples/tested`);
+        continue;
+      }
+      if (directive !== "include" || !SNIPPABLE_EXTENSIONS.has(path.extname(dependencyPath))) {
+        const copyPath = appendFromSuffix(path.join(targetRoot, docsPath), sourceDocset);
+        // A file used twice in one snippet, such as by literalinclude and
+        // io-code-block input, is copied once
+        if (!result.copies.some((c) => c.to === copyPath)) {
+          result.copies.push({ from: dependencyPath, to: copyPath, targetRoot });
+        }
+        setRewrite(toDocsPath(resolvePathFromGitRoot(targetRoot), resolvePathFromGitRoot(copyPath)));
+        continue;
+      }
+
+      const dependencyContent = fs.readFileSync(dependencyPath, "utf8");
+      const { outputs: dependencyOutputs } = parseSnippetOutputs(dependencyContent, path.basename(dependencyPath));
+      const candidates = [...dependencyOutputs.values()].flat().filter((p) => getDocsetRoot(p) === targetRoot);
+      if (candidates.length === 0) {
+        addProblem(`${missing}. Wrap ${docsPath} in snippet markers with a :snippet-output: in ${targetRoot}.`);
+        continue;
+      }
+      if (candidates.length > 1) {
+        addProblem(`${snippetName}: cannot rewrite ${directive} ${literal} for ${targetRoot}, because ${docsPath} declares more than one :snippet-output: there. Declare one output per docset.`);
+        continue;
+      }
+      const generated = resolvePathFromGitRoot(appendFromSuffix(candidates[0], sourceDocset));
+      setRewrite(toDocsPath(resolvePathFromGitRoot(targetRoot), generated));
+      dependencies.add(dependencyPath);
+    }
+  }
+
+  result.dependencies = [...dependencies];
+  return result;
+}
+
+// Return every file a snippet writes, as git-root-relative paths: its declared
+// :snippet-output: paths with the suffix, followed by its copied dependencies.
+// Recording copies as outputs lets --remove, orphan cleanup, and missing-output
+// detection handle them like any other generated file.
+function getSnippetOutputPaths(filePath, content, snippetName, declaredOutputs, sourceDocset) {
+  const declared = (declaredOutputs.get(snippetName) || []).map((p) => appendFromSuffix(p, sourceDocset));
+  const { copies } = resolveSnippetDependencies(filePath, content, snippetName);
+  return [...new Set([...declared, ...copies.map((c) => c.to)])];
+}
+
+// Rewrite dependency paths in generated content for one target docset.
+function applyDependencyRewrites(content, rewrites) {
+  if (!rewrites || rewrites.size === 0) return content;
+  return content
+    .split("\n")
+    .map((line) => {
+      const match = line.match(DEPENDENCY_DIRECTIVE_PATTERN);
+      if (!match || !rewrites.has(match[3])) return line;
+      return `${match[1]}${rewrites.get(match[3])}`;
+    })
+    .join("\n");
+}
+
+// Return the dependencies of every snippet in a file that are not tracked in
+// the manifest. An untracked dependency is never generated, so the rewritten
+// directive would point at a file that does not exist.
+function findUntrackedDependencies(filePath, content, manifest) {
+  const untracked = new Set();
+  for (const name of extractSnippetNames(content)) {
+    for (const dependency of resolveSnippetDependencies(filePath, content, name).dependencies) {
+      if (!manifest.files[getRelativePath(dependency)]) untracked.add(getRelativePath(dependency));
+    }
+  }
+  return [...untracked].sort();
 }
 
 // Get relative path from docset source directory
@@ -451,10 +651,9 @@ function addFileToManifest(filePath) {
 
   const snippets = {};
   for (const name of snippetNames) {
-    const outputPaths = outputs.get(name) || [];
     snippets[name] = {
-      outputs: outputPaths.map((p) => appendFromSuffix(p, sourceDocset)),
-      hash: hashSnippetContent(content, name),
+      outputs: getSnippetOutputPaths(absolutePath, content, name, outputs, sourceDocset),
+      hash: hashSnippetContent(content, name, absolutePath),
     };
   }
 
@@ -463,13 +662,35 @@ function addFileToManifest(filePath) {
   saveManifest(manifest);
   console.log(`Added to manifest: ${relativePath}`);
   console.log(`  Snippets: ${[...snippetNames].join(", ")}`);
+  const untracked = findUntrackedDependencies(absolutePath, content, manifest);
+  if (untracked.length > 0) {
+    console.log(`  ⚠ Untracked dependencies (run --add for each, or their outputs are never generated): ${untracked.join(", ")}`);
+  }
   return true;
 }
 
-// Delete generated output files, reporting each one removed
-function deleteOutputFiles(outputPaths) {
+// Return every output path recorded in the manifest, skipping the snippets for
+// which exclude(file, name) is true. A copied dependency can be shared by
+// several snippets, so it is deleted only once no remaining snippet lists it.
+function outputsInUse(manifest, exclude) {
+  const inUse = new Set();
+  for (const [file, info] of Object.entries(manifest.files)) {
+    for (const [name, snippet] of Object.entries(info.snippets)) {
+      if (!exclude(file, name)) snippet.outputs.forEach((p) => inUse.add(p));
+    }
+  }
+  return inUse;
+}
+
+// Delete generated output files, reporting each one removed. Paths in keep
+// are still used by another snippet and are left in place.
+function deleteOutputFiles(outputPaths, keep = new Set()) {
   let deletedCount = 0;
   for (const outputPath of outputPaths) {
+    if (keep.has(outputPath)) {
+      console.log(`  Kept (still used by another snippet): ${outputPath}`);
+      continue;
+    }
     const absoluteOutputPath = resolvePathFromGitRoot(outputPath);
     if (fs.existsSync(absoluteOutputPath)) {
       fs.unlinkSync(absoluteOutputPath);
@@ -499,7 +720,10 @@ function removeFileFromManifest(filePath) {
     }
   }
 
-  const deletedCount = deleteOutputFiles(outputFiles);
+  const deletedCount = deleteOutputFiles(
+    outputFiles,
+    outputsInUse(manifest, (file) => file === relativePath)
+  );
 
   const snippetCount = Object.keys(manifest.files[relativePath].snippets).length;
   delete manifest.files[relativePath];
@@ -598,7 +822,7 @@ function validateManifest() {
     const sourceDocset = extractSourceDocset(absolutePath);
     const { outputs: declaredOutputs } = parseSnippetOutputs(content, sourceFilename);
     const outputsFor = (name) =>
-      (declaredOutputs.get(name) || []).map((p) => appendFromSuffix(p, sourceDocset));
+      getSnippetOutputPaths(absolutePath, content, name, declaredOutputs, sourceDocset);
 
     let hashMismatch = false;
     const removedSnippets = [];
@@ -608,7 +832,7 @@ function validateManifest() {
     // Check each snippet's hash, that its recorded outputs are still declared
     // in the source, and that its output files still exist
     for (const [name, snippet] of Object.entries(fileInfo.snippets)) {
-      const currentHash = hashSnippetContent(content, name);
+      const currentHash = hashSnippetContent(content, name, absolutePath);
       if (currentHash === null) {
         removedSnippets.push(name);
         continue;
@@ -633,8 +857,12 @@ function validateManifest() {
     const addedSnippets = [...extractSnippetNames(content)].filter(
       (name) => !fileInfo.snippets[name]
     );
+    const untrackedDependencies = findUntrackedDependencies(absolutePath, content, manifest);
 
-    if (removedSnippets.length > 0) {
+    if (untrackedDependencies.length > 0) {
+      console.log(`  ⚠ Untracked dependencies: ${relativePath} (${untrackedDependencies.join(", ")}; run --add for each)`);
+      warnings++;
+    } else if (removedSnippets.length > 0) {
       console.log(`  ⚠ Orphaned outputs: ${relativePath} (snippets removed from source: ${removedSnippets.join(", ")}; run --sync to delete)`);
       warnings++;
     } else if (addedSnippets.length > 0) {
@@ -744,7 +972,12 @@ async function syncMonitoredFiles() {
     const sourceDocset = extractSourceDocset(absolutePath);
     const { outputs: declaredOutputs } = parseSnippetOutputs(content, sourceFilename);
     const outputsFor = (name) =>
-      (declaredOutputs.get(name) || []).map((p) => appendFromSuffix(p, sourceDocset));
+      getSnippetOutputPaths(absolutePath, content, name, declaredOutputs, sourceDocset);
+
+    const untrackedDependencies = findUntrackedDependencies(absolutePath, content, manifest);
+    if (untrackedDependencies.length > 0) {
+      console.log(`  ⚠ Untracked dependencies: ${relativePath} (${untrackedDependencies.join(", ")}; run --add for each, or the rewritten includes point at files that are never generated)`);
+    }
 
     let fileChanged = false;
     const removedSnippets = [];
@@ -757,7 +990,7 @@ async function syncMonitoredFiles() {
     // Check each snippet for changes. A null hash means the snippet is gone
     // from the source file, leaving its generated outputs orphaned.
     for (const [name, snippet] of Object.entries(fileInfo.snippets)) {
-      const currentHash = hashSnippetContent(content, name);
+      const currentHash = hashSnippetContent(content, name, absolutePath);
       if (currentHash === null) {
         removedSnippets.push(name);
         continue;
@@ -772,7 +1005,10 @@ async function syncMonitoredFiles() {
       const stale = snippet.outputs.filter((p) => !declared.includes(p));
       if (stale.length > 0) {
         console.log(`  ⚠ Output path changed: ${relativePath} (${name})`);
-        totalDeleted += deleteOutputFiles(stale);
+        totalDeleted += deleteOutputFiles(
+          stale,
+          outputsInUse(manifest, (file, other) => file === relativePath && other === name)
+        );
         snippet.outputs = declared;
         fileChanged = true;
       }
@@ -788,7 +1024,10 @@ async function syncMonitoredFiles() {
     // Drop snippets that no longer exist and delete their output files
     for (const name of removedSnippets) {
       console.log(`  ⚠ Removed from source: ${relativePath} (${name})`);
-      totalDeleted += deleteOutputFiles(fileInfo.snippets[name].outputs);
+      totalDeleted += deleteOutputFiles(
+        fileInfo.snippets[name].outputs,
+        outputsInUse(manifest, (file, other) => file === relativePath && other === name)
+      );
       delete fileInfo.snippets[name];
     }
 
@@ -798,7 +1037,7 @@ async function syncMonitoredFiles() {
       console.log(`  ⚠ Added to source: ${relativePath} (${name})`);
       fileInfo.snippets[name] = {
         outputs: outputsFor(name),
-        hash: hashSnippetContent(content, name),
+        hash: hashSnippetContent(content, name, absolutePath),
       };
       fileChanged = true;
     }
@@ -874,7 +1113,8 @@ function snipFile(filePath, outputDirectory, sourceDocset) {
   const writtenPaths = parseWrittenPaths(result.stdout);
   const sourceFilename = path.basename(filePath);
   const sourceRelativePath = path.relative(resolvePathFromGitRoot("."), filePath);
-  const { outputs: customOutputs } = parseSnippetOutputs(fs.readFileSync(filePath, "utf8"), sourceFilename);
+  const sourceContent = fs.readFileSync(filePath, "utf8");
+  const { outputs: customOutputs } = parseSnippetOutputs(sourceContent, sourceFilename);
   let copiedCount = 0;
 
   writtenPaths.forEach((writtenPath) => {
@@ -891,13 +1131,24 @@ function snipFile(filePath, outputDirectory, sourceDocset) {
           `  ⚠ Ref label(s) in snippet "${snippetName}" of ${sourceRelativePath} not copied to output: ${removedLabels.join(", ")}. Move labels outside the :snippet-start:/:snippet-end: block.`
         );
       }
+      // Dependency paths can differ per target docset, so each target gets
+      // its own rewritten copy
+      const { rewrites, copies } = resolveSnippetDependencies(filePath, sourceContent, snippetName);
       for (const customPath of customPaths) {
         // Append "-snippet-from-<source>" suffix to the output path
         const targetPath = resolvePathFromGitRoot(appendFromSuffix(customPath, sourceDocset));
         fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-        fs.writeFileSync(targetPath, generatedContent);
+        fs.writeFileSync(targetPath, applyDependencyRewrites(generatedContent, rewrites.get(getDocsetRoot(customPath))));
         console.log(`  -> ${path.relative(resolvePathFromGitRoot("."), targetPath)}`);
         copiedCount++;
+      }
+      // Images and code samples are copied verbatim, so they carry no
+      // generated-file header and stay usable by literalinclude options
+      for (const copy of copies) {
+        const destination = resolvePathFromGitRoot(copy.to);
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.copyFileSync(copy.from, destination);
+        console.log(`  -> ${copy.to} (copied from ${path.relative(getGitRoot(), copy.from)})`);
       }
     }
     // Always clean up intermediate Bluehawk output

@@ -53,6 +53,7 @@ Source files MUST contain these exact RST comments:
 - Each block MUST have exactly one `:snippet-output:` — use comma-separated paths for multiple destinations, not repeated tags
 - Output filename gets `-snippet-from-<source>` suffix automatically (do NOT add manually)
 - Ref label definitions (`.. _<label>:`) inside a `:snippet-start:`/`:snippet-end:` block are NOT copied to the output — a copy would duplicate the source docset's label. `snip.js` drops each label line and the blank line after it, and prints `⚠ Ref label(s) in snippet "<name>" of <file> not copied to output: <labels>`. Hyperlink targets with a URL (`.. _name: https://...`) are kept. Before adding or syncing, scan each block for label lines; if any exist, WARN the user that they will be dropped and suggest moving them above `:snippet-start:` in the source file
+- Files pulled in by `include`, `literalinclude`, `image`, `figure`, or `io-code-block` `input`/`output` inside a block MUST reach every target docset. `snip.js` handles three cases: a file at the same path in the target is kept; an `.rst`/`.txt` file pulled in by `include` MUST be wrapped in its own snippet markers with exactly one `:snippet-output:` per target, and MUST be tracked (`--add` it); every other file (images, code samples, files used by `literalinclude`, `input`, or `output`) is copied automatically with the suffix. Each directive is rewritten to the target's file. Extracts and Grove files under `/code-examples/tested/` are rejected; Grove needs a `code-examples/tested` symlink in the target. Before adding a file, scan its blocks and confirm each `include` dependency qualifies. See "Includes Inside Snippets" in `references/bluehawk-syntax.md`
 - Files in `code-examples/tested/` are FORBIDDEN — STOP immediately if detected. `snip.js` also enforces this: it skips these paths during directory traversal and rejects an explicit `--add` with `Excluded path, not added: <file>`
 
 **References:**
@@ -185,7 +186,8 @@ cd content/search/source && npm run snip -- --validate        # 7.
 1. EXECUTE: `npm run snip -- --sync`
 2. CHECK the exit code. Non-zero means files were skipped for invalid markers or failed to generate — the `Sync complete:` line still prints, so do NOT treat it alone as success.
 3. If any `✗ Invalid: <file>` appeared, STOP and report which files were skipped and why. Fix markers, then re-run.
-4. REPORT the `Sync complete: N file(s) changed, M snippet(s) written, X orphaned output(s) deleted.` counts.
+4. If the orphaned-output count is non-zero, run "Clean up references to deleted outputs" below.
+5. REPORT the `Sync complete: N file(s) changed, M snippet(s) written, X orphaned output(s) deleted.` counts.
 
 ### Remove a file from tracking
 
@@ -193,8 +195,22 @@ cd content/search/source && npm run snip -- --validate        # 7.
 
 1. RUN `npm run snip -- --list` first and show the user which outputs will be deleted.
 2. EXECUTE: `npm run snip -- --remove <file>`
-3. VERIFY the deleted outputs are no longer referenced: `grep -rn "<basename>-snippet-from-" content/`. Any surviving `.. include::` will break the target docset's build — report these to the user.
+3. Run "Clean up references to deleted outputs" below.
 4. REPORT the `Removed from manifest: <path> (N snippets, M output files deleted)` line.
+
+### Clean up references to deleted outputs
+
+Run after any command that deletes output files — `--remove`, or a `--sync` that deletes orphaned or stale outputs. Every surviving reference to a deleted output breaks the target docset's build.
+
+1. COLLECT the deleted paths from the `  Deleted: <path>` lines that `snip.js` prints for each removed output.
+2. SEARCH each target docset for references. For each deleted path `content/<target>/source/includes/<rest>`, search for its source-relative form `/includes/<rest>` (filename with extension, so a similarly named file does not match): `grep -rnF "/includes/<rest>" content/<target>/`. For a versioned target, scope the search to the version directory that contains the deleted file. Matches include `.. include::`, `.. literalinclude::`, and any other directive that takes the path as its argument.
+3. If there are no matches, report that no references remain and stop.
+4. SHOW the user every match as `file:line` with the directive line, then ASK one question: "These files reference removed snippet outputs and will break the build. Remove these include directives? (yes/no)". Do NOT edit any file before the user answers.
+5. If the user answers anything other than yes, do not edit. Report the matches as unresolved build breaks and stop.
+6. If the user answers yes, in each matched file remove the directive line, any indented option lines beneath it (for example `:start-after:` or `:language:`), and one adjacent blank line so no double blank line remains. Change nothing else in the file.
+7. FLAG, without fixing, any edit that leaves a structure empty — a heading, `.. step::`, list item, tab, or admonition whose only content was the removed directive. Ask the user how to handle each one.
+8. RE-RUN the search from step 2 and confirm no matches remain, then run `./lint-docs.sh all <edited files>` from the repo root.
+9. REPORT each edited file and the directive removed from it.
 
 ## Error Handling (STOP conditions)
 
@@ -206,10 +222,12 @@ cd content/search/source && npm run snip -- --validate        # 7.
 | Repeated `:snippet-output:` in one block | STOP. Tell user: "Use one tag with comma-separated paths" |
 | `:snippet-output:` path has no file extension | STOP. Tell user: "Add the file extension, for example `.rst`" |
 | `--sync` reports `✗ Invalid: <file>` | STOP. The file was skipped and `--sync` exited non-zero. Fix the markers, then re-run |
+| `✗ Invalid` with `<directive> <path> is not available in <target>` | STOP. Tell the user which dependency is missing and apply the fix in the message: wrap the `.rst`/`.txt` include in snippet markers with an output in that docset, move extract content into an `.rst` include, or add the `code-examples/tested` symlink to the target for Grove files. Images and code samples are copied automatically and never cause this |
+| `⚠ Untracked dependencies: ...` | Run `--add` on each listed file, then `--sync` |
 | Output reports `⚠ Ref label(s) ... not copied to output` | WARN the user which labels were dropped. Generation still succeeded. Suggest moving the labels outside the snippet block, and check that no `:ref:` in the target docset expects them |
 | `--sync` or `--validate` reports untracked snippet | Run `--sync` to add it to the manifest and generate its output |
 | Merge conflict in `snippet-manifest.json` | Do NOT hand-merge hashes. Resolve the source files, take either side of the manifest, then run `--sync` and `--validate`. See "Resolving Merge Conflicts" in `references/manifest-schema.md` |
 | `--sync` or `--validate` reports output path changed | Run `--sync` to delete the stale output and regenerate at the new path |
-| Target directory missing | CREATE it: `mkdir -p content/<target>/source/includes/path/` |
+| Deleted output still referenced by `.. include::` or `.. literalinclude::` | ASK the user to confirm, then remove the directive. See "Clean up references to deleted outputs" |
 | Bluehawk not installed locally | RECOMMEND CI. If local needed: `npm install -g bluehawk` |
 | File in `code-examples/tested/` | ABORT. Tell user: "Use Grove skill, not snippet-automation" |

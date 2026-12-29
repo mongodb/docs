@@ -94,16 +94,12 @@
 
    .. step:: Create your mongod configuration file.
 
-      .. _create-mongod-config-docker:
-
       To create your configuration file, save the following code to ``mongod.conf``
       or your preferred location.
 
       .. include:: /includes/tutorial/code-snippets/rst/sample-mongod-conf-docker-snippet-from-self-managed-search.rst
 
    .. step:: Start your ``mongod``.
-
-      .. _start-repset-no-auth-docker:
 
       To start the ``mongod``:
 
@@ -168,8 +164,6 @@
       For more information on creating users, see :ref:`create-users`.
 
    .. step:: Specify your search configuration options.
-
-      .. _mongot-search-config:
 
       You can configure ``mongot`` with a YAML configuration file. You must
       specify the username that you specified in the previous step as the

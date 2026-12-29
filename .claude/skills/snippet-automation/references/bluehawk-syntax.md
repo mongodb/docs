@@ -1,53 +1,25 @@
 # Bluehawk Syntax for Cross-Docset Snippets
 
-This reference documents the Bluehawk comment syntax used by `snip.js` for cross-docset content sharing. This is different from Grove test suite snippets.
+The Bluehawk tags `snip.js` uses to share RST content across docsets.
 
-## RST Comment Syntax
+**Not Grove.** Cross-docset snippets use RST comment tags (`.. :snippet-start:`). Grove test-suite snippets use code comments (`// :snippet-start:`) under `code-examples/tested/` and a separate tool. `snip.js` skips those paths while walking directories (`--sync`, `--register`) and rejects an explicit `--add` or single-file interactive run with `Excluded path`. See the STOP conditions in SKILL.md.
 
-In RST files, Bluehawk tags use the comment directive format:
-
-```rst
-.. :snippet-start: snippet-name
-.. :snippet-output: content/target/source/includes/path/
-Content here...
-.. :snippet-end:
-```
-
-**Key difference from Grove:** Cross-docset snippets use `.. :tag:` (RST comment) while Grove uses `// :tag:` (code comments in source files).
-
-## Required Tags
+## Tags
 
 | Tag | Rule |
 |-----|------|
-| `:snippet-start: <name>` | Opens the block. The name must be unique within the file. |
-| `:snippet-output: <path>` | **Required.** Declares where the extracted content is written. Must appear between its `:snippet-start:` and `:snippet-end:`; the parser attributes it to the enclosing snippet, not to a fixed line offset. Put it immediately after `:snippet-start:` by convention. A tag placed outside any block is ignored. |
-| `:snippet-end:` | Closes the block. |
+| `.. :snippet-start: <name>` | Opens the block. The name must be unique within the file. |
+| `.. :snippet-output: <paths>` | **Required**, exactly once per block. Attributed to the enclosing block, not a fixed line offset; put it right after `:snippet-start:` by convention. A tag outside any block is ignored. |
+| `.. :snippet-end:` | Closes the block. |
 
-Paths are relative to the Git repository root. A leading `/` is tolerated and stripped, so `/content/search/...` is treated the same as `content/search/...`.
+`:snippet-output:` takes comma-separated paths relative to the Git repository root. A leading `/` is stripped, so `/content/search/...` equals `content/search/...`.
 
-Multiple destinations are comma-separated:
+| Path format | When to use | Example → generated output |
+|-------------|-------------|----------------------------|
+| Directory-only (ends with `/`) | File has **one snippet**; the source filename is used | `content/search/source/includes/nav/` → `.../nav/list-data-explorer-snippet-from-atlas.rst` (source `list-data-explorer.rst`) |
+| Explicit filename | **Required** when a file has **multiple snippets** | `content/search/source/includes/facts/first-fact.rst` → `.../facts/first-fact-snippet-from-atlas.rst` |
 
-```rst
-.. :snippet-output: content/search/source/includes/nav/, content/vector-search/source/includes/nav/
-```
-
-## Path Formats
-
-| Format | When to use | Example path → generated output |
-|--------|-------------|----------------------------------|
-| Directory-only (ends with `/`) | File has **one snippet**. The source filename is used automatically. | `content/search/source/includes/nav/` → `content/search/source/includes/nav/list-data-explorer-snippet-from-atlas.rst` (source file `list-data-explorer.rst`) |
-| Explicit filename | **Required** when a file has **multiple snippets**. | `content/search/source/includes/facts/first-fact.rst` → `content/search/source/includes/facts/first-fact-snippet-from-atlas.rst` |
-
-## Output Naming
-
-All generated files automatically get the `-snippet-from-<source>` suffix:
-
-| Source Docset | Suffix |
-|---------------|--------|
-| atlas | `-snippet-from-atlas` |
-| search | `-snippet-from-search` |
-| vector-search | `-snippet-from-vector-search` |
-| self-managed-search | `-snippet-from-self-managed-search` |
+Every output filename gets `-snippet-from-<source>` appended automatically, where `<source>` is the source docset name, for example `-snippet-from-atlas`. Do not add it yourself.
 
 ## Complete Example
 
@@ -66,11 +38,7 @@ In |service|, go to the :guilabel:`Data Explorer` page for your cluster.
 .. :snippet-end:
 ```
 
-**Generated files:**
-- `content/search/source/includes/nav/list-data-explorer-snippet-from-atlas.rst`
-- `content/vector-search/source/includes/nav/list-data-explorer-snippet-from-atlas.rst`
-
-**Generated content** (Bluehawk tags stripped, source note prepended):
+**Generated** in both `content/search/source/includes/nav/` and `content/vector-search/source/includes/nav/` as `list-data-explorer-snippet-from-atlas.rst`, with the tags stripped and a source note prepended:
 
 ```rst
 .. This file is snippet output generated from content/atlas/source/includes/nav/list-data-explorer.rst.
@@ -83,22 +51,47 @@ In |service|, go to the :guilabel:`Data Explorer` page for your cluster.
 #. Click the database name, then the collection name.
 ```
 
+Target pages include it by the suffixed name: `.. include:: /includes/nav/list-data-explorer-snippet-from-atlas.rst`
+
 ## Validation Rules
 
-1. **Every snippet must have `:snippet-output:`** — Files without it are skipped with a warning.
+`--add` rejects a file that breaks any rule; `--validate` and `--sync` report it as `✗ Invalid` and skip it.
 
-2. **Multi-snippet files require explicit filenames** — Directory-only paths cause validation errors when multiple `:snippet-start:` blocks exist.
+1. Every block has exactly one `:snippet-output:`. Use comma-separated paths for multiple destinations, not repeated tags.
+2. Multi-snippet files use explicit filenames, not directory-only paths.
+3. Snippet names are unique within a file. Otherwise only the first block is hashed and generated, and the rest silently disappear.
+4. Paths under `code-examples/tested/` are excluded (see **Not Grove** above).
+5. Every file a snippet includes reaches every target docset (see below).
 
-3. **Snippet names must be unique within a file** — Two `:snippet-start:` blocks sharing a name are rejected. Only the first would ever be hashed and generated, so the others would silently disappear.
+## Includes Inside Snippets
 
-4. **One `:snippet-output:` per block** — A second tag in the same block is rejected. Use a single tag with comma-separated paths for multiple destinations.
+A block can contain `include`, `literalinclude`, `image`, `figure`, and `io-code-block` `input`/`output` directives that take a file path. `input::` or `output::` with no path holds inline content and is ignored, as is `code-block`, whose content is always inline. For each directive and each target docset, `snip.js` resolves the path, checking these rows in order:
 
-5. **Paths in `code-examples/tested/` are rejected** — These use Grove's separate snippet system. `snip.js` skips them while walking directories (`--sync`, `--register`) and refuses an explicit `--add` or a single-file interactive run with `Excluded path`. See the STOP conditions in SKILL.md.
+| Situation | Result |
+|-----------|--------|
+| A file exists at the same docs path in the target, such as `/includes/shared/...` | Kept. A relative path becomes the absolute `/`-prefixed form, because the output lives in a different directory than the source |
+| Under `/includes/extracts/` | Rejected: extracts resolve to YAML refs, not files. Move the content into an `.rst` include |
+| Missing from the source | Rejected |
+| Under `/code-examples/tested/` (Grove output) | Rejected: docsets reach Grove output through a `code-examples/tested` symlink, never a copy. The message gives the `ln -s` command to add it to the target |
+| `include` of an `.rst` or `.txt` file whose own snippet block declares exactly one `:snippet-output:` in the target | Rewritten to the dependency's generated `-snippet-from-<source>` file. These files are parsed as RST, so they use markers to get their own nested includes rewritten |
+| `include` of an `.rst`/`.txt` file whose snippet declares more than one output in the target | Rejected as ambiguous. Declare one output per docset |
+| Any other dependency: an image, a code sample, or an `.rst`/`.txt` file pulled in by `literalinclude`, `input`, or `output` | Copied byte for byte to the same docs path in the target with the suffix, for example `/images/arch.png` → `/images/arch-snippet-from-atlas.png`, and the directive is rewritten to the copy. Options such as `:start-after:` keep working |
 
-## Referencing Generated Snippets
+URLs, such as an `image::` pointing at `https://...`, are ignored.
 
-In target docset pages, use the generated filename with the suffix:
+Each target can therefore get a different output file. Rewrites and the content of copied files are part of the snippet's hash, so moving a dependency's `:snippet-output:` or editing a copied image or code sample regenerates the snippet; a snippet with neither hashes only its own content.
+
+Copies are recorded as the snippet's outputs in the manifest, so `--remove`, orphan cleanup, and missing-output detection handle them. A copy used by several snippets is deleted only when no remaining snippet lists it (`Kept (still used by another snippet)`).
+
+A marker-shared `include` dependency must be tracked in the manifest, or its output is never generated. `--add`, `--validate`, and `--sync` report `⚠ Untracked dependencies`; run `--add` on each listed file. Copies need no tracking of their own.
+
+**Example.** `self-managed-search`'s `installation/docker.txt` contains `.. include:: /includes/verify-mongot-health.rst`, and that include has its own block:
 
 ```rst
-.. include:: /includes/nav/list-data-explorer-snippet-from-atlas.rst
+.. :snippet-start: verify-mongot-health
+.. :snippet-output: content/search/source/includes/tutorial/procedures/verify-mongot-health.rst, content/vector-search/source/includes/quick-start/procedures/verify-mongot-health.rst
+...
+.. :snippet-end:
 ```
+
+The `search` output includes `/includes/tutorial/procedures/verify-mongot-health-snippet-from-self-managed-search.rst`; the `vector-search` output includes the `quick-start` path.

@@ -81,74 +81,35 @@ Press Enter to process all files in `DEFAULT_START_DIRECTORY`, or paste a specif
 
 ## What snip.js Does
 
-1. **Scans** all files in the start directory for `:snippet-start:` markers
-2. **Validates** that each snippet has a `:snippet-output:` tag
-3. **Validates** multi-snippet files use explicit filenames (not directory-only)
-4. **Validates** every `:snippet-output:` path has a file extension
-5. **Extracts** content between `:snippet-start:` and `:snippet-end:`
-6. **Writes** to each destination path with `-snippet-from-<source>` suffix
-7. **Strips** Bluehawk markers from the output
-
-`--sync` and `--validate` additionally compare the manifest against the current source content and report:
-
-- **Invalid markers** — malformed `:snippet-output:` declarations; the file is skipped rather than regenerated (`--sync` exits non-zero when any file is skipped this way)
-- **Untracked snippets** — `:snippet-start:` blocks added to the source since the last sync
-- **Orphaned outputs** — snippets removed from the source; `--sync` deletes their generated output files
-- **Output path changed** — a snippet's `:snippet-output:` path no longer matches what's recorded in the manifest; `--sync` deletes the stale output and regenerates at the new path
-- **Out of sync** — snippet content changed since the last sync (hash mismatch)
+It finds files with `:snippet-start:` markers, validates them, extracts each block with Bluehawk, strips the tags, and writes the content to every `:snippet-output:` path with the `-snippet-from-<source>` suffix. Images and code samples the block references are copied to each target with the same suffix. Missing target directories are created automatically.
 
 ## Error Messages
 
-### "Missing :snippet-output: for snippet 'name' in file"
+### Marker problems
 
-The snippet has `:snippet-start:` but no `:snippet-output:` on the next line.
+`--add` rejects the file and prints these under `Invalid snippet markers in <file>:`. `--sync` and `--validate` print them under `✗ Invalid: <file>` and skip the file; `--sync` then exits non-zero. Fix the markers and re-run.
 
-**Fix:** Add `:snippet-output:` immediately after `:snippet-start:`.
+| Message (prefix) | Fix |
+|------------------|-----|
+| `missing :snippet-output: for snippets: <names>` | Add one `:snippet-output:` inside each listed block |
+| `files with multiple snippets require explicit filenames in :snippet-output:` | Replace directory-only paths (ending in `/`) with filenames |
+| `:snippet-output: paths require a file extension` | Add the extension, for example `.rst`; otherwise the output file has none |
+| `duplicate :snippet-start: names` | Rename so every name in the file is unique; otherwise only the first block is generated |
+| `multiple :snippet-output: tags in one snippet block` | Merge into one tag with comma-separated paths |
+| `<snippet>: <directive> <path> is not available in <target>…` or `cannot rewrite …` | An included file cannot reach a target docset. Apply the fix in the message; see "Includes Inside Snippets" in `bluehawk-syntax.md` |
 
-### "Directory-only path not allowed for multi-snippet file"
+### Other messages
 
-The file has multiple `:snippet-start:` blocks but uses directory-only paths.
-
-**Fix:** Change to explicit filenames for each snippet.
-
-### ":snippet-output: paths require a file extension"
-
-An explicit `:snippet-output:` path has no file extension (e.g. ends in `/foo` instead of `/foo.rst`), which would produce an extensionless output file.
-
-**Fix:** Add the file extension to the output path.
-
-### "Invalid: <file>" (from `--sync` or `--validate`)
-
-The file's snippet markers fail one of the validations above (missing output, directory-only path in a multi-snippet file, or missing extension). `--sync` skips the file rather than regenerating from bad markers.
-
-**Fix:** Correct the markers, then re-run `--sync`.
-
-### "duplicate :snippet-start: names (each name must be unique within a file)"
-
-Two or more blocks in the file declare the same snippet name. Only the first would be generated.
-
-**Fix:** Rename the colliding snippets so every name in the file is unique.
-
-### "multiple :snippet-output: tags in one snippet block"
-
-A block contains more than one `:snippet-output:` tag. The extra tags would be discarded.
-
-**Fix:** Merge them into one tag with comma-separated paths.
-
-### "Excluded path, not added: <file>"
-
-The `--add` target sits under a path in `IGNORE_PATH_PATTERNS` (currently `code-examples/tested`). A single-file interactive run reports `Excluded path` for the same reason.
-
-**Fix:** Do not register these files. They belong to Grove's snippet system.
-
-### "ENOENT: no such file or directory"
-
-The target directory doesn't exist.
-
-**Fix:** Create the directory first:
-```bash
-mkdir -p content/<target>/source/includes/path/
-```
+| Message | Meaning and fix |
+|---------|-----------------|
+| `Excluded path, not added: <file>` (or `Excluded path` in a one-off run) | The file is under `IGNORE_PATH_PATTERNS` (`code-examples/tested`) and belongs to Grove. Do not register it |
+| `⚠ Untracked snippet(s)` | Blocks added to the source since the last sync. `--sync` adds them |
+| `⚠ Orphaned outputs` | Snippets removed from the source. `--sync` deletes their outputs |
+| `⚠ Output path changed` | A `:snippet-output:` path no longer matches the manifest. `--sync` deletes the stale output and regenerates at the new path |
+| `⚠ Missing output(s)` | A generated file was deleted. `--sync` regenerates it |
+| `⚠ Out of sync` | Snippet content changed (hash mismatch). `--sync` regenerates it |
+| `Kept (still used by another snippet): <path>` | A copied file is no longer needed by this snippet but another snippet still uses it, so it was not deleted. No action needed |
+| `⚠ Untracked dependencies` | An included file is not in the manifest, so its output is never generated. `--add` each listed file |
 
 ## Dependencies
 

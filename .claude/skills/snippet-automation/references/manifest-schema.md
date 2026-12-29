@@ -28,7 +28,7 @@
 | `version` | Schema version, currently `1` |
 | `files.<path>` | Source file, relative to the snippet root |
 | `files.<path>.snippets.<name>.outputs` | Generated file paths, relative to the repo root, in `:snippet-output:` order |
-| `files.<path>.snippets.<name>.hash` | Hash of the text between `:snippet-start:` and `:snippet-end:`. A changed hash means the snippet needs regenerating |
+| `files.<path>.snippets.<name>.hash` | Hash of the text between `:snippet-start:` and `:snippet-end:`, plus any include-path rewrites (see "Includes Inside Snippets" in `bluehawk-syntax.md`). A changed hash means the snippet needs regenerating |
 
 ## Canonical Form
 
