@@ -98,6 +98,8 @@ export interface ConversionContext {
    * slots; unmatched refs fall back to `_references.json`.
    */
   suppressSubstitutionInlineValues?: boolean;
+  /** See `ConvertSnootyAstToMdastOptions.slotReplacementNames`. */
+  slotReplacementNames?: Set<string>;
   /**
    * True while converting the body of an include file (i.e. the MDX currently being generated is a
    * shared include, not a top-level page). In this mode the auto-`<Replacement>` slot loop in

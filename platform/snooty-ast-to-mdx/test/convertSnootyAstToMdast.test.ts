@@ -1631,6 +1631,69 @@ describe('convertSnootyAstToMdast', () => {
     expect(emittedMdx).not.toContain('value="PLACEHOLDER"');
   });
 
+  it('emits a replacement placeholder, not a baked link, for a caller-supplied hyperlink slot', () => {
+    const hyperlink = (label: string, refuri: string): SnootyNode => ({
+      type: 'reference',
+      refuri,
+      children: [{ type: 'text', value: label }],
+    });
+    const ast: SnootyNode = {
+      type: 'root',
+      children: [
+        {
+          type: 'directive',
+          name: 'include',
+          argument: 'shared/method-intro.rst',
+          children: [
+            {
+              type: 'directive',
+              name: 'replacement',
+              argument: 'method-link',
+              children: [{ type: 'paragraph', children: [hyperlink('Group()', 'https://example.com/Group.html')] }],
+            },
+            {
+              type: 'paragraph',
+              children: [
+                { type: 'text', value: 'Call the ' },
+                {
+                  type: 'substitution_reference',
+                  refname: 'method-link',
+                  children: [hyperlink('UnionWith()', 'https://example.com/UnionWith.html')],
+                },
+                { type: 'text', value: ' method.' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const onEmitMdxFile = jest.fn();
+    convertSnootyAst({ ast, onEmitMdxFile });
+
+    const [{ mdastRoot }] = onEmitMdxFile.mock.calls[0];
+    const emittedMdx = convertMdastToMdx(mdastRoot);
+    expect(emittedMdx).toContain('refKey="method-link"');
+    expect(emittedMdx).toContain('type="replacement"');
+    expect(emittedMdx).not.toContain('UnionWith');
+  });
+
+  it('keeps sentence punctuation outside a link at the end of a paragraph', () => {
+    const ast: SnootyNode = {
+      type: 'paragraph',
+      children: [
+        { type: 'text', value: 'See ' },
+        {
+          type: 'reference',
+          refuri: 'https://example.com',
+          children: [{ type: 'text', value: 'the guide' }],
+        },
+        { type: 'text', value: '.' },
+      ],
+    };
+    const { mdx } = convertSnootyAst({ ast });
+    expect(mdx).toContain('[the guide](https://example.com).');
+  });
+
   it('keeps a link-valued substitution in plain include content as a link fallback', () => {
     const ast: SnootyNode = {
       type: 'root',

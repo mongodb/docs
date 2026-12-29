@@ -114,6 +114,24 @@ describe('Include Component', () => {
     );
   });
 
+  it('should fill type="replacement" references from <Replacement> children', async () => {
+    const mdx = `
+<Include src="fixtures/includes/with-replacement-slot">
+  <Replacement name="stage-name">
+    \`$group\`
+  </Replacement>
+
+  <Replacement name="method-link">
+    [Group()](https://example.com/Group.html)
+  </Replacement>
+</Include>
+`;
+    const opts = { contentMdxDir, sourceFilePath: 'test.mdx' };
+
+    await testContains(mdx, ['`$group`', '[Group()](https://example.com/Group.html)'], opts);
+    await testNotContains(mdx, ['<Reference', '<Replacement'], opts);
+  });
+
   it('should detect circular includes', async () => {
     // Use fixtures so we don't hit content-mdx; just verify conversion completes
     const mdx = `# Test\n\n<Include src="fixtures/includes/example" />`;

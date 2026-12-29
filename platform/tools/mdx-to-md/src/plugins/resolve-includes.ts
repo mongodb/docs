@@ -5,10 +5,27 @@ import { remark } from "remark";
 import remarkMdx from "remark-mdx";
 import remarkFrontmatter from "remark-frontmatter";
 import type { Plugin } from "unified";
-import type { Root } from "mdast";
+import type { Parent, Root, RootContent } from "mdast";
+import type { MdxJsxFlowElement, MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import type { VFile } from "vfile";
 import { fileExists } from "../utils/file-exists.js";
 import { collectDefinitions, substituteDefinitions } from "./resolve-defines.js";
+
+type JsxElement = MdxJsxFlowElement | MdxJsxTextElement;
+
+function isJsxElement(node: unknown): node is JsxElement {
+  const type = (node as { type?: string } | null)?.type;
+  return type === "mdxJsxFlowElement" || type === "mdxJsxTextElement";
+}
+
+function getStringAttr(node: JsxElement, name: string): string | undefined {
+  for (const attr of node.attributes ?? []) {
+    if (attr.type === "mdxJsxAttribute" && attr.name === name) {
+      return typeof attr.value === "string" ? attr.value : undefined;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Resolve Includes in the MDX file
@@ -27,40 +44,28 @@ export function resolveIncludes(
   return function transformer(): (tree: Root, file: VFile) => Promise<void> {
     return async (tree: Root, _file: VFile) => {
       const nodesToReplace: Array<{
-        node: any;
+        node: JsxElement;
         index: number;
-        parent: any;
+        parent: Parent;
         src: string;
-        replacements: Map<string, any[]>;
+        replacements: Map<string, RootContent[]>;
       }> = [];
 
       // Collect all <Include src="..."/> nodes
-      visit(tree, (node: any, index: number | undefined, parent: any) => {
+      visit(tree, (node, index, parent) => {
         if (!node || index === undefined || !parent) return;
 
-        if (
-          (node.type === "mdxJsxFlowElement" ||
-            node.type === "mdxJsxTextElement") &&
-          node.name === "Include"
-        ) {
-          const srcAttr = node.attributes?.find(
-            (attr: any) => attr.name === "src"
-          );
-          if (srcAttr?.value) {
+        if (isJsxElement(node) && node.name === "Include") {
+          const src = getStringAttr(node, "src");
+          if (src) {
             // Extract <Replacement name="..."> children so substitution
             // markers in the included file can be resolved
-            const replacements = new Map<string, any[]>();
+            const replacements = new Map<string, RootContent[]>();
             for (const child of node.children ?? []) {
-              if (
-                (child.type === "mdxJsxFlowElement" ||
-                  child.type === "mdxJsxTextElement") &&
-                child.name === "Replacement"
-              ) {
-                const nameAttr = child.attributes?.find(
-                  (a: any) => a.name === "name"
-                );
-                if (nameAttr?.value) {
-                  replacements.set(nameAttr.value, child.children ?? []);
+              if (isJsxElement(child) && child.name === "Replacement") {
+                const name = getStringAttr(child, "name");
+                if (name) {
+                  replacements.set(name, child.children ?? []);
                 }
               }
             }
@@ -68,7 +73,7 @@ export function resolveIncludes(
               node,
               index,
               parent,
-              src: srcAttr.value,
+              src,
               replacements,
             });
           }
@@ -78,7 +83,7 @@ export function resolveIncludes(
       // Helper: read and process included file
       const processInclude = async (
         src: string,
-        replacements: Map<string, any[]>
+        replacements: Map<string, RootContent[]>
       ): Promise<Root | null> => {
         let normalizedPath =
           src.replace(/^\/+/, "").replace(/\.mdx$/, "") + ".mdx";
@@ -176,39 +181,28 @@ export function resolveIncludes(
           if (replacements.size > 0) {
             const substitutionNodes: Array<{
               index: number;
-              parent: any;
-              nodes: any[];
+              parent: Parent;
+              nodes: RootContent[];
             }> = [];
 
-            visit(
-              processed as Root,
-              (node: any, idx: number | undefined, parent: any) => {
-                if (!parent || idx === undefined) return;
+            visit(processed as Root, (node, idx, parent) => {
+              if (!parent || idx === undefined) return;
+              if (isJsxElement(node) && node.name === "Reference") {
+                const type = getStringAttr(node, "type");
+                const refKey = getStringAttr(node, "refKey");
                 if (
-                  (node.type === "mdxJsxFlowElement" ||
-                    node.type === "mdxJsxTextElement") &&
-                  node.name === "Reference"
+                  (type === "substitution" || type === "replacement") &&
+                  refKey &&
+                  replacements.has(refKey)
                 ) {
-                  const typeAttr = node.attributes?.find(
-                    (a: any) => a.name === "type"
-                  );
-                  const refKeyAttr = node.attributes?.find(
-                    (a: any) => a.name === "refKey"
-                  );
-                  if (
-                    typeAttr?.value === "substitution" &&
-                    refKeyAttr?.value &&
-                    replacements.has(refKeyAttr.value)
-                  ) {
-                    substitutionNodes.push({
-                      index: idx,
-                      parent,
-                      nodes: replacements.get(refKeyAttr.value) ?? [],
-                    });
-                  }
+                  substitutionNodes.push({
+                    index: idx,
+                    parent,
+                    nodes: replacements.get(refKey) ?? [],
+                  });
                 }
               }
-            );
+            });
 
             // Apply in reverse order to preserve correct indices
             for (let i = substitutionNodes.length - 1; i >= 0; i--) {

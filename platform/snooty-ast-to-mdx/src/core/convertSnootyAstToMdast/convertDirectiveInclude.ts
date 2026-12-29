@@ -63,6 +63,7 @@ export const convertDirectiveInclude = ({ node, ctx, depth }: ConvertDirectiveIn
     substitutionDefLiterals: ctx.substitutionDefLiterals,
     substitutionDefNodes: ctx.substitutionDefNodes,
     emitSubstitutionReferencesAsReplacement: isSlotBased,
+    slotReplacementNames: new Set(replacementNodes.map((n) => parseSnootyArgument(n)).filter(Boolean)),
     suppressSubstitutionInlineValues: !isSlotBased,
     // This conversion emits an include *file*, so any nested includes within it must forward
     // per-page substitution values via placeholders rather than baking a single value.

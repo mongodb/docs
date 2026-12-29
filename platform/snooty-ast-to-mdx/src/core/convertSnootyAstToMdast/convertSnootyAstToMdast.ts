@@ -121,37 +121,6 @@ const buildTabNameAttribute = (argumentNodes: SnootyNode[]): MdastNode | null =>
   return name ? { type: 'mdxJsxAttribute', name: 'name', value: name } : null;
 };
 
-/** Append dangling punctuation to preceding reference/link nodes (mirrors appendTrailingPunctuation from docs-nextjs) */
-const appendTrailingPunctuation = (nodes: SnootyNode[]): SnootyNode[] => {
-  const result: SnootyNode[] = [];
-
-  for (let i = 0; i < nodes.length; i++) {
-    const currNode = nodes[i];
-    const nextNode = nodes[i + 1];
-
-    // Check if next node is a single-character non-whitespace text node (punctuation)
-    const hasDanglingSibling =
-      nextNode && isTextNode(nextNode) && nextNode.value.length === 1 && !/\s/.test(nextNode.value);
-
-    // Check if current node is a reference or ref_role
-    const isRefNode = currNode.type === 'reference' || currNode.type === 'ref_role';
-
-    if (isRefNode && hasDanglingSibling) {
-      // Merge punctuation into the reference node's children
-      const mergedNode: SnootyNode = {
-        ...currNode,
-        children: [...(currNode.children ?? []), nextNode],
-      };
-      result.push(mergedNode);
-      i++; // Skip the punctuation node
-    } else {
-      result.push(currNode);
-    }
-  }
-
-  return result;
-};
-
 /** Find all directive nodes with the given name in the tree (mirrors findAllKeyValuePairs from Snooty) */
 export const findAllDirectivesByName = (nodes: SnootyNode[], directiveName: string): SnootyNode[] => {
   const results: SnootyNode[] = [];
@@ -822,9 +791,7 @@ const convertNode = ({ node, ctx, depth = 1, parentType }: ConvertNodeArgs): Mda
       return { type: 'text', value: node.value ?? '' };
 
     case 'paragraph': {
-      // Apply punctuation transformation before converting (merges trailing punctuation into links)
-      const processedChildren = appendTrailingPunctuation(node.children ?? []);
-      const convertedChildren = convertChildren({ nodes: processedChildren, depth, ctx });
+      const convertedChildren = convertChildren({ nodes: node.children ?? [], depth, ctx });
 
       // RST preserves literal newlines inside paragraph text nodes (e.g. "see\n  ").
       // remark-mdx serializes those newlines verbatim, which makes the MDX parser treat any
@@ -2041,6 +2008,23 @@ const convertNode = ({ node, ctx, depth = 1, parentType }: ConvertNodeArgs): Mda
       if (
         externalHyperlinkRef &&
         typeof externalHyperlinkRef.refuri === 'string' &&
+        ctx.emitSubstitutionReferencesAsReplacement &&
+        refname &&
+        ctx.slotReplacementNames?.has(refname)
+      ) {
+        return {
+          type: 'mdxJsxTextElement',
+          name: 'Reference',
+          attributes: [
+            { type: 'mdxJsxAttribute', name: 'refKey', value: refname },
+            { type: 'mdxJsxAttribute', name: 'type', value: 'replacement' },
+          ],
+          children: [],
+        };
+      }
+      if (
+        externalHyperlinkRef &&
+        typeof externalHyperlinkRef.refuri === 'string' &&
         !ctx.suppressSubstitutionInlineValues
       ) {
         const linkLabel = extractInlineDisplayText(externalHyperlinkRef.children ?? []);
@@ -2524,6 +2508,12 @@ interface ConvertSnootyAstToMdastOptions {
    */
   emitSubstitutionReferencesAsReplacement?: boolean;
   /**
+   * Names of the `.. replacement::` slots the calling `<Include>` supplies. An external-hyperlink
+   * substitution with one of these names is caller-defined, so the shared include body must not
+   * bake whichever call site's URL happened to be converted last.
+   */
+  slotReplacementNames?: Set<string>;
+  /**
    * Optional pre-built xref catalog (nested include conversion passes the parent page’s map).
    * When omitted, built from `substitution_definition` nodes in `root`.
    */
@@ -2584,6 +2574,7 @@ export const convertSnootyAstToMdast = (root: SnootyNode, options?: ConvertSnoot
     emitMdxFile: options?.onEmitMdxFile,
     currentOutfilePath: options?.currentOutfilePath,
     emitSubstitutionReferencesAsReplacement: options?.emitSubstitutionReferencesAsReplacement,
+    slotReplacementNames: options?.slotReplacementNames,
     substitutionRefXref,
     substitutionDefLiterals,
     substitutionDefNodes,
