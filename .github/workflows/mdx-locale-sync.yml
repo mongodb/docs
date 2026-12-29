@@ -859,7 +859,10 @@ jobs:
             echo "::warning title=Translation warnings not recorded::merge-warnings failed, so this run's warnings are not in the locale repo. The sync itself is unaffected."
           fi
 
+      # `pushed` is true only after the push lands. The next step uses it, and
+      # the file of committed paths, to rebuild the sites that changed.
       - name: Commit and push
+        id: push
         env:
           LOCALE: ${{ inputs.locale }}
           SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
@@ -869,8 +872,10 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "Locale mirror already up to date"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          git -c core.quotePath=false diff --cached --name-only --no-renames > "$RUNNER_TEMP/changed-files.txt"
           toc=""
           git diff --cached --quiet -- table-of-contents || toc=" and TOC"
           git commit -q -m "Sync $LOCALE content-mdx${toc} from ${SOURCE_REPO}@${SOURCE_SHA::12} [skip ci]"
@@ -879,10 +884,30 @@ jobs:
               git rebase --abort 2>/dev/null || true
               git pull --rebase --autostash origin main || { sleep $((attempt * 5)); continue; }
             fi
-            if git push origin HEAD:main; then target_has_branch=true; exit 0; fi
+            if git push origin HEAD:main; then
+              target_has_branch=true
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             sleep $((attempt * 5))
           done
           exit 1
+
+      # Rebuilds the Netlify sites of this locale that the push changed: every
+      # site when the translated TOC changed, otherwise the sites whose
+      # DOCS_PROJECT / FORCE_REBUILD_PATHS contain a changed page. See
+      # content/table-of-contents/netlify-api/services/locale-site-deploys.mts.
+      # It runs after the push, so a failure here never undoes the content.
+      - name: Rebuild changed locale sites
+        if: steps.push.outputs.pushed == 'true'
+        working-directory: content/table-of-contents
+        env:
+          NETLIFY_ACCESS_TOKEN: ${{ secrets.NETLIFY_ACCESS_TOKEN }}
+          LOCALE: ${{ inputs.locale }}
+        run: |
+          set -euo pipefail
+          pnpm install
+          pnpm run api:build --branch=main --locale="$LOCALE" --changed-files="$RUNNER_TEMP/changed-files.txt"
 
   test:
     if: github.event_name == 'pull_request'

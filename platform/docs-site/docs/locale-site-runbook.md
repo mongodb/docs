@@ -80,9 +80,9 @@ Do not set `ENV` or `NEXT_PUBLIC_ALLOW_INDEXING`. `netlify.toml` overrides them 
 
 ## 4. Build and verify
 
-A sync does not rebuild the site. Trigger a deploy from the Netlify dashboard (**Deploys** → **Trigger deploy** → **Deploy site**) after the first sync and after every later sync.
+The first deploy is manual: a new site has no `DOCS_LOCALE` match to find yet, so trigger it from the Netlify dashboard (**Deploys** → **Trigger deploy** → **Deploy site**) after the first sync. After that, every sync that pushes changes rebuilds the sites it changed on its own: the `Rebuild changed locale sites` step of the `publish` job triggers a build for each site of the locale whose pages changed, or for every site of the locale when the TOC changed. Sites are matched on their `DOCS_LOCALE` and `FORCE_REBUILD_PATHS` (or `DOCS_PROJECT`) variables, so set them exactly as in step 3.
 
-1. Trigger the deploy.
+1. Trigger the first deploy.
 2. In the build log, confirm:
    - The extension names `10gen/docs-mdx-<LOCALE>` with a non-zero file count.
    - `Wrote …/data.copied.ts from the translated TOC in 10gen/docs-mdx-<LOCALE>@main`.
@@ -101,6 +101,6 @@ A sync does not rebuild the site. Trigger a deploy from the Netlify dashboard (*
 | `BACKEND_TIMEOUT` on large pages | Client timeout. The workflow sets `OPENAI_TIMEOUT_MS` to 180000. Re-run `incremental`. |
 | Netlify build fails fetching content | `DOCS_MDX_REPO_TOKEN` missing, expired, or not scoped to the locale repo |
 | Site shows English content | `DOCS_LOCALE` not set, or set to `en-us` |
-| Sync succeeds but site is stale | Site was not redeployed after the sync |
+| Sync succeeds but site is stale | The `Rebuild changed locale sites` step did not rebuild it. Its log lists every site it skipped and why: `DOCS_LOCALE` missing or not the locale, no changed path under the site's `FORCE_REBUILD_PATHS`, or the site is paused. Fix the variable and trigger a deploy by hand. |
 | Pages are translated but the sidebar is English, and the build log warns `has no table-of-contents/toc.json; falling back to the English TOC` | The locale repo has no TOC. Check that `10gen/docs-mdx-en-us` has `table-of-contents/toc.json`, re-run the sync, then redeploy. |
 | Netlify build fails with `table-of-contents/toc.json in … is not valid JSON` or `is not a non-empty array` | The locale repo's TOC is broken. Check the last sync's `toc:` line for failures, re-run the sync, then redeploy. |

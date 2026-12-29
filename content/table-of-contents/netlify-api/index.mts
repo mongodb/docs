@@ -3,7 +3,9 @@ import { tableOfContentApiOptions } from "./helpers/argv.js";
 import * as dotenv from "dotenv";
 import { triggerBranchDeploy } from "./services/branch-deploy.mjs";
 import { triggerAllSitesDeploys } from "./services/all-site-deploys.mjs";
+import { triggerLocaleSiteDeploys } from "./services/locale-site-deploys.mjs";
 import { PROD_PREPROD_BRANCH_NAMES } from "./configs.js";
+import { readFileSync } from "node:fs";
 
 dotenv.config();
 
@@ -13,7 +15,8 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
 
 
 (async () => {
-  const { branch, allPredprod, allProd, skipTranslated } = await tableOfContentApiOptions;
+  const { branch, allPredprod, allProd, skipTranslated, locale, changedFiles, dryRun } =
+    await tableOfContentApiOptions;
 
   console.log(
     `
@@ -31,6 +34,24 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
       `Ending script before running, both all preprod and prod flags were set to true. Only one can be set to true per session.`
     )
     return; 
+  }
+
+  if (locale) {
+    if (allPredprod || allProd) {
+      console.warn('Ending script before running, --locale cannot be combined with --all-prod or --all-predprod.');
+      return;
+    }
+    if (!changedFiles) {
+      throw new Error('--locale needs --changed-files');
+    }
+    console.log(`Running a locale deploy for ${locale}`);
+    await triggerLocaleSiteDeploys({
+      client,
+      locale,
+      changedFiles: readFileSync(changedFiles, 'utf8').split('\n').filter(Boolean),
+      dryRun,
+    });
+    return;
   }
 
   // if all-prod is true trigger the build all workflow for prod sites
@@ -53,6 +74,7 @@ const siteId = "d08bd0f0-b557-41b8-b3a6-1d033e9bcb6f"; // The ID for MongoDB VSC
 
   
 })().catch((_error) => {
+  console.error(_error instanceof Error ? _error.message : _error);
   console.error('');
   console.error('======================================');
   console.error('  ❌ DEPLOY FAILED');

@@ -194,6 +194,16 @@ commit it synced from in the target repo's `translation-manifest.json` as
 comparing each file's content hash against the manifest, not by diffing
 commits.
 
+### Rebuilding the locale's Netlify sites
+
+After `publish` pushes, its `Rebuild changed locale sites` step triggers a Netlify build on `main` for each of that locale's sites that the push changed. If the translated table of contents changed, every site of the locale rebuilds, because each site embeds the whole TOC. Otherwise a site rebuilds only when a pushed page falls under its `FORCE_REBUILD_PATHS` (or `DOCS_PROJECT`, when that is unset). A push of only `translation-manifest.json`, a run that pushes nothing, and a dry run trigger nothing.
+
+Sites are matched on their own `DOCS_LOCALE` environment variable, read through the Netlify API; the `-<locale>` name suffix only narrows which sites are looked up. The step log lists every site it skipped and why. The step runs after the push, so content is never undone. A site whose env vars cannot be read, or whose build hook cannot be created or called, does not stop the other sites; the run then fails and lists each one. The content is already pushed, so a new dispatch does not rebuild anything; run **Trigger deploy** in Netlify for the affected site. The code is `content/table-of-contents/netlify-api/services/locale-site-deploys.mts`, and `NETLIFY_ACCESS_TOKEN` is the same secret the `trigger-*-build.yml` workflows use.
+
+To check which sites a change would rebuild without building anything, put the changed paths (for example `content-mdx/voyageai/index.mdx`, or `table-of-contents/toc.json`) one per line in a file and run, from `content/table-of-contents/`:
+
+    NETLIFY_ACCESS_TOKEN=... pnpm run api:build --branch=main --locale=es --changed-files=changed.txt --dry-run
+
 ### Trying a change from a branch
 
 A dry run uses the workflow file on the ref you dispatch it from, so a PR

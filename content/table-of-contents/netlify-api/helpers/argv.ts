@@ -27,5 +27,21 @@ export const tableOfContentApiOptions = yargs(hideBin(process.argv))
     describe:
       'With --all-prod or --all-predprod, skips translated sites (names ending in -<locale>)',
   })
+  .option('locale', {
+    type: 'string',
+    describe:
+      'Rebuilds the sites of this locale that a locale sync changed. Needs --changed-files',
+  })
+  .option('changed-files', {
+    type: 'string',
+    describe:
+      'With --locale, a file listing the files the locale sync committed, one path per line',
+  })
+  .option('dry-run', {
+    type: 'boolean',
+    default: false,
+    describe:
+      'With --locale, logs the sites that would rebuild and triggers nothing',
+  })
   .help()
   .alias('help', 'h').argv;
