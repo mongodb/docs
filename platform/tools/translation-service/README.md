@@ -157,7 +157,10 @@ take precedence over whichever gateway's default is in play.
 
 Whole-request failures (HTTP error, timeout, unparseable or mis-shaped
 output) throw `BackendError`; the pipeline degrades them to per-key
-errors so the response shape stays stable. Before that, the transport
+errors so the response shape stays stable. A key the model returns more
+than once does not fail the request: the copies may differ, so the key is
+left out and fails alone with `MISSING_RESULT`, and a `translation
+provider duplicate key` line is logged. The transport first
 retries a request that failed with a network error, HTTP 408, 429 or 5xx,
 or a timeout: up to 4 attempts in all, waiting about 2 s, 4 s, then 8 s
 between them, and logging a `translation provider retry` line for each.

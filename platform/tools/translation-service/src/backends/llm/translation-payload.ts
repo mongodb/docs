@@ -56,6 +56,7 @@ export function parseTranslationPayload(
   }
 
   const map = new Map<string, string>();
+  const duplicated = new Set<string>();
   for (const item of payload["translations"]) {
     if (
       !isRecord(item) ||
@@ -67,13 +68,16 @@ export function parseTranslationPayload(
         `${provider} translations item is missing a string key or value`,
       );
     }
-    if (map.has(item["key"])) {
-      throw invalidShape(
-        provider,
-        `${provider} returned a duplicate translations key "${item["key"]}"`,
-      );
-    }
-    map.set(item["key"], item["value"]);
+    if (map.has(item["key"])) duplicated.add(item["key"]);
+    else map.set(item["key"], item["value"]);
+  }
+  // The copies may differ, so neither is trusted. Leaving the key out fails
+  // it alone, as MISSING_RESULT, where a throw would fail the whole batch.
+  for (const key of duplicated) {
+    map.delete(key);
+    console.warn(
+      `translation provider duplicate key: provider=${provider} key=${JSON.stringify(key)}`,
+    );
   }
   return map;
 }

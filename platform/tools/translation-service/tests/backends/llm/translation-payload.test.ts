@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import {
   isRecord,
   parseTranslationPayload,
@@ -65,16 +65,27 @@ describe("parseTranslationPayload", () => {
     ).toBe("provider_invalid_shape");
   });
 
-  it("throws provider_invalid_shape on a duplicate key", () => {
-    // Collapsing into the Map would silently keep last-wins and hide the
-    // contract violation from the pipeline's per-key validation.
-    expect(
-      reasonOf(() =>
-        parseTranslationPayload(
-          '{"translations":[{"key":"a","value":"1"},{"key":"a","value":"2"}]}',
-          "openai",
-        ),
-      ),
-    ).toBe("provider_invalid_shape");
+  it("leaves out a key returned more than once, keeps the rest, and logs it", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const map = parseTranslationPayload(
+      JSON.stringify({
+        translations: [
+          { key: "a", value: "1" },
+          { key: "b", value: "B" },
+          { key: "a", value: "2" },
+          { key: "a", value: "3" },
+          { key: "c", value: "C" },
+        ],
+      }),
+      "anthropic",
+    );
+    expect([...map]).toEqual([
+      ["b", "B"],
+      ["c", "C"],
+    ]);
+    expect(warn.mock.calls).toEqual([
+      ['translation provider duplicate key: provider=anthropic key="a"'],
+    ]);
+    warn.mockRestore();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { parseOpenAiResponse } from "../../../../src/backends/llm/openai/response.js";
 import { BackendError } from "../../../../src/backends/errors.js";
 
@@ -162,15 +162,12 @@ describe("parseOpenAiResponse", () => {
     expect(parseOpenAiResponse(raw).translations.get("a")).toBe("b");
   });
 
-  it("throws provider_invalid_shape when the model returns a duplicate key", () => {
+  it("leaves out a key the model returns twice instead of throwing", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const raw = envelope(
-      '{"translations":[{"key":"a","value":"1"},{"key":"a","value":"2"}]}',
+      '{"translations":[{"key":"a","value":"1"},{"key":"a","value":"2"},{"key":"b","value":"B"}]}',
     );
-    try {
-      parseOpenAiResponse(raw);
-      throw new Error("expected throw");
-    } catch (err) {
-      expect((err as BackendError).reason).toBe("provider_invalid_shape");
-    }
+    expect([...parseOpenAiResponse(raw).translations]).toEqual([["b", "B"]]);
+    warn.mockRestore();
   });
 });

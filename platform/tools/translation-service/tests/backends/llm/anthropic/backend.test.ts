@@ -1,9 +1,10 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { AnthropicBackend } from "../../../../src/backends/llm/anthropic/backend.js";
 import { BackendError } from "../../../../src/backends/errors.js";
 import type { AnthropicConfig } from "../../../../src/backends/llm/anthropic/config.js";
 import type { Transport } from "../../../../src/backends/llm/transport.js";
 import type { TranslationBatchRequest } from "../../../../src/types.js";
+import { translate } from "../../../../src/translate.js";
 
 // Deliberately non-default values (see ANTHROPIC_DEFAULTS): a builder that
 // hardcoded the defaults would fail these assertions.
@@ -56,6 +57,36 @@ describe("AnthropicBackend", () => {
       { key: "docs_home", status: "ok", text: "Inicio" },
     ]);
     expect(result.meta).toEqual({ provider: "anthropic", model: "claude-test-model" });
+  });
+
+  it("fails only the key the model returned twice, not the whole request", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const inner = JSON.stringify({
+      translations: [
+        { key: "a", value: "Uno" },
+        { key: "b", value: "Dos" },
+        { key: "b", value: "Dos, otra vez" },
+        { key: "c", value: "Tres" },
+      ],
+    });
+    const raw = JSON.stringify({ content: [{ type: "text", text: inner }], stop_reason: "end_turn" });
+    const transport: Transport = async () => ({ ok: true, status: 200, text: async () => raw });
+
+    const response = await translate(
+      {
+        source_locale: "en-us",
+        target_locale: "es",
+        content_type: "platform_strings",
+        payload: { a: "One", b: "Two", c: "Three" },
+      },
+      { backend: new AnthropicBackend({ config, transport }) },
+    );
+
+    expect(response.translations).toEqual({ a: "Uno", b: null, c: "Tres" });
+    expect(response.errors).toEqual({
+      b: { code: "MISSING_RESULT", message: "Backend returned no result for this key" },
+    });
+    warn.mockRestore();
   });
 
   it("reports the provider-reported usage in meta", async () => {
