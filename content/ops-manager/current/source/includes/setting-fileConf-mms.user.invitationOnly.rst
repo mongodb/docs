@@ -2,6 +2,7 @@
 
    *Type*: boolean
 
+   *Default*: False
    
    If true, new users can register by invitation only. The invitation
    provides a |url| that displays the registration link. If false, new
