@@ -1,20 +1,25 @@
-.. _flex-cluster-limitations:
-
-===========================
-{+Atlas-Flex+} Limitations
-===========================
-
 .. default-domain:: mongodb
 
 .. facet::
    :name: genre
    :values: reference
 
-.. meta:: 
-   :description: Learn about the configuration options and operational
-      limits that apply to Atlas Flex clusters, listed with their supported
-      values.
+.. meta::
+   :description: Review Atlas Flex limits for workload capacity, database
+      operations, networking, security, access, configuration, availability,
+      and Java driver requirements.
    :keywords: atlas
+
+.. _flex-cluster-limitations:
+
+==================================
+|service| Flex Cluster Limitations
+==================================
+
+Use this page to check limits and driver requirements for
+{+Flex-clusters+}. Sections group limits by the product area they
+affect. Each entry describes a maximum, unsupported feature, fixed
+setting, or behavior, including any tier-specific exceptions.
 
 .. contents:: On this page
    :local:
@@ -22,39 +27,19 @@
    :depth: 1
    :class: singlecol
 
-.. _flex-limits-config:
+Workload Capacity
+-----------------
 
-Configuration Limits
---------------------
-
-The following table lists the configuration limits of |service|
-{+Flex-clusters+}:
+The following table lists workload capacity limits and related
+constraints for {+Flex-clusters+}:
 
 .. list-table::
-   :widths: 30 70
+   :widths: 35 65
    :header-rows: 1
    :stub-columns: 1
 
-   * - Configuration Option
-     - Limit
-
-   * - Cloud Service Provider and Region
-     - You can deploy {+Flex-clusters+} only in a subset of regions on |aws|, 
-       |gcp|, and |azure|. To learn more about supported cloud provider regions
-       for {+Flex-clusters+}, see:
-
-       - :ref:`Amazon Web Services (AWS) <amazon-aws>`
-       - :ref:`Google Cloud Platform (GCP) <google-gcp>`
-       - :ref:`Microsoft Azure <microsoft-azure>`
-
-   * - MongoDB Version and Storage Engine
-     - |service| uses at least MongoDB 8.0 for {+Flex-clusters+}.
-
-   * - MongoDB Version Upgrade
-     - You can't upgrade the MongoDB version that {+Flex-clusters+} 
-       run. |service| upgrades {+Flex-clusters+} to the newest MongoDB version 
-       after several patch versions become available for that version. To learn 
-       more, see :manual:`MongoDB Versioning </reference/versioning>`.
+   * - Topic
+     - Limit or Behavior
 
    * - Cluster Memory
      - You can't configure memory for {+Flex-clusters+}.
@@ -62,77 +47,80 @@ The following table lists the configuration limits of |service|
    * - Cluster Storage
      - You can't configure storage size for {+Flex-clusters+}.
 
-   * - Replica Set Tags
-     - {+Flex-clusters+} don't have pre-defined :ref:`replica set tags <replica-set-tags>`.
-  
-   * - Private Endpoints
-     - {+Flex-clusters+} don't support :ref:`Private Endpoints <private-endpoint-overview>`.
-       If your workloads require :ref:`Private Endpoints <private-endpoint-overview>`,
-       we recommend that you switch to |service| {+Dedicated-clusters+}.
+   * - Auto-Expand Storage
+     - {+Flex-clusters+} don't provide
+       :ref:`automatically scaling storage <cluster-autoscaling>`.
 
-   * - Continuous Backup and Point-in-Time Restore
-     - {+Flex-clusters+} don't support :ref:`Continuous Backup and Point-in-Time Restore <pit-restore>`.
-       If your workloads require :ref:`Continuous Backup and Point-in-Time Restore <pit-restore>`,
-       we recommend that you switch to |service| {+Dedicated-clusters+}.
+   * - Connections
+     - {+Flex-clusters+} have a maximum of 500 connections.
 
-   * - Sharded Clusters
-     - You can't deploy a {+Flex-cluster+} as a Sharded {+Cluster+}.
+   * - Database and Collections
+     - {+Flex-clusters+} have a maximum of 100 databases and a total of 500
+       collections.
 
-   * - Test Primary Failovers
-     - You can't perform primary failover testing on {+Flex-clusters+}.
+   * - Data Storage
+     - {+Flex-clusters+} limit the maximum total data storage space to 5 GB.
 
-   * - Simulate Regional Outage
-     - You can't perform regional outage testing on {+Flex-clusters+}.
+       Data storage space includes the number of bytes of all
+       uncompressed BSON documents stored in all collections, plus the
+       bytes stored in their associated indexes.
 
-   * - Database Auditing
-     - You can't configure :ref:`database auditing <set-up-database-auditing>`
-       on {+Flex-clusters+}.
+   * - Query Runtime
+     - The percentage of time that a query is running over any five
+       minute period must remain under 100% on {+Flex-clusters+}.
 
-   * - Encryption at Rest using your Key Management
-     - You can't configure :ref:`encryption at Rest using Customer Key
-       Management <security-kms-encryption>` {+Flex-clusters+}.
+   * - Sort in Memory
+     - {+Flex-clusters+} limits sort in-memory to 32 MB.
 
-   * - Network Peering Connections
-     - You can't configure :ref:`network peering connections <vpc-peering>`
-       on {+Flex-clusters+}.
+   * - Throughput
+     - {+Flex-clusters+} limit the number of read and write operations to 500
+       operations per second.
 
-   * - Access Tracking
-     - You can't view the database access history for {+Flex-clusters+}.
+       |service| handles {+clusters+} that exceed the operations per second
+       rate limit as follows:
 
-   * - Maintenance Windows
-     - Project-level :ref:`maintenance window <configure-maintenance-window>` 
-       configuration doesn't apply to {+Flex-clusters+}. |service| manages 
-       maintenance windows for {+Flex-clusters+} automatically.
+       - |service| triggers a sub-second cooldown period before resuming
+         the cluster's operations on a given connection. If the queue is
+         greater than the operations per second limit, operations might
+         wait for more than a second in the queue.
+       - If the number of operations per second drops below the rate limit
+         threshold, |service| resumes processing of the queued operations
+         on each connection before processing any new operations on that
+         connection.
 
-   * - Dedicated Nodes for Workload Isolation
-     - |service| {+Flex-clusters+} don't support configuring dedicated 
-       :ref:`analytics <deploy-analytics-nodes>` nodes, :ref:`search <configure-search-nodes>` nodes, 
-       or other workload-isolation nodes. You can configure dedicated nodes only on ``M10+`` clusters.
-
-   * - Minimum TLS Protocol Version
-     - You can't :ref:`set the minimum TLS protocol version
-       <set-minimum-tls-protocol-version>` for {+Flex-clusters+}.
-
-.. include:: /includes/fact-versions-and-upgrade-paths.rst
+   * - Namespaces and Database Names
+     - {+Flex-cluster+} namespaces are limited to 95 bytes. Database names are
+       limited to 38 bytes.
 
 .. _flex-limits-ops:
 
-Operational Limits
-------------------
 
-The following table lists the operational limits of |service| {+Flex-clusters+}:
+Data and Database Operations
+----------------------------
+
+The following table lists data and database operation limits and
+unsupported features for {+Flex-clusters+}:
 
 .. list-table::
-   :widths: 30 70
+   :widths: 35 65
    :header-rows: 1
    :stub-columns: 1
 
-   * - Operation
-     - Limit
+   * - Topic
+     - Limit or Behavior
 
-   * - :manual:`Aggregation </aggregation>` and :manual:`Queries </tutorial/query-documents/>`
+   * - Continuous Backup and Point-in-Time Restore
+     - {+Flex-clusters+} don't support
+       :ref:`Continuous Backup and Point-in-Time Restore <pit-restore>`.
+       If your workloads require
+       :ref:`Continuous Backup and Point-in-Time Restore <pit-restore>`,
+       we recommend that you switch to |service|
+       {+Dedicated-clusters+}.
+
+   * - :ref:`Aggregation <aggregation>` and
+       :ref:`Queries <read-operations-query-document>`
      - {+Flex-clusters+} don't support the ``allowDiskUse`` option for the
-       :manual:`aggregation command </reference/command/aggregate>`, 
+       :ref:`aggregation command <aggregate-database-command>`,
        its :manual:`helper method </reference/method/db.collection.aggregate>`,
        or the :manual:`cursor.allowDiskUse() </reference/method/cursor.allowDiskUse#mongodb-method-cursor.allowDiskUse>`
        query cursor method.
@@ -140,76 +128,35 @@ The following table lists the operational limits of |service| {+Flex-clusters+}:
        Aggregation pipelines on {+Flex-clusters+} can have a maximum of 50 stages.
        Aggregation pipelines on {+Flex-clusters+} don't support:
 
-       - :pipeline:`$currentOp`, :pipeline:`$listLocalSessions`, 
+       - :pipeline:`$currentOp`, :pipeline:`$listLocalSessions`,
          :pipeline:`$listSessions`, or :pipeline:`$planCacheStats` stages.
 
-       - The :manual:`$$USER_ROLES </reference/aggregation-variables/#mongodb-variable-variable.USER_ROLES>` system variable.
-
-   * - |service| Alerts
-     - {+Flex-clusters+} can only trigger alerts configured with one of the 
-       following :ref:`alert conditions <alert-conditions>`:
-
-       - Connections
-       - Logical Size
-       - Network
-       - Opscounter
-
-   * - |service| Monitoring
-     - The :guilabel:`Metrics` view of a {+Flex-cluster+} displays only the 
-       following metrics:
-
-       - Connections
-       - Logical Size
-       - Network
-       - Opscounter
-
-       To learn more, see :ref:`Real Time Metrics <real-time-metrics-status-tab>`.
-
-   * - Authentication
-     
-     - {+Flex-clusters+} support the following authentication methods only:
-      
-       - Password (SCRAM-SHA1)
-       - X.509 Certificates
-       - AWS IAM
-
-   * - Auto-Expand Storage
-     - {+Flex-clusters+} don't provide 
-       :ref:`automatically scaling storage <cluster-autoscaling>`.
+       - The :ref:`$$USER_ROLES <agg-system-variables>`
+         system variable.
 
    * - |bson| Nested Object Depth
      - {+Flex-clusters+} can store documents with a maximum of 50 nested levels.
 
    * - Build Index with Rolling Build
-     - {+Flex-clusters+} don't support 
-       :manual:`building indexes with a rolling build </tutorial/build-indexes-on-replica-sets/>`.
+     - {+Flex-clusters+} don't support
+       :ref:`building indexes with a rolling build
+       <index-build-on-replica-sets>`.
 
    * - Change Streams Filtering
-     - For {+Flex-clusters+}, you can use only strings and regular expressions 
+     - For {+Flex-clusters+}, you can use only strings and regular expressions
        in filters on database names (namespace ``ns`` fields) in
-       :manual:`change streams </changeStreams/>`. You can't use commands,
+       :ref:`change streams <changeStreams>`. You can't use commands,
        such as ``$in``, in database namespace filters. This limit
        doesn't apply to filtering on collection names in change streams.
 
    * - Command Line Tools
-     - For {+Flex-clusters+}, you can't run |mongorestore| or |mongodump| on 
-       the ``admin`` database. If you use the ``--db`` option to set the 
+     - For {+Flex-clusters+}, you can't run |mongorestore| or |mongodump| on
+       the ``admin`` database. If you use the ``--db`` option to set the
        destination database to ``admin``, the program returns an error.
-     
-   * - Connections
-     - {+Flex-clusters+} have a maximum of 500 connections.
 
    * - Cursors
      - {+Flex-clusters+} can't use the
-       :manual:`noTimeout cursor option </reference/method/cursor.addOption/#flags>`.
-
-   * - Custom Roles
-     - Changes to :ref:`custom roles <mongodb-roles>`
-       might take up to 30 seconds to deploy in {+Flex-clusters+}.
-
-   * - Database and Collections
-     - {+Flex-clusters+} have a maximum of 100 databases and a total of 500 
-       collections.
+        :ref:`noTimeout cursor option <cursor-flags>`.
 
    * - Database Commands
      - Certain database commands are unsupported or behave
@@ -226,10 +173,10 @@ The following table lists the operational limits of |service| {+Flex-clusters+}:
 
          .. include:: /includes/fact-regex-queries-shared-oplog.rst
 
-       - Write access to any collection in the ``local`` and ``config`` 
+       - Write access to any collection in the ``local`` and ``config``
          databases.
 
-       - Read or write access to any collection in the ``admin`` 
+       - Read or write access to any collection in the ``admin``
          database.
 
        |service| issues an error similar to the following if you attempt
@@ -241,63 +188,187 @@ The following table lists the operational limits of |service| {+Flex-clusters+}:
           command <cmd name> is not allowed in this Atlas tier
           (Unauthorized) not authorized on <db name> to execute command <cmd name>
 
-   * - Database Logs
-     - {+Flex-clusters+} don't allow you to download logs.
-
    * - Data Recovery
      - .. include:: /includes/fact-backup-flex-limitations.rst
 
-   * - Data Storage
-     - {+Flex-clusters+} limit the maximum total data storage space to 5 GB.
-
-       Data storage space includes the number of bytes of all
-       uncompressed BSON documents stored in all collections, plus the
-       bytes stored in their associated indexes.
-
    * - JavaScript
      - {+Flex-clusters+} don't support server-side JavaScript. For example,
-       :manual:`$where </reference/operator/query/where>` and
-       :manual:`map-reduce </core/map-reduce>` are unsupported.
+        :ref:`$where <where-javascript-enablement>` and
+        :ref:`map-reduce <map-reduce>` are unsupported.
 
-   * - Namespaces and Database Names
-     - {+Flex-cluster+} namespaces are limited to 95 bytes. Database names are 
-       limited to 38 bytes.
+
+.. _flex-limits-config:
+
+Network, Security, and Access
+-----------------------------
+
+The following table lists network, security, and access restrictions
+for {+Flex-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Topic
+     - Limit or Behavior
+
+   * - Cloud Service Provider and Region
+     - You can deploy {+Flex-clusters+} only in a subset of regions on |aws|,
+       |gcp|, and |azure|. To learn more about supported cloud provider regions
+       for {+Flex-clusters+}, see:
+
+       - :ref:`Amazon Web Services (AWS) <amazon-aws>`
+       - :ref:`Google Cloud Platform (GCP) <google-gcp>`
+       - :ref:`Microsoft Azure <microsoft-azure>`
+
+   * - Private Endpoints
+     - {+Flex-clusters+} don't support
+       :ref:`Private Endpoints <private-endpoint-overview>`. If your
+       workloads require :ref:`Private Endpoints <private-endpoint-overview>`,
+       we recommend that you switch to |service| {+Dedicated-clusters+}.
+
+   * - Network Peering Connections
+     - You can't configure
+       :ref:`network peering connections <vpc-peering>` on
+       {+Flex-clusters+}.
+
+   * - Database Auditing
+     - You can't configure
+       :ref:`database auditing <set-up-database-auditing>` on
+       {+Flex-clusters+}.
+
+   * - Encryption at Rest using your Key Management
+     - You can't configure
+       :ref:`encryption at Rest using Customer Key Management
+       <security-kms-encryption>` {+Flex-clusters+}.
+
+   * - Access Tracking
+     - You can't view the database access history for
+       {+Flex-clusters+}.
+
+   * - Minimum TLS Protocol Version
+     - You can't :ref:`set the minimum TLS protocol version
+       <set-minimum-tls-protocol-version>` for {+Flex-clusters+}.
+
+   * - Authentication
+     - {+Flex-clusters+} support the following authentication methods only:
+
+       - Password (SCRAM-SHA1)
+       - X.509 Certificates
+       - AWS IAM
+
+   * - Custom Roles
+     - Changes to :ref:`custom roles <mongodb-roles>` might take up to
+       30 seconds to deploy in {+Flex-clusters+}.
+
+Configuration and Tier Changes
+------------------------------
+
+The following table lists tier-specific settings and deployment choices
+for {+Flex-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Setting
+     - Limit or Behavior
+
+   * - MongoDB Version and Storage Engine
+     - |service| uses at least MongoDB 8.0 for {+Flex-clusters+}.
+
+   * - MongoDB Version Upgrade
+     - You can't upgrade the MongoDB version that {+Flex-clusters+}
+       run. |service| upgrades {+Flex-clusters+} to the newest MongoDB
+       version after several patch versions become available for that
+       version. To learn more, see
+       :ref:`MongoDB Versioning <release-version-numbers>`.
+
+   * - Replica Set Tags
+     - {+Flex-clusters+} don't have pre-defined
+       :ref:`replica set tags <replica-set-tags>`.
+
+   * - Dedicated Nodes for Workload Isolation
+     - |service| {+Flex-clusters+} don't support configuring dedicated
+       :ref:`analytics <deploy-analytics-nodes>` nodes,
+       :ref:`search <configure-search-nodes>` nodes, or other
+       workload-isolation nodes. You can configure dedicated nodes only
+       on ``M10+`` clusters.
+
+   * - Sharded Clusters
+     - You can't deploy a {+Flex-cluster+} as a Sharded {+Cluster+}.
+
+.. include:: /includes/fact-versions-and-upgrade-paths.rst
+
+
+Availability and Operations
+---------------------------
+
+The following table lists availability and operational limits for
+{+Flex-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Topic
+     - Limit or Behavior
+
+   * - Maintenance Windows
+     - Project-level :ref:`maintenance window
+       <configure-maintenance-window>` configuration doesn't apply to
+       {+Flex-clusters+}. |service| manages maintenance windows for
+       {+Flex-clusters+} automatically.
+
+   * - Test Primary Failovers
+     - You can't perform primary failover testing on
+       {+Flex-clusters+}.
+
+   * - Simulate Regional Outage
+     - You can't perform regional outage testing on
+       {+Flex-clusters+}.
+
+   * - |service| Alerts
+     - {+Flex-clusters+} can only trigger alerts configured with one of the
+       following :ref:`alert conditions <alert-conditions>`:
+
+       - Connections
+       - Logical Size
+       - Network
+       - Opscounter
+
+   * - |service| Monitoring
+     - The :guilabel:`Metrics` view of a {+Flex-cluster+} displays only the
+       following metrics:
+
+       - Connections
+       - Logical Size
+       - Network
+       - Opscounter
+
+       To learn more, see :ref:`Real Time Metrics <real-time-metrics-status-tab>`.
+
+   * - Database Logs
+     - {+Flex-clusters+} don't allow you to download logs.
 
    * - Performance Advisor
-     - {+Flex-clusters+} don't provide access to the 
-       :ref:`Performance Advisor <pa-slow-queries>`. 
-
-   * - Query Utilization
-     - The percentage of time that a query is running over any five
-       minute period must remain under 100% on {+Flex-clusters+}.
+     - {+Flex-clusters+} don't provide access to the
+       :ref:`Performance Advisor <pa-slow-queries>`.
 
    * - Real-Time Performance Panel
-     - {+Flex-clusters+} don't provide access to the 
+     - {+Flex-clusters+} don't provide access to the
        :ref:`Real-Time Performance Panel <real-time-metrics-status-tab>`.
-
-   * - Sort in Memory
-     - {+Flex-clusters+} limits sort in-memory to 32 MB.
-
-   * - Throughput
-     - {+Flex-clusters+} limit the number of read and write operations to 500 
-       operations per second.
-
-       |service| handles {+clusters+} that exceed the operations per second
-       rate limit as follows:
-
-       - |service| triggers a sub-second cooldown period before resuming
-         the cluster's operations on a given connection. If the queue is
-         greater than the operations per second limit, operations might
-         wait for more than a second in the queue.
-       - If the number of operations per second drops below the rate limit
-         threshold, |service| resumes processing of the queued operations
-         on each connection before processing any new operations on that
-         connection.
 
 .. _flex-limits-drivers:
 
 Driver Minimum Requirements
 ---------------------------
+
+The following table lists minimum requirements for drivers that use a
+|jre| or |jdk| to connect to |service|:
 
 .. list-table::
    :widths: 30 70

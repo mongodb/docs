@@ -1,9 +1,3 @@
-.. _atlas-free-tier:
-
-===============================
-|service| {+Free-Cluster+} Limits
-===============================
-
 .. default-domain:: mongodb
 
 .. facet::
@@ -11,10 +5,21 @@
    :values: reference
 
 .. meta::
-   :description: Learn the configuration and operational limits of Atlas
-      Free clusters, including restricted database commands, pipeline
-      stages, and unsupported features.
+   :description: Review Atlas Free limits for workload capacity, database
+      operations, networking, security, access, configuration, availability,
+      and Java driver requirements.
    :keywords: atlas
+
+.. _atlas-free-tier:
+
+==================================
+|service| Free Cluster Limitations
+==================================
+
+Use this page to check limits and driver requirements for
+{+Free-clusters+}. Sections group limits by the product area they
+affect. Each entry describes a maximum, unsupported feature, fixed
+setting, or behavior, including any tier-specific exceptions.
 
 .. contents:: On this page
    :local:
@@ -26,126 +31,132 @@
 
    {+Free-clusters+} were formerly known as ``M0`` clusters. The {+service+} documentation uses the term "Free cluster" to match the cluster tier's name in the {+service+} user interface.
 
-.. _shared-limits-config:
+Workload Capacity
+-----------------
 
-Configuration Limits
---------------------
-
-The following table lists the configuration limits of |service|
-{+Free-clusters+}:
+The following table lists workload capacity limits and related
+constraints for {+Free-clusters+}:
 
 .. list-table::
-   :widths: 30 70
+   :widths: 35 65
    :header-rows: 1
    :stub-columns: 1
 
-   * - Configuration Option
-     - Limit
-
-   * - Cloud Service Provider and Region
-     - You can deploy {+Free-clusters+} only in a subset of regions
-       on |aws|, |gcp|, and |azure|. To learn more about supported cloud
-       provider regions for {+Free-clusters+}, see:
-
-       - :ref:`Amazon Web Services (AWS) <amazon-aws>`
-       - :ref:`Google Cloud Platform (GCP) <google-gcp>`
-       - :ref:`Microsoft Azure <microsoft-azure>`
-
-   * - MongoDB Version and Storage Engine
-     - |service| uses MongoDB 8.0 for {+Free-clusters+}.
-
-   * - MongoDB Version Upgrade
-     - You can't upgrade the MongoDB version that {+Free-clusters+}
-       run. |service| upgrades {+Free-clusters+} to the newest
-       MongoDB version after several patch versions become available for
-       that version. To learn more, see :manual:`MongoDB Versioning </reference/versioning>`.
-
-   * - Cluster Tier
-     - You can deploy only one {+Free-cluster+} per project. However
-       if you have sales contracts with MongoDB, you might be able to deploy more
-       {+Free-clusters+} per project. To learn more, contact a MongoDB sales
-       representative.
+   * - Topic
+     - Limit or Behavior
 
    * - Cluster Memory
      - You can't configure memory for {+Free-clusters+}.
 
+   * - Cluster Tier
+     - You can deploy only one {+Free-cluster+} per project. However
+       if you have sales contracts with MongoDB, you might be able to deploy
+       more {+Free-clusters+} per project. To learn more, contact a MongoDB
+       sales representative.
+
    * - Cluster Storage
      - You can't configure storage size for {+Free-clusters+}.
 
-   * - Replication Factor
-     - Replication Factor is set to ``3 Nodes`` and you can't modify it
-       for {+Free-clusters+}.
+   * - Auto-Expand Storage
+     - {+Free-clusters+} don't provide
+       :ref:`automatically scaling storage <cluster-autoscaling>`.
 
-   * - Replica Set Tags
-     - {+Free-clusters+} don't have pre-defined :ref:`replica set tags <replica-set-tags>`.
+   * - Connections
+     - {+Free-clusters+} can only have a maximum of 500 connections.
 
-   * - Do You Want A Sharded Cluster
-     - You can't deploy a {+Free-cluster+} as a Sharded Cluster.
+   * - Database and Collections
+     - {+Free-clusters+} can have a maximum of 100 databases and 500 collections total.
 
-   * - Do You Want To Enable Backup
+   * - Data Transfer Limits
+     - {+Free-clusters+} limit the total data transferred into or
+       out of the {+cluster+} in a rolling seven-day period. The rate
+       limits vary by {+cluster+} tier as follows:
+
+       - {+Free-clusters+}: 10 GB in and 10 GB out per period
+
+       |service| handles {+clusters+} that exceed the rate limit as follows:
+
+       - |service| throttles the network speed of the cluster.
+       - |service| triggers a one second cooldown period before resuming
+         the cluster's operations on a given connection. If the queue is
+         greater than the operations per second limit, operations might
+         wait for more than a second in the queue.
+       - If the amount of transferred data drops below the rate limit
+         threshold, |service| resumes processing of the queued data
+         transfers on each connection before processing any new data
+         transfers on that connection.
+
+   * - Data Storage
+     - {+Free-clusters+} limit the maximum total data storage space as follows:
+
+       - {+Free-clusters+}: 0.5 GB
+
+       Data storage space includes the number of bytes of all
+       uncompressed BSON documents stored in all collections, plus the
+       bytes stored in their associated indexes.
+
+   * - Query Runtime
+     - The percentage of time that a query is running over any five
+       minute period must remain under 100% on {+Free-clusters+}.
+
+   * - Sort in Memory
+     - {+Free-clusters+} sort in memory limit is 32 MB.
+
+   * - Throughput
+     - {+Free-clusters+} limit the number of read and write operations
+       per second. The rate limits vary by {+cluster+} tier as follows:
+
+       - {+Free-clusters+}: 100 operations per second
+
+       |service| handles {+clusters+} that exceed the operations per second
+       rate limit as follows:
+
+       - |service| throttles the network speed of the cluster.
+       - |service| triggers a one second cooldown period before resuming
+         the cluster's operations on a given connection. If the queue is
+         greater than the operations per second limit, operations might
+         wait for more than a second in the queue.
+       - If the number of operations per second drops below the rate limit
+         threshold, |service| resumes processing of the queued operations
+         on each connection before processing any new operations on that
+         connection.
+
+   * - Namespaces and Database Names
+     - {+Free-cluster+} namespaces are limited to 95 bytes.
+       Database names are limited to 38 bytes.
+
+   * - Number of {+Free-Clusters+}
+     - You can deploy at most *one* {+Free-cluster+} per |service|
+       project. However if you have sales contracts with MongoDB, you might be able to deploy
+       more {+Free-clusters+} per project. To learn more, contact a
+       MongoDB sales representative.
+
+.. _shared-limits-ops:
+
+
+Data and Database Operations
+----------------------------
+
+The following table lists data and database operation limits and
+unsupported features for {+Free-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Topic
+     - Limit or Behavior
+
+   * - Backups
      - :ref:`{+Free-cluster+} backups <free-cluster-backups>` are only
        available as a private preview feature.
 
        When you enable {+Free-cluster+} backups, |service| takes a daily
        snapshot and retains up to four snapshots.
 
-   * - Test Primary Failovers
-     - You can't perform primary failover testing on {+Free-clusters+}.
-
-   * - Simulate Regional Outage
-     - You can't perform regional outage testing on {+Free-clusters+}.
-
-   * - Database Auditing
-     - You can't configure :ref:`database auditing <set-up-database-auditing>`
-       on {+Free-clusters+}.
-
-   * - Encryption at Rest using your Key Management
-     - You can't configure :ref:`encryption at Rest using Customer Key
-       Management <security-kms-encryption>` on {+Free-clusters+}.
-
-   * - Network Peering Connections
-     - You can't configure :ref:`network peering connections <vpc-peering>`
-       on {+Free-clusters+}.
-
-   * - Private endpoints
-     - {+Free-clusters+} don't support :ref:`private endpoints <private-endpoint>`.
-
-   * - Access Tracking
-     - You can't view the database access history for {+Free-clusters+}.
-
-   * - Maintenance Windows
-     - Project-level :ref:`maintenance window <configure-maintenance-window>`
-       configuration doesn't apply to {+Free-clusters+}. |service|
-       manages maintenance windows for {+Free-clusters+} automatically.
-
-   * - Dedicated Nodes for Workload Isolation
-     - |service| {+Free-clusters+} don't support configuring dedicated 
-       :ref:`analytics <deploy-analytics-nodes>` nodes, :ref:`search <configure-search-nodes>` nodes, 
-       or other workload-isolation nodes. You can configure dedicated nodes only on ``M10+`` clusters.
-
-   * - Minimum TLS Protocol Version
-     - You can't :ref:`set the minimum TLS protocol version
-       <set-minimum-tls-protocol-version>` for {+Free-clusters+}.
-
-.. include:: /includes/fact-versions-and-upgrade-paths.rst
-
-.. _shared-limits-ops:
-
-Operational Limits
-------------------
-
-The following table lists the operational limits of |service|
-{+Free-clusters+}:
-
-.. list-table::
-   :widths: 30 70
-   :header-rows: 1
-   :stub-columns: 1
-
-   * - Operation
-     - Limits
-
-   * - :manual:`Aggregation </aggregation>` and :manual:`Queries </tutorial/query-documents/>`
+   * - :ref:`Aggregation <aggregation>` and
+       :ref:`Queries <read-operations-query-document>`
      - |service| {+Free-clusters+} and {+Flex-clusters+} don't support writing
        temporary files to disk. |service| ignores the ``allowDiskUse``
        option and the corresponding commands behave as if the
@@ -157,8 +168,127 @@ The following table lists the operational limits of |service|
        - :pipeline:`$currentOp`, :pipeline:`$listLocalSessions`, :pipeline:`$listSessions`,
          and :pipeline:`$planCacheStats` stages.
 
-       - The :manual:`$$USER_ROLES </reference/aggregation-variables/#mongodb-variable-variable.USER_ROLES>`
+       - The :ref:`$$USER_ROLES <agg-system-variables>`
          system variable.
+
+   * - |bson| Nested Object Depth
+     - {+Free-clusters+} can store documents with a maximum of 50 nested levels.
+
+   * - Build Index with Rolling Build
+     - {+Free-clusters+} don't support
+       :ref:`building indexes with a rolling build
+       <index-build-on-replica-sets>`.
+
+   * - Change Streams Filtering
+     - For {+Free-clusters+}, you can use only strings and regular
+       expressions in filters on database names (namespace ``ns`` fields) in
+       :ref:`change streams <changeStreams>`. You can't use commands,
+       such as ``$in``, in database namespace filters. This limit
+       doesn't apply to filtering on collection names in change streams.
+
+   * - Command Line Tools
+     - .. include:: /includes/fact-database-tool-limitations-free.rst
+
+       For {+Free-clusters+}, you can't run |mongorestore| or
+       |mongodump| on the ``admin`` database. If you use the ``--db``
+       option to set the destination database to ``admin``, the program returns an error.
+
+   * - Cursors
+     - {+Free-clusters+} can't use the
+       :ref:`noTimeout cursor option <cursor-flags>`.
+
+   * - Database Commands
+     - Certain database commands are unsupported or behave
+       differently in a {+Free-cluster+}. To learn more, see
+       :ref:`Command Limits in {+Free-Clusters+} <unsupported-commands>`.
+       For questions or comments related to restricted commands,
+       :ref:`contact support <request-support>`.
+
+   * - Access to Collections in ``local``, ``admin``, and ``config`` Databases
+     - {+Free-clusters+} don't allow:
+
+       - Read access to any collection in the ``local`` database with
+         the exception of read access to the oplog.
+
+         .. include:: /includes/fact-regex-queries-shared-oplog.rst
+
+       - Write access to any collection in the ``local`` and ``config``
+         databases.
+
+       - Read or write access to any collection in the ``admin``
+         database.
+
+       |service| issues an error similar to the following if you attempt
+       to read or write to collections in these databases:
+
+       .. code-block:: none
+          :copyable: false
+
+          command <cmd name> is not allowed in this Atlas tier
+          (Unauthorized) not authorized on <db name> to execute command <cmd name>
+
+   * - JavaScript
+     - {+Free-clusters+} don't support server-side JavaScript. For example,
+        :ref:`$where <where-javascript-enablement>` and
+        :ref:`map-reduce <map-reduce>` are unsupported.
+
+   * - Query Settings
+     - {+Free-clusters+} don't support the :dbcommand:`setQuerySettings`
+       and :dbcommand:`removeQuerySettings` commands or the
+       :pipeline:`$querySettings` aggregation pipeline stage.
+
+
+.. _shared-limits-config:
+
+Network, Security, and Access
+-----------------------------
+
+The following table lists network, security, and access restrictions
+for {+Free-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Topic
+     - Limit or Behavior
+
+   * - Cloud Service Provider and Region
+     - You can deploy {+Free-clusters+} only in a subset of regions on
+       |aws|, |gcp|, and |azure|. To learn more about supported cloud
+       provider regions for {+Free-clusters+}, see:
+
+       - :ref:`Amazon Web Services (AWS) <amazon-aws>`
+       - :ref:`Google Cloud Platform (GCP) <google-gcp>`
+       - :ref:`Microsoft Azure <microsoft-azure>`
+
+   * - Private endpoints
+     - {+Free-clusters+} don't support
+       :ref:`private endpoints <private-endpoint>`.
+
+   * - Network Peering Connections
+     - You can't configure
+       :ref:`network peering connections <vpc-peering>` on
+       {+Free-clusters+}.
+
+   * - Database Auditing
+     - You can't configure
+       :ref:`database auditing <set-up-database-auditing>` on
+       {+Free-clusters+}.
+
+   * - Encryption at Rest using your Key Management
+     - You can't configure
+       :ref:`encryption at Rest using Customer Key Management
+       <security-kms-encryption>` on {+Free-clusters+}.
+
+   * - Access Tracking
+     - You can't view the database access history for
+       {+Free-clusters+}.
+
+   * - Minimum TLS Protocol Version
+     - You can't :ref:`set the minimum TLS protocol version
+       <set-minimum-tls-protocol-version>` for {+Free-clusters+}.
 
    * - |api| Access
      - While you can create a {+Free-cluster+} using the
@@ -172,6 +302,90 @@ The following table lists the operational limits of |service|
        you have sales contracts with MongoDB, you might be able to deploy more
        {+Free-clusters+} per project. To learn more, contact a MongoDB sales
        representative.
+
+   * - Authentication
+     - {+Free-clusters+} support the following authentication methods only:
+
+       - Password (SCRAM-SHA1)
+       - X.509 Certificates
+       - AWS IAM
+
+   * - Custom Roles
+     - Changes to :ref:`custom roles <mongodb-roles>` might take up to
+       30 seconds to deploy in {+Free-clusters+}.
+
+Configuration and Tier Changes
+------------------------------
+
+The following table lists tier-specific settings and deployment choices
+for {+Free-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Setting
+     - Limit or Behavior
+
+   * - MongoDB Version and Storage Engine
+     - |service| uses MongoDB 8.0 for {+Free-clusters+}.
+
+   * - MongoDB Version Upgrade
+     - You can't upgrade the MongoDB version that {+Free-clusters+}
+       run. |service| upgrades {+Free-clusters+} to the newest
+       MongoDB version after several patch versions become available for
+       that version. To learn more, see
+       :ref:`MongoDB Versioning <release-version-numbers>`.
+
+   * - Replica Set Tags
+     - {+Free-clusters+} don't have pre-defined
+       :ref:`replica set tags <replica-set-tags>`.
+
+   * - Dedicated Nodes for Workload Isolation
+     - |service| {+Free-clusters+} don't support configuring dedicated
+       :ref:`analytics <deploy-analytics-nodes>` nodes,
+       :ref:`search <configure-search-nodes>` nodes, or other
+       workload-isolation nodes. You can configure dedicated nodes only
+       on ``M10+`` clusters.
+
+   * - Sharded Clusters
+     - You can't deploy a {+Free-cluster+} as a Sharded Cluster.
+
+   * - Replication Factor
+     - Replication Factor is set to ``3 Nodes`` and you can't modify it
+       for {+Free-clusters+}.
+
+.. include:: /includes/fact-versions-and-upgrade-paths.rst
+
+
+Availability and Operations
+---------------------------
+
+The following table lists availability and operational limits for
+{+Free-clusters+}:
+
+.. list-table::
+   :widths: 35 65
+   :header-rows: 1
+   :stub-columns: 1
+
+   * - Topic
+     - Limit or Behavior
+
+   * - Maintenance Windows
+     - Project-level :ref:`maintenance window
+       <configure-maintenance-window>` configuration doesn't apply to
+       {+Free-clusters+}. |service| manages maintenance windows for
+       {+Free-clusters+} automatically.
+
+   * - Test Primary Failovers
+     - You can't perform primary failover testing on
+       {+Free-clusters+}.
+
+   * - Simulate Regional Outage
+     - You can't perform regional outage testing on
+       {+Free-clusters+}.
 
    * - |service| Alerts
      - {+Free-clusters+} have the following alert configuration
@@ -205,167 +419,18 @@ The following table lists the operational limits of |service|
 
        To learn more, see :ref:`Real Time Metrics <real-time-metrics-status-tab>`.
 
-   * - Authentication
-
-     - {+Free-clusters+} support the following authentication methods only:
-
-       - Password (SCRAM-SHA1)
-       - X.509 Certificates
-       - AWS IAM
-
-   * - Auto-Expand Storage
-     - {+Free-clusters+} don't provide :ref:`automatically scaling storage <cluster-autoscaling>`.
-
-   * - |bson| Nested Object Depth
-     - {+Free-clusters+} can store documents with a maximum of 50 nested levels.
-
-   * - Build Index with Rolling Build
-     - {+Free-clusters+} don't support :manual:`building indexes with a rolling build </tutorial/build-indexes-on-replica-sets/>`.
-
-   * - Change Streams Filtering
-     - For {+Free-clusters+}, you can use only strings and regular
-       expressions in filters on database names (namespace ``ns`` fields) in
-       :manual:`change streams </changeStreams/>`. You can't use commands,
-       such as ``$in``, in database namespace filters. This limit
-       doesn't apply to filtering on collection names in change streams.
-
    * - Cluster Persistence
-     - |service| may deactivate idle {+Free-clusters+} as per
+     - |service| may deactivate idle {+Free-clusters+} in accordance with
        the :website:`Terms of Service </cloud-terms-and-conditions>`.
-
-   * - Command Line Tools
-     - .. include:: /includes/fact-database-tool-limitations-free.rst
-
-       For {+Free-clusters+}, you can't run |mongorestore| or
-       |mongodump| on the ``admin`` database. If you use the ``--db``
-       option to set the destination database to ``admin``, the program returns an error.
-
-   * - Connections
-     - {+Free-clusters+} can only have a maximum of 500 connections.
-
-   * - Cursors
-     - {+Free-clusters+} can't use the :manual:`noTimeout cursor option </reference/method/cursor.addOption/#flags>`.
-
-   * - Custom Roles
-     - Changes to :ref:`custom roles <mongodb-roles>`
-       might take up to 30 seconds to deploy in {+Free-clusters+}.
-
-   * - Database and Collections
-     - {+Free-clusters+} can have a maximum of 100 databases and 500 collections total.
-
-   * - Database Commands
-     - Certain database commands are unsupported or behave
-       differently in a {+Free-cluster+}. To learn more, see
-       :ref:`Command Limits in {+Free-Clusters+} <unsupported-commands>`.
-       For questions or comments related to restricted commands,
-       :ref:`contact support <request-support>`.
-
-   * - Access to Collections in ``local``, ``admin``, and ``config`` Databases
-     - {+Free-clusters+} don't allow:
-
-       - Read access to any collection in the ``local`` database with
-         the exception of read access to the oplog.
-
-         .. include:: /includes/fact-regex-queries-shared-oplog.rst
-
-       - Write access to any collection in the ``local`` and ``config``
-         databases.
-
-       - Read or write access to any collection in the ``admin``
-         database.
-
-       |service| issues an error similar to the following if you attempt
-       to read or write to collections in these databases:
-
-       .. code-block:: none
-          :copyable: false
-
-          command <cmd name> is not allowed in this Atlas tier
-          (Unauthorized) not authorized on <db name> to execute command <cmd name>
 
    * - Database Logs
      - {+Free-clusters+} don't allow you to download logs.
 
-   * - Data Transfer Limits
-     - {+Free-clusters+} limit the total data transferred into or
-       out of the {+cluster+} in a rolling seven-day period. The rate
-       limits vary by {+cluster+} tier as follows:
-
-       - {+Free-clusters+}: 10 GB in and 10 GB out per period
-
-       |service| handles {+clusters+} that exceed the rate limit as follows:
-
-       - |service| throttles the network speed of the cluster.
-       - |service| triggers a one second cooldown period before resuming
-         the cluster's operations on a given connection. If the queue is
-         greater than the operations per second limit, operations might
-         wait for more than a second in the queue.
-       - If the amount of transferred data drops below the rate limit
-         threshold, |service| resumes processing of the queued data
-         transfers on each connection before processing any new data
-         transfers on that connection.
-
-   * - Data Storage
-     - {+Free-clusters+} limit the maximum total data storage space as follows:
-
-       - {+Free-clusters+}: 0.5 GB
-
-
-       Data storage space includes the number of bytes of all
-       uncompressed BSON documents stored in all collections, plus the
-       bytes stored in their associated indexes.
-
-   * - JavaScript
-     - {+Free-clusters+} don't support server-side JavaScript. For example,
-       :manual:`$where </reference/operator/query/where>` and
-       :manual:`map-reduce </core/map-reduce>` are unsupported.
-
-   * - Namespaces and Database Names
-     - {+Free-cluster+} namespaces are limited to 95 bytes.
-       Database names are limited to 38 bytes.
-
-   * - Number of {+Free-Clusters+}
-     - You can deploy at most *one* {+Free-cluster+} per |service|
-       project. However if you have sales contracts with MongoDB, you might be able to deploy
-       more {+Free-clusters+} per project. To learn more, contact a
-       MongoDB sales representative.
-
    * - Performance Advisor
      - {+Free-clusters+} don't provide access to the :ref:`Performance Advisor <pa-slow-queries>`.
 
-   * - Query Settings
-     - {+Free-clusters+} don't support the :dbcommand:`setQuerySettings`
-       and :dbcommand:`removeQuerySettings` commands or the
-       :pipeline:`$querySettings` aggregation pipeline stage.
-
-   * - Query Utilization
-     - The percentage of time that a query is running over any five
-       minute period must remain under 100% on {+Free-clusters+}.
-
    * - Real-Time Performance Panel
      - {+Free-clusters+} don't provide access to the :ref:`Real-Time Performance Panel <real-time-metrics-status-tab>`.
-
-   * - Sort in Memory
-     - {+Free-clusters+} sort in memory limit is 32 MB.
-
-   * - Throughput
-     - {+Free-clusters+} limit the number of read and write operations
-       per second. The rate limits vary by {+cluster+} tier as follows:
-
-       - {+Free-clusters+}: 100 operations per second
-
-       |service| handles {+clusters+} that exceed the operations per second
-       rate limit as follows:
-
-       - |service| throttles the network speed of the cluster.
-       - |service| triggers a one second cooldown period before resuming
-         the cluster's operations on a given connection. If the queue is
-         greater than the operations per second limit, operations might
-         wait for more than a second in the queue.
-       - If the number of operations per second drops below the rate limit
-         threshold, |service| resumes processing of the queued operations
-         on each connection before processing any new operations on that
-         connection.
 
    * - Automatic Pause of Idle Clusters
      - |service| automatically pauses {+Free-clusters+} after
@@ -378,6 +443,9 @@ The following table lists the operational limits of |service|
 
 Driver Minimum Requirements
 ---------------------------
+
+The following table lists minimum requirements for drivers that use a
+|jre| or |jdk| to connect to |service|:
 
 .. list-table::
    :widths: 30 70
