@@ -1,14 +1,14 @@
 /**
- * Local preview of a store directory, standing in for b2k: a stored page when
- * there is one, otherwise the request is passed through to the origin
- * (untranslated pages, assets).
+ * Local preview of a store (a directory or `s3://bucket/prefix`), standing in for b2k: a stored
+ * page when there is one, otherwise the request is passed through to the origin
+ * (untranslated pages, assets). A store that cannot be read is a 502, not English.
  *
  *   pnpm preview --out ./out            # then open http://localhost:4100/es/docs/api/doc/<doc>
+ *   pnpm preview --out s3://bucket/prefix
  */
-import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { openObjects } from './s3.js';
 import { objectName } from './store.js';
 
 const { values } = parseArgs({
@@ -19,21 +19,32 @@ const { values } = parseArgs({
   },
 });
 if (!values.out) {
-  console.error('usage: pnpm preview --out <store dir> [--origin <url>] [--port 4100]');
+  console.error('usage: pnpm preview --out <store dir | s3://bucket/prefix> [--origin <url>] [--port 4100]');
   process.exit(1);
 }
-const root = values.out;
+const objects = openObjects(values.out);
 
-createServer((req, res) => {
+createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const prefixed = /^\/([a-z]{2}(?:-[a-z]{2})?)(\/docs\/.*)$/.exec(url.pathname);
   const partial = url.searchParams.get('partial') === 'true';
   if (prefixed) {
-    const file = join(root, objectName({ locale: prefixed[1]!, pathname: prefixed[2]!, partial }));
-    if (existsSync(file)) {
-      console.log(`stored      ${req.url}`);
+    const name = objectName({ locale: prefixed[1]!, pathname: prefixed[2]!, partial });
+    const started = Date.now();
+    let stored: string | undefined;
+    try {
+      stored = await objects.get(name);
+    } catch (error) {
+      // Serving English here would look the same as "not translated yet" and hide a permissions problem.
+      console.error(`store error ${name}: ${String(error)}`);
+      res.writeHead(502, { 'content-type': 'text/plain', 'x-translation-store': 'error' });
+      res.end(`Could not read ${name} from the store: ${String(error)}`);
+      return;
+    }
+    if (stored !== undefined) {
+      console.log(`stored      ${req.url} (${Date.now() - started} ms)`);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-translation-store': 'hit' });
-      res.end(readFileSync(file));
+      res.end(stored);
       return;
     }
   }
@@ -53,5 +64,7 @@ createServer((req, res) => {
     },
   );
 }).listen(Number(values.port), () => {
-  console.log(`Previewing ${root} on http://localhost:${values.port} (everything else comes from ${values.origin})`);
+  console.log(
+    `Previewing ${objects.describe()} on http://localhost:${values.port} (everything else comes from ${values.origin})`,
+  );
 });

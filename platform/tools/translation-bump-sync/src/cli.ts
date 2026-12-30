@@ -23,7 +23,8 @@ import { translateHtml, type PageStats, type TranslateFn } from 'translation-htm
 import { BUMP_EXTRACT_OPTIONS } from './bump.js';
 import { fetchEnglish, fragmentPaths, sourceHash } from './crawl.js';
 import { applyFixups, type Locale } from './fixups.js';
-import { DirObjects, PageStore, StoredMemory, objectName, type PageKey } from './store.js';
+import { openObjects } from './s3.js';
+import { PageStore, StoredMemory, objectName, type PageKey } from './store.js';
 
 const LOCALES: Record<string, Locale> = {
   es: { param: 'es', htmlLang: 'es' },
@@ -103,7 +104,8 @@ async function main(): Promise<number> {
     return 1;
   }
   const backend = selectBackend(values.backend, values.model);
-  const objects = new DirObjects(values.out);
+  const objects = openObjects(values.out);
+  console.log(`store: ${objects.describe()}`);
   const usage: Usage = { input: 0, output: 0 };
   /** Units the service could not translate, by error code. The first of each code is printed. */
   const errorCounts = new Map<string, number>();

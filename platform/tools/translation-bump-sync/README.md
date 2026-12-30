@@ -26,7 +26,7 @@ pnpm sync --doc /docs/api/doc/atlas-admin-api-v2 --locale es --out ./out --full-
 | --- | --- | --- |
 | `--doc` | required | English path of the Bump doc. |
 | `--locale` | required | `es`, `pt-br`, `zh-cn`, `ko-kr` or `ja-jp`. Repeatable. |
-| `--out` | required | Store directory. |
+| `--out` | required | Where the store lives: a directory, or `s3://bucket/prefix`. |
 | `--origin` | `https://www.mongodb.com` | Where the English pages are fetched from. |
 | `--backend` | `stub` | `stub`, `openai`, `anthropic` or `aws-translate`. The LLM backends read `AI_GATEWAY_API_KEY`. |
 | `--model` | backend default | Model override for an LLM backend. |
@@ -65,6 +65,17 @@ pages, so an interrupted run keeps what it has paid for.
 
 ## Store layout
 
+The store is a directory or an S3 bucket (`--out s3://bucket/prefix`); the
+layout is the same. For S3, credentials and region come from the AWS SDK's
+default chain, and the role needs `s3:GetObject` and `s3:PutObject` on the
+prefix, and `s3:ListBucket` on the bucket. Without `s3:ListBucket`, S3
+answers a missing key with `AccessDenied` instead of `NotFound`, so a first
+run against an empty prefix would stop. A missing object reads as an empty store; any other S3 error stops the
+run, so a bucket the job cannot read is never mistaken for an empty one and
+retranslated. Only one job may write a given locale to a prefix at a time: that
+locale's manifest and memory are whole files, and the last writer wins.
+Jobs for different locales do not overlap.
+
 ```
 <out>/manifest/<locale>.json
 <out>/memory/<locale>.json
@@ -81,6 +92,7 @@ from the request: locale, English path, and whether `partial=true` is set.
 
 ```sh
 pnpm preview --out ./out      # http://localhost:4100/es/docs/api/doc/atlas-admin-api-v2
+pnpm preview --out s3://bucket/prefix   # the same, reading the pages from S3
 ```
 
 Stands in for b2k: serves a stored page when there is one and passes every
@@ -88,7 +100,6 @@ other request (untranslated pages, assets) through to the origin.
 
 ## Not done yet
 
-- Writing to a bucket: the store is a local directory.
 - Translatable attributes (`title`, `alt`, `aria-label`, meta descriptions).
 - A workflow that runs the job after a Bump publish.
 - The b2k side that reads the store.
