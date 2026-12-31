@@ -98,7 +98,7 @@ describe("OpenAiBackend", () => {
     });
   });
 
-  it("reports attempts even when the provider sent no usage block", async () => {
+  it("leaves usage undefined when the provider sent no usage block", async () => {
     const raw = JSON.stringify({
       output: [
         { type: "message", content: [{ type: "output_text", text: JSON.stringify({ translations: [{ key: "a", value: "A" }] }) }] },
@@ -112,7 +112,7 @@ describe("OpenAiBackend", () => {
     });
     const backend = new OpenAiBackend({ config, transport });
     const result = await backend.translateBatch(batch([{ key: "a", text: "A" }]));
-    expect(result.meta.usage).toEqual({ input: 0, output: 0, attempts: 2 });
+    expect(result.meta.usage).toBeUndefined();
   });
 
   it("omits keys the model did not return (validate-output flags them)", async () => {

@@ -21,7 +21,8 @@ function invalidShape(message: string): BackendError {
  * Read the usage block of a Responses envelope. The Responses API reports
  * `input_tokens` and `output_tokens` (plus cached-input detail); older
  * `prompt_tokens`/`completion_tokens` spellings are accepted because the
- * gateway may normalize to them. Returns undefined when the provider sent
+ * gateway may normalize to them. `input` excludes cache reads and writes, so
+ * it means the same as Anthropic's. Returns undefined when the provider sent
  * no recognizable block — usage stays unreported rather than guessed.
  */
 export function extractOpenAiUsage(envelope: unknown): Usage | undefined {
@@ -33,8 +34,17 @@ export function extractOpenAiUsage(envelope: unknown): Usage | undefined {
   const output =
     readCount(usage, "output_tokens") ?? readCount(usage, "completion_tokens");
   if (input === undefined || output === undefined) return undefined;
-  const cached = readCount(usage, "input_tokens_details", "cached_tokens");
-  return cached === undefined ? { input, output } : { input, output, cache_read: cached };
+  const cacheRead = readCount(usage, "input_tokens_details", "cached_tokens");
+  const cacheWrite = readCount(usage, "input_tokens_details", "cache_write_tokens");
+  if (cacheRead === undefined && cacheWrite === undefined) return { input, output };
+  // OpenAI counts cache reads and writes inside input_tokens; report `input`
+  // as the remainder so it means the same as Anthropic's.
+  return {
+    input: Math.max(0, input - (cacheRead ?? 0) - (cacheWrite ?? 0)),
+    output,
+    ...(cacheRead !== undefined ? { cache_read: cacheRead } : {}),
+    ...(cacheWrite !== undefined ? { cache_write: cacheWrite } : {}),
+  };
 }
 
 function readCount(

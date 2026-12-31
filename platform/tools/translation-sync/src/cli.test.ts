@@ -238,7 +238,8 @@ describe('main sync', () => {
   it('prints a usage line when the run recorded usage', async () => {
     const { code, stdout } = await runCli();
     expect(code).toBe(0);
-    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
+    // The stub backend is unpriced, so the line says so rather than omitting cost.
+    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+ cost=unpriced$/m);
   });
 
   it('copies upcoming in English by default, skips it with --exclude and translates it with --english-only empty', async () => {
@@ -503,7 +504,7 @@ describe('main toc', () => {
     const { code, stdout, stderr, target } = await runCli(JSON.stringify([{ label: 'Get Started' }, { label: 'find' }]));
     expect(code).toBe(0);
     expect(stdout).toMatch(/^toc: translated=1 reused=0 removed=0 failed=0$/m);
-    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+$/m);
+    expect(stdout).toMatch(/^usage: calls=\d+ input=\d+ output=\d+ cost=unpriced$/m);
     expect(stdout).not.toMatch(/^translated=/m);
     expect(stderr).toBe('');
     expect(fs.existsSync(path.join(target, TOC_PATH))).toBe(true);

@@ -267,9 +267,18 @@ export function runStatusCommand(flags: Record<string, string | boolean>): { mar
 }
 
 function usageLine(usage: FileUsage): string {
+  const dollars = usage.cost_dollars.toFixed(4);
+  const cost =
+    usage.calls === 0
+      ? ''
+      : usage.cost_version === null
+        ? ' cost=unpriced'
+        : usage.unpriced_calls > 0 || usage.calls_with_usage < usage.calls
+          ? ` partial_cost=$${dollars}`
+          : ` cost=$${dollars}`;
   return (
     `usage: calls=${usage.calls} input=${usage.input} output=${usage.output}` +
-    `${usage.attempts !== usage.calls ? ` attempts=${usage.attempts}` : ''}\n`
+    `${usage.attempts !== usage.calls ? ` attempts=${usage.attempts}` : ''}${cost}\n`
   );
 }
 

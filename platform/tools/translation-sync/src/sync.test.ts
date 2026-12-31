@@ -310,6 +310,11 @@ describe('runSync', () => {
     expect(summary.usage!.calls).toBeGreaterThan(0);
     expect(summary.usage!.input).toBeGreaterThan(0);
     expect(summary.usage!.output).toBeGreaterThan(0);
+    // The stub is not in the bundled card: dollars stay 0 and the unpriced
+    // call count shows the spend was not measured, not free.
+    expect(summary.usage!.cost_dollars).toBe(0);
+    expect(summary.usage!.cost_version).toBeNull();
+    expect(summary.usage!.unpriced_calls).toBe(summary.usage!.calls_with_usage);
 
     const manifest = readManifest(
       path.join(f.targetRoot, 'translation-manifest.json'),
@@ -319,6 +324,7 @@ describe('runSync', () => {
     expect(entry.usage).toBeDefined();
     expect(entry.usage!.calls).toBeGreaterThan(0);
     expect(entry.usage!.input).toBeGreaterThan(0);
+    expect(entry.usage!.unpriced_calls).toBe(entry.usage!.calls_with_usage);
   });
 
   it('omits usage from the summary and manifest entries when the translateFn is injected', async () => {

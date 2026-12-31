@@ -1,5 +1,5 @@
 import type { EvalScorer } from 'braintrust';
-import type { Glossary } from '@mongodb-docs/translation-service';
+import { DEFAULT_PRICING, type Glossary } from '@mongodb-docs/translation-service';
 import type { DatasetRow } from '../../types.js';
 import {
   judgeTranslation,
@@ -88,6 +88,10 @@ function named(name: string, scorer: Scorer): Scorer {
 export function toEvalScorers(glossary: Glossary, judgeOpts: JudgeOptions): Scorer[] {
   const isInclude = (metadata: RowMetadata) => metadata.kind === 'include';
   const isEmptyScrape = (output: string) => output.trim() === '';
+  // The judge's calls are priced under the judge's own provider+model, not
+  // the translator's; the shared meter records them for experiment metadata.
+  const judgeProvider = judgeOpts.model.startsWith('claude-') ? 'anthropic' : 'openai';
+  judgeUsage.configure({ card: DEFAULT_PRICING, provider: judgeProvider, model: judgeOpts.model });
 
   return [
     named('glossary', async ({ input }) => {
@@ -183,7 +187,7 @@ export function toEvalScorers(glossary: Glossary, judgeOpts: JudgeOptions): Scor
           score: scores.faithful,
           metadata: { critical: result.issues.filter((i) => i.type === 'contradiction' || i.severity === 'critical').length },
         },
-        { name: 'fluency', score: result.fluency, metadata: { rationale: result.rationale } },
+        { name: 'fluency', score: result.fluency, metadata: { rationale: result.rationale, ...(result.usage ? { usage: result.usage } : {}) } },
         { name: 'grammatical_agreement', score: agreement, metadata: { rationale: result.rationale } },
       ];
     }),

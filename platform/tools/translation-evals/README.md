@@ -44,13 +44,14 @@ the most recent run for the project unless you pass `--run <id>`.
 
 ```
 data/<project>/<run>/
-  manifest.json                  eval pages, locales, translatable set, stage status, translator + usage totals
+  manifest.json                  eval pages, locales, translatable set, stage status, translator + usage/cost totals
   prod/<locale>/<slug>.json      scraped production pages (en = source)
   local/<locale>/<slug>.json     scraped local pages (LLM output)
   translated/<locale>/           translated MDX overlay + _references.json
   dataset/rows.json              Braintrust rows
   translate-failures.json        per-file translate failures
   translate-usage.jsonl          one line per translate call: locale, provider, model, usage
+  eval/judge-usage.json          judge usage + cost totals, written after scoring
   translate-warnings.jsonl       one line per protected term whose count changed (reduced or increased); absent when none
 ```
 
@@ -425,7 +426,12 @@ reports how many files translated and how many failed.
 Each backend response's `meta.usage` (provider-reported tokens) is appended to `translate-usage.jsonl`, one line per call
 with its locale, and the manifest's `translator.usage` records the run's
 totals — including how many calls reported usage at all. The stage's log lines
-carry per-locale and run-wide token counts.
+carry per-locale and run-wide token counts. The manifest's `translator.cost`
+prices each call against the service's bundled pricing card (see
+translation-service's README, Pricing): `dollars` sums the priced calls,
+`version` records the card that priced them, and `failures` lists why any
+call could not be priced, so an unpriced model never reads as free. The
+bundled rates are copied from the AI Gateway model dashboard.
 
 Flags:
 
@@ -606,9 +612,10 @@ judge: an include is evaluated as part of the page that inlines it. The
 included segments cannot dilute it. Experiment metadata records
 `covered_includes` (distinct includes reached across the rows) and
 `include_coverage`, which states that include segments are scored inside their
-pages — it is provenance, not a score. It also records `judge_usage`: the
-token totals the judge provider reported across the experiment's calls, plus
-how many calls reported usage at all.
+pages — it is provenance, not a score. The judge's token usage rides on each
+row's `fluency` score metadata, and after scoring finishes the run dir gains
+`eval/judge-usage.json` with the judge's usage and cost totals (priced against
+the bundled card), so rolling-cost reporting needs no Braintrust access.
 
 A scrape that returns an empty page (for example an error page from the local
 site) is not recorded: the scrape stage warns and skips it, and the dataset

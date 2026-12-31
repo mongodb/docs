@@ -79,7 +79,10 @@ it finished and the next run does not translate them again:
         "cache_write": 0,
         "attempts": 1,
         "calls": 1,
-        "calls_with_usage": 1
+        "calls_with_usage": 1,
+        "cost_dollars": 0.6901,
+        "cost_version": "2026-12-09",
+        "unpriced_calls": 0
       }
     }
   }
@@ -89,10 +92,15 @@ it finished and the next run does not translate them again:
 `files` is the incremental-sync index: one entry per translated file, keyed by
 path relative to the target root, holding the source file's SHA-256, the
 translation time, the backend and model used, and the usage the provider
-reported for that file's calls — tokens, absent when nothing reported. The next run reads this file to
-decide what is unchanged; a scoped run keeps the entries of content outside
-its scope. The sync's stdout also prints run-wide usage totals
-(`usage: calls=… input=… output=…`), and one line per file as it finishes:
+reported for that file's calls (tokens, absent when nothing reported) plus the measured cost: each
+call is priced against the translation service's bundled card, `cost_dollars`
+sums the priced calls, `cost_version` names the card, and `unpriced_calls`
+counts calls the card could not price (an unpriced model never reads as
+free). The bundled rates come from the AI Gateway dashboard, not a confirmed chargeback.
+The next run reads this file to decide what is unchanged; a scoped run keeps
+the entries of content outside its scope. The sync's stdout also prints
+run-wide usage totals (`usage: calls=… input=… output=… [cost=$…]`),
+covering the TOC pass as well, and one line per file as it finishes:
 `[12/400] translated <file>` or `[12/400] failed <file>: <error>`. The last of
 these lines shows how far a sync that stopped early got.
 

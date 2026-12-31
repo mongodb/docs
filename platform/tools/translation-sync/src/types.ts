@@ -1,4 +1,4 @@
-/** Provider-reported usage for one file's translation; totals of its calls. */
+/** Provider-reported usage and measured cost for one file's translation. */
 export interface FileUsage {
   input: number;
   output: number;
@@ -7,6 +7,12 @@ export interface FileUsage {
   attempts: number;
   calls: number;
   calls_with_usage: number;
+  /** Sum of the calls' priced dollars; 0 also when nothing was priced. */
+  cost_dollars: number;
+  /** Pricing card version that priced the calls; null when none were. */
+  cost_version: string | null;
+  /** Calls whose usage could not be priced; kept so "unpriced" never reads as free. */
+  unpriced_calls: number;
 }
 
 export interface ManifestEntry {

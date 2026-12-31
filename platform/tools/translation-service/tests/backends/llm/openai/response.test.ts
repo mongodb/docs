@@ -41,9 +41,26 @@ describe("parseOpenAiResponse", () => {
       },
     });
     expect(parseOpenAiResponse(raw).usage).toEqual({
-      input: 120,
+      input: 90,
       output: 45,
       cache_read: 30,
+    });
+  });
+
+  it("reports cache writes separately and excludes them from input", () => {
+    const raw = JSON.stringify({
+      output_text: '{"translations":[{"key":"a","value":"b"}]}',
+      usage: {
+        input_tokens: 120,
+        output_tokens: 45,
+        input_tokens_details: { cached_tokens: 30, cache_write_tokens: 20 },
+      },
+    });
+    expect(parseOpenAiResponse(raw).usage).toEqual({
+      input: 70,
+      output: 45,
+      cache_read: 30,
+      cache_write: 20,
     });
   });
 

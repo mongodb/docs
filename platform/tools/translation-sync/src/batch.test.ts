@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { StubBackend, type TranslationBackend, type Usage } from '@mongodb-docs/translation-service';
+import {
+  StubBackend,
+  parsePricingCard,
+  type PricingCard,
+  type TranslationBackend,
+} from '@mongodb-docs/translation-service';
 import { RebuildError } from 'translation-mdx-adapter';
 import { makeTocTranslateFn } from './toc.js';
-import { makeTranslateFn, meterBackend, translateMdxFile } from './batch.js';
+import { makeTranslateFn, meterBackend, translateMdxFile, type MeteredCall } from './batch.js';
 
 const MDX = `---
 description: Connect to a cluster.
@@ -15,10 +20,16 @@ Use \`mongosh\` to connect.
 
 const INLINE_MARKUP = '# Setup\n\nClick **Save** to apply the **shard key**.\n';
 
+const card: PricingCard = parsePricingCard({
+  version: 'test-1',
+  source: 'test fixture',
+  perMillion: { stub: { 'stub-v1': { unit: 'tokens', input: 1, output: 2 } } },
+});
+
 describe('meterBackend', () => {
-  it('records the usage each call reported and forwards the result unchanged', async () => {
-    const seen: Array<Usage | undefined> = [];
-    const metered = meterBackend(new StubBackend(), (usage) => seen.push(usage));
+  it('records the usage each call reported, prices it, and forwards the result unchanged', async () => {
+    const seen: MeteredCall[] = [];
+    const metered = meterBackend(new StubBackend(), (call) => seen.push(call), card);
 
     const result = await metered.translateBatch({
       source_locale: 'en-us',
@@ -30,12 +41,36 @@ describe('meterBackend', () => {
     });
 
     expect(result.items).toEqual([{ key: 'a', status: 'ok', text: '[es] Hello world' }]);
-    expect(seen).toEqual([{ input: expect.any(Number), output: expect.any(Number) }]);
-    expect(seen[0]!.input).toBeGreaterThan(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.usage).toEqual({ input: expect.any(Number), output: expect.any(Number) });
+    expect(seen[0]!.usage!.input).toBeGreaterThan(0);
+    // The stub's reported usage prices against the injected card.
+    expect(seen[0]!.cost).toEqual({
+      ok: true,
+      dollars: expect.any(Number),
+      version: 'test-1',
+    });
   });
 
-  it('reports nothing for backends that report no usage', async () => {
-    const seen: Array<Usage | undefined> = [];
+  it('records unpriced cost for a model the card does not list', async () => {
+    const seen: MeteredCall[] = [];
+    const metered = meterBackend(new StubBackend({ model: 'other' }), (call) => seen.push(call), card);
+    await metered.translateBatch({
+      source_locale: 'en-us',
+      target_locale: 'es',
+      content_type: 'platform_strings',
+      items: [{ key: 'a', text: 'x' }],
+      term_sheet: [],
+      backend_preferences: { provider: 'auto', model: 'auto' },
+    });
+    expect(seen[0]!.cost).toEqual({
+      ok: false,
+      failure: { kind: 'unpriced', reason: 'model-not-in-card' },
+    });
+  });
+
+  it('records no cost for backends that report no usage', async () => {
+    const seen: MeteredCall[] = [];
     const bare: TranslationBackend = {
       name: 'bare',
       async translateBatch(batch) {
@@ -45,7 +80,7 @@ describe('meterBackend', () => {
         };
       },
     };
-    await meterBackend(bare, (usage) => seen.push(usage)).translateBatch({
+    await meterBackend(bare, (call) => seen.push(call), card).translateBatch({
       source_locale: 'en-us',
       target_locale: 'es',
       content_type: 'platform_strings',
@@ -53,7 +88,7 @@ describe('meterBackend', () => {
       term_sheet: [],
       backend_preferences: { provider: 'auto', model: 'auto' },
     });
-    expect(seen).toEqual([undefined]);
+    expect(seen).toEqual([{ usage: undefined, cost: undefined }]);
   });
 });
 
@@ -262,10 +297,10 @@ describe('makeTranslateFn key retry', () => {
   });
 
   it('counts the retry request in the usage the meter records', async () => {
-    const seen: Array<Usage | undefined> = [];
+    const seen: MeteredCall[] = [];
     const { backend } = scripted((call, item) => (call === 1 && item.key === 'b' ? undefined : item.text));
 
-    await makeTranslateFn(meterBackend(backend, (usage) => seen.push(usage)), 'es')(PAYLOAD, ['Atlas']);
+    await makeTranslateFn(meterBackend(backend, (call) => seen.push(call)), 'es')(PAYLOAD, ['Atlas']);
 
     expect(seen).toHaveLength(2);
   });

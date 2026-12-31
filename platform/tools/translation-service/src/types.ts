@@ -80,7 +80,7 @@ export interface ResolvedRequest {
 
 /** Token counts the provider reported for one completed call. */
 export interface Usage {
-  /** Billed input tokens. */
+  /** Billed input tokens, excluding cache reads and writes. */
   input: number;
   /** Billed output tokens. */
   output: number;

@@ -11,16 +11,16 @@ import { buildUserPrompt } from "./prompt.js";
 
 /**
  * Attach the transport's attempt count to a usage record. A retried call
- * reports usage only for its final attempt, and an earlier attempt that
- * timed out may have been billed too, so the recorded totals can understate
- * the bill; `attempts` makes that visible without inflating the token counts
- * the provider actually reported.
+ * reports usage only for its final attempt, so `attempts` makes retries
+ * visible without inflating the token counts the provider reported. When
+ * the provider sent no usage there is nothing to attach it to: returning a
+ * zero record would price the call as a successful $0 one.
  */
 export function usageAttempts(
   usage: Usage | undefined,
   attempts: number,
-): { usage: Usage } {
-  return { usage: { ...(usage ?? { input: 0, output: 0 }), attempts } };
+): { usage?: Usage } {
+  return usage === undefined ? {} : { usage: { ...usage, attempts } };
 }
 
 export function buildBatchUserPrompt(batch: TranslationBatchRequest): string {

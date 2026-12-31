@@ -205,7 +205,7 @@ Run from `platform/tools/translation-evals`.
 
 The last four commands exist only on the reference branch [`dop-7561-pt-review-fixtures`](https://github.com/10gen/docs-mongodb-internal/tree/dop-7561-pt-review-fixtures/platform/tools/translation-evals/src/eval/pt-br-review/accuracy-check), which is kept as a draft and never merged. They read the Portuguese answer key. `fixtures-cli.ts` reads the reviewed pages from `platform/tools/translation-evals/reviews/phase-1/` on the branch you pass (default `origin/portuguese-translation-review`).
 
-Each experiment's `judge_usage` metadata totals the tokens of every judge call in the run, review judge included, so you can check what a run cost.
+Each run's `eval/judge-usage.json` totals the tokens and cost of every judge call in the run, review judge included, so you can check what a run cost. It is written when scoring finishes; it is not in the experiment metadata.
 
 ### Appendix C: Where the numbers are in Braintrust
 

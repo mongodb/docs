@@ -184,6 +184,7 @@ describe('translateRun', () => {
         input: 0, output: 0, cache_read: 0, cache_write: 0,
         attempts: 0, calls: 0, calls_with_usage: 0,
       },
+      cost: { dollars: 0, version: null, failures: [] },
     });
   });
 
@@ -198,6 +199,14 @@ describe('translateRun', () => {
     expect(translator.usage!.calls).toBeGreaterThan(0);
     expect(translator.usage!.calls_with_usage).toBe(translator.usage!.calls);
     expect(translator.usage!.input).toBeGreaterThan(0);
+    // The stub backend is not in the pricing card, so the run's dollars
+    // read as unpriced rather than free.
+    expect(translator.cost!.dollars).toBe(0);
+    expect(translator.cost!.version).toBeNull();
+    expect(translator.cost!.failures).toContainEqual({
+      kind: 'unpriced',
+      reason: 'provider-not-in-card',
+    });
     const usageFile = path.join(cfg.dataDir, 'atlas', 'r', 'translate-usage.jsonl');
     const lines = fs.readFileSync(usageFile, 'utf8').trim().split('\n');
     expect(lines.length).toBe(translator.usage!.calls);
@@ -220,6 +229,7 @@ describe('translateRun', () => {
     expect(
       lines.some((l) => /info {2}stage=translate locale=es files=\d+\/\d+ tokens_in=\d+ tokens_out=\d+/.test(l)),
     ).toBe(true);
+    // The stub run is unpriced, so the usage line carries no cost attribute.
     expect(lines.some((l) => /info {2}stage=translate usage calls=\d+ tokens_in=\d+ tokens_out=\d+/.test(l))).toBe(
       true,
     );

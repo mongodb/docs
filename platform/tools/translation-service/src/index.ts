@@ -13,6 +13,8 @@ export * from "./protect-segments.js";
 export * from "./validate-output.js";
 export * from "./build-response.js";
 export * from "./translate.js";
+export * from "./pricing.js";
+export * from "./estimate.js";
 export * from "./backends/stub-backend.js";
 export * from "./backends/errors.js";
 export * from "./backends/llm/transport.js";

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Eval } from 'braintrust';
+import { Eval, Reporter, reportFailures } from 'braintrust';
 import { loadConfig } from '../config.js';
 import { DEFAULT_GLOSSARY, glossaryIdentity } from '@mongodb-docs/translation-service';
 import { readManifest, readManifestLatest, runDir } from '../run/manifest.js';
@@ -57,8 +57,53 @@ const experimentName = buildExperimentName({
   override: cfg.experimentName,
 });
 
-// The Braintrust CLI collects this call and awaits it; awaiting here would
-// block the module before the CLI can report on it.
+// Persist the judge's usage and cost to the run dir once scoring finishes,
+// so rolling-cost reporting needs no Braintrust access. Eval() only registers
+// the evaluator and resolves immediately under `braintrust eval`, so the
+// write belongs in a reporter, which the CLI calls after every row is
+// scored. A failure to write must not fail the eval itself. Replacing the
+// default reporter means printing its score summary here too.
+const writeJudgeUsage = (): void => {
+  try {
+    fs.mkdirSync(path.join(runDir(cfg, project, runId), 'eval'), { recursive: true });
+    fs.writeFileSync(
+      path.join(runDir(cfg, project, runId), 'eval', 'judge-usage.json'),
+      `${JSON.stringify(
+        { judge_model: judgeOpts.model, usage: judgeUsage.totals(), cost: judgeUsage.cost() },
+        null,
+        2,
+      )}\n`,
+    );
+  } catch (err) {
+    console.warn(`failed to write judge usage: ${err instanceof Error ? err.message : String(err)}`);
+  }
+};
+const reporter = Reporter('translation-evals', {
+  reportEval(evaluator, result, opts) {
+    writeJudgeUsage();
+    const failing = result.results.filter((r) => r.error !== undefined);
+    if (failing.length > 0) reportFailures(evaluator, failing, opts);
+    const { summary } = result;
+    if (opts.jsonl) {
+      console.log(JSON.stringify(summary));
+    } else {
+      console.log(`Experiment ${summary.experimentName}`);
+      if (summary.experimentUrl) console.log(summary.experimentUrl);
+      for (const score of Object.values(summary.scores)) {
+        console.log(`${score.name}: ${(score.score * 100).toFixed(2)}%`);
+        if (score.diff !== undefined) {
+          console.log(`  change vs baseline: ${(score.diff * 100).toFixed(2)}%`);
+        }
+        if (score.improvements > 0 || score.regressions > 0) {
+          console.log(`  improvements: ${score.improvements}, regressions: ${score.regressions}`);
+        }
+      }
+    }
+    return failing.length === 0;
+  },
+  reportRun: (reports) => reports.every(Boolean),
+});
+
 Eval(cfg.braintrustProject, {
   experimentName,
   data: rows,
@@ -86,8 +131,10 @@ Eval(cfg.braintrustProject, {
     rows_with_segments: rowsWithSegments,
     covered_includes: includedFiles.size,
     include_coverage: 'include segments are evaluated within the pages that inline them',
-    // Filled by the judge scorer as rows are scored; read at upload time,
-    // after the CLI has run every row through the scorers.
-    judge_usage: judgeUsage.totals(),
+    // Judge usage and cost are NOT here: experiment metadata is fixed before
+    // rows run, so these would always read as zeros. The live totals ride on
+    // each row's fluency-score metadata (which excludes the pt-br review
+    // judge's calls), and the run's totals, review judge included, are
+    // written to eval/judge-usage.json after scoring finishes.
   },
-});
+}, reporter);

@@ -12,7 +12,7 @@ import {
   type TranslatorMetaView,
 } from '../run/manifest.js';
 import { clip, logLine } from '../suite/log.js';
-import { UsageMeter } from '../usage.js';
+import { UsageMeter, type CostTotals } from '../usage.js';
 import { makeTranslateFn, translateMdxFile } from './batch.js';
 import { backendHasModel, resolveBackendName } from './backend.js';
 import { translateSubstitutions, type SubValue } from './references.js';
@@ -197,13 +197,16 @@ export async function translateRun(
     : {};
   fs.writeFileSync(failuresPath, JSON.stringify({ ...previous, ...summary.failures }, null, 2));
   const provider = resolveBackendName(cfg.translatorModel, cfg.translatorBackend);
-  const record = mergeTranslatorMeta(
-    provider,
-    // A backend with no model records none, rather than the configured LLM
-    // model name — otherwise a stub run reads as a gpt-* run.
-    backendHasModel(provider) ? (cfg.translatorModel ?? null) : null,
-    metas,
-  );
+  // A backend with no model records none, rather than the configured LLM
+  // model name — otherwise a stub run reads as a gpt-* run. With no model
+  // configured the backend used its default, which its responses report;
+  // failed batches report "unknown", which prices nothing.
+  const model = !backendHasModel(provider)
+    ? null
+    : (cfg.translatorModel ??
+      metas.find((meta) => meta.model !== undefined && meta.model !== 'unknown')?.model ??
+      null);
+  const record = mergeTranslatorMeta(provider, model, metas);
   setTranslator(cfg, project, runId, record);
   setStage(cfg, project, runId, 'translate', 'done');
   if (record.usage.calls > 0) {
@@ -215,8 +218,16 @@ export async function translateRun(
         calls: record.usage.calls,
         tokens_in: record.usage.input || undefined,
         tokens_out: record.usage.output || undefined,
+        cost: costAttr(record.cost, record.usage.calls_with_usage < record.usage.calls),
       },
     });
   }
   return summary;
+}
+
+/** "$1.2345" when every call priced; honest labels otherwise. */
+function costAttr(cost: CostTotals, missingUsage: boolean): string {
+  if (cost.version === null) return 'unpriced';
+  if (cost.failures.length > 0 || missingUsage) return `partial ($${cost.dollars.toFixed(4)})`;
+  return `$${cost.dollars.toFixed(4)}`;
 }

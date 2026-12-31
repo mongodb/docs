@@ -1,4 +1,4 @@
-import type { UsageTotals } from './usage.js';
+import type { UsageTotals, CostTotals } from './usage.js';
 
 export type Locale = string;
 
@@ -43,6 +43,8 @@ export interface RunManifest {
     model: string | null;
     /** Provider-reported usage totals across the translate stage's calls. */
     usage?: UsageTotals;
+    /** Measured spend for those calls, against the bundled pricing card. */
+    cost?: CostTotals;
   };
 }
 

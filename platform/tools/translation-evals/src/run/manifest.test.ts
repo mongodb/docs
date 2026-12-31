@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parsePricingCard } from '@mongodb-docs/translation-service';
 import { loadConfig } from '../config.js';
 import { newRunId, writeManifest, readManifest, setStage, setTranslator, mergeTranslatorMeta, readManifestLatest } from './manifest.js';
 
@@ -60,10 +61,16 @@ describe('manifest', () => {
         input: 300, output: 100, cache_read: 0, cache_write: 0,
         attempts: 3, calls: 2, calls_with_usage: 2,
       },
+      cost: { dollars: 1.25, version: '2026-12-09', failures: [] },
     });
     expect(readManifest(cfg, 'atlas', 'r').translator!.usage).toEqual({
       input: 300, output: 100, cache_read: 0, cache_write: 0,
       attempts: 3, calls: 2, calls_with_usage: 2,
+    });
+    expect(readManifest(cfg, 'atlas', 'r').translator!.cost).toEqual({
+      dollars: 1.25,
+      version: '2026-12-09',
+      failures: [],
     });
   });
 });
@@ -74,6 +81,7 @@ describe('mergeTranslatorMeta', () => {
       provider: 'stub',
       model: null,
       usage: { input: 0, output: 0, cache_read: 0, cache_write: 0, attempts: 0, calls: 2, calls_with_usage: 0 },
+      cost: { dollars: 0, version: null, failures: [] },
     });
   });
 
@@ -91,6 +99,42 @@ describe('mergeTranslatorMeta', () => {
       attempts: 3,
       calls: 3,
       calls_with_usage: 2,
+    });
+  });
+
+  it('prices each call as it merges and records the card version', () => {
+    const card = parsePricingCard({
+      version: 'test-1',
+      source: 'test fixture',
+      perMillion: { openai: { 'gpt-priced': { unit: 'tokens', input: 1, output: 2 } } },
+    });
+    const record = mergeTranslatorMeta('openai', 'gpt-priced', [{ usage: { input: 1_000_000, output: 1_000_000 } }], card);
+    expect(record.cost).toEqual({ dollars: 3, version: 'test-1', failures: [] });
+  });
+
+  it('prices cache reads in addition to non-cached input and ignores retry attempts', () => {
+    const card = parsePricingCard({
+      version: 'test-1',
+      source: 'test fixture',
+      perMillion: { openai: { m: { unit: 'tokens', input: 1, output: 2, cache_read: 0.1, cache_write: 1 } } },
+    });
+    // One call: 500k non-cached input plus 500k cached, one retry attempt.
+    const record = mergeTranslatorMeta('openai', 'm', [
+      { usage: { input: 500_000, output: 100_000, cache_read: 500_000, attempts: 2 } },
+    ], card);
+    // 500k*1 + 500k*0.1 + 100k*2 output = 0.55 + 0.2 = 0.75
+    expect(record.cost.dollars).toBeCloseTo(0.75, 10);
+  });
+
+  it('records unpriced calls in cost.failures instead of reading as free', () => {
+    const record = mergeTranslatorMeta('openai', 'gpt-unknown-model', [
+      { usage: { input: 100, output: 40 } },
+      { usage: { input: 100, output: 40 } },
+    ]);
+    expect(record.cost).toEqual({
+      dollars: 0,
+      version: null,
+      failures: [{ kind: 'unpriced', reason: 'model-not-in-card' }],
     });
   });
 });

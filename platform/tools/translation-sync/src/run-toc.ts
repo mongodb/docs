@@ -42,7 +42,7 @@ export async function runToc(options: TocRunOptions, deps: TocRunDeps = {}): Pro
   const translateFn =
     deps.tocTranslateFn ??
     makeTocTranslateFn(
-      meterBackend(selectBackend(options.model, options.backend), (usage) => bucket.add(usage)),
+      meterBackend(selectBackend(options.model, options.backend), (call) => bucket.add(call)),
       options.locale,
       warningsLog.forFile(TOC_PATH),
     );

@@ -106,7 +106,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     ? { kind: 'injected', fn: deps.translateFn }
     : {
         kind: 'backend',
-        backend: meterBackend(selectBackend(options.model, options.backend), (usage) => fileBucket.add(usage)),
+        backend: meterBackend(selectBackend(options.model, options.backend), (call) => fileBucket.add(call)),
       };
   // Record what actually ran: the backend may come from the model name and the
   // model from the backend's default. With an injected translateFn no backend

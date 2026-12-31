@@ -1,6 +1,10 @@
 import { translateMdx, RebuildError, type TranslateFn } from 'translation-mdx-adapter';
 import {
+  DEFAULT_PRICING,
+  costOfUsage,
   translate,
+  type CostResult,
+  type PricingCard,
   type TranslateResponse,
   type TranslationBackend,
   type TranslationBatchRequest,
@@ -28,21 +32,39 @@ export function requestTranslation(
   );
 }
 
+/** What one metered call reported: usage, and its cost against the card. */
+export interface MeteredCall {
+  usage: Usage | undefined;
+  /** Cost of this call's usage; undefined when the backend reported no usage. */
+  cost: CostResult | undefined;
+}
+
 /**
- * Wraps a backend and records the usage of every completed call. The sync's
- * per-file manifest entries and run totals are built from these records; a
- * call whose batch failed whole (backend threw) recorded nothing, so totals
- * count only what the provider actually billed and reported.
+ * Wraps a backend and records each completed call's usage and cost. The
+ * sync's per-file manifest entries and run totals are built from these
+ * records; a call whose batch failed whole (backend threw) recorded nothing,
+ * so totals count only what the provider actually billed and reported. Costs
+ * are priced per call under the backend's reported provider/model, because
+ * cache fields only make sense per call. Retry attempts are counted but not priced.
  */
 export function meterBackend(
   backend: TranslationBackend,
-  onUsage: (usage: Usage | undefined) => void,
+  onCall: (call: MeteredCall) => void,
+  card: PricingCard = DEFAULT_PRICING,
 ): TranslationBackend {
   return {
     name: backend.name,
     async translateBatch(batch: TranslationBatchRequest): Promise<TranslationBatchResult> {
       const result = await backend.translateBatch(batch);
-      onUsage(result.meta.usage);
+      // A call that reported no usage records no cost: $0 would read as
+      // "billed nothing", which is not known.
+      onCall({
+        usage: result.meta.usage,
+        cost:
+          result.meta.usage === undefined
+            ? undefined
+            : costOfUsage(card, result.meta.provider, result.meta.model, result.meta.usage),
+      });
       return result;
     },
   };

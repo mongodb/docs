@@ -36,6 +36,43 @@ only the successful attempt. `StubBackend` reports rough token estimates (~4 cha
 backend cannot report usage it leaves `meta.usage` absent rather than
 guessing.
 
+## Pricing
+
+`src/pricing.ts` converts usage to dollars. The rates live in a versioned
+card, `src/pricing.json` (`perMillion` dollars per million tokens,
+per provider per model), and every computed cost records the
+card version that produced it. `costOfUsage(card, provider, model, usage)`
+prices one call; `resolveRates` matches a model exactly or after stripping
+a trailing `-YYYYMMDD` or `-YYYY-MM-DD` date suffix
+(`claude-sonnet-5-5-20260101` resolves to the `claude-sonnet-5-5` entry).
+`usage.input` is the non-cached input: the usage parsers subtract cached
+and cache-write tokens for OpenAI, which counts them inside `input_tokens`
+(Anthropic already excludes them), and `costOfUsage` bills cache reads at
+`cache_read` and cache writes at `cache_write`, each instead of the `input`
+rate. OpenAI usage saved before 2026-12-30 did not subtract cached tokens from
+`input`, so it is not comparable with newer entries. Retries
+(`attempts`) are not priced: most failed attempts are not billed. A model the card
+does not list returns `{ ok: false, failure: { kind: "unpriced" } }` —
+never zero dollars, so "not known" cannot read as free.
+
+The shipped rates are copied from the AI Gateway model dashboard. The
+dashboard may show list price rather than the gateway's actual chargeback
+(internal cost allocation), and the legacy Grove gateway's rates are not
+covered, so treat dollar figures as estimates until the gateway owners
+confirm. To change a rate, update `src/pricing.json` in place and bump its
+`version` date.
+
+`estimateBatch(batch, options)` (`src/estimate.ts`) prices a request
+*before* sending it: input tokens are estimated from the exact request
+body the backend would POST (system prompt, user prompt with the batch
+JSON, response schema) at ~4 chars/token, and output tokens from an
+input:output ratio you supply from measured usage (`outputRatio`,
+default 1) capped at `maxOutputTokens` when known. No network or
+credentials are needed. It prices one backend call; `translate()` splits
+a request into batches of `MAX_BATCH_CHARS` and resends the system prompt
+with each, so for a large page split with `splitIntoBatches` first and
+sum the per-batch estimates.
+
 ## A note on `content_type`
 
 `content_type` is no longer load-bearing. The original design had the
