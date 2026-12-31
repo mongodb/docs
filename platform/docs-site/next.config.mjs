@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localizeRedirects } from './src/redirects/locale-path.ts';
 import { markdownForceRedirects } from './src/redirects/markdown-export.ts';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -199,7 +200,7 @@ const nextConfig = {
     return config;
   },
   async redirects() {
-    return forceRedirects;
+    return localizeRedirects(forceRedirects, getLocalePrefix());
   },
   async rewrites() {
     return [

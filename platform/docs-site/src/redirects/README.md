@@ -95,6 +95,25 @@ destinations (GitHub, `www.mongodb.com` pages outside `/docs/`) unchanged.
 Absolute `https://www.mongodb.com/docs/...` and `https://mongodb.com/docs/...`
 destinations convert and keep their host.
 
+### Translated sites
+
+A translated site (`DOCS_LOCALE` set) serves its pages under
+`/<locale>/docs/...`. Do not add locale entries to `*-redirects.json`: the
+same `/docs/...` entries apply on every locale site, through
+`locale-path.ts`.
+
+- **Force:** `next.config.mjs` prefixes each source with the build's locale
+  (`localizeRedirects`), so `/docs/atlas/cli/` is registered as
+  `/es/docs/atlas/cli/` on a Spanish site.
+- **Soft:** the edge function also runs on `/:locale/docs/*`. It takes the
+  locale off the request path (`splitLocalePrefix`) before matching.
+- **Destination:** a destination that starts with `/docs` gets the locale
+  back (`localizeDestination`), so the reader stays in their language.
+  Absolute URLs and paths outside `/docs` are sent as written.
+
+A redirect does not check that its destination is translated. If the page
+does not exist in that locale yet, the reader gets a 404 after the redirect.
+
 ---
 
 ## Data flow
@@ -140,9 +159,11 @@ On Netlify the casing 301 is `netlify/edge-functions/soft-redirects.ts`
 | `src/redirects/soft-redirects.ts` | Soft redirect aggregation |
 | `src/redirects/case-canonical.ts` | Lowercase public-URL helpers (edge 301) |
 | `src/redirects/markdown-export.ts` | `.md` path mapping and redirect destination conversion (shared by the edge function, `next.config.mjs` and Jest) |
+| `src/redirects/locale-path.ts` | Locale prefix handling for translated sites (shared by the edge function, `next.config.mjs` and Jest) |
 | `netlify/edge-functions/soft-redirects.ts` | Applies soft redirects on 404 and mixed-case 301s at the CDN edge (static host) |
 | `src/app/[[...path]]/page.tsx` | Request handler (renders pages / returns 404; soft redirects handled by the edge function) |
 | `next.config.mjs` | Force redirect registration |
 | `src/tests/redirects/redirect-utils.test.ts` | Matching tests |
 | `src/tests/redirects/soft-redirects.test.ts` | Soft redirect tests |
 | `src/tests/redirects/markdown-export.test.ts` | `.md` redirect tests |
+| `src/tests/redirects/locale-path.test.ts` | Translated-site redirect tests |

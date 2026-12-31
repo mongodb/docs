@@ -6,6 +6,7 @@ import type { Config, Context } from '@netlify/edge-functions';
 import { match, compile, type MatchFunction } from 'https://esm.sh/path-to-regexp@6.3.0';
 import allRedirects from '../../src/redirects/all-redirects.json' with { type: 'json' };
 import { hasUppercase, lowercaseRedirectPath } from '../../src/redirects/case-canonical.ts';
+import { localizeDestination, splitLocalePrefix } from '../../src/redirects/locale-path.ts';
 import {
   markdownExportRewritePath,
   markdownRedirectDestination,
@@ -25,6 +26,9 @@ import { prefersMarkdown } from '../../src/utils/parse-accept-header.ts';
  * emitted lowercase; leftover mixed-case requests (old links, TOC, cached
  * Google URLs) 301 there. Authored soft redirects on mixed-case sources still
  * take precedence; a slash-only fix never consults the redirect table.
+ *
+ * A translated site serves `/<locale>/docs/...`. Entries are matched with the
+ * locale taken off, and a `/docs` destination gets it back.
  */
 interface RedirectEntry {
   source: string;
@@ -77,12 +81,13 @@ for (const entry of allRedirects as RedirectEntry[]) {
 }
 
 function findSoftRedirect(urlPath: string): { destination: string; statusCode: number } | null {
-  const normalized = urlPath.endsWith('/') ? urlPath : `${urlPath}/`;
+  const { localePrefix, path } = splitLocalePrefix(urlPath);
+  const normalized = path.endsWith('/') ? path : `${path}/`;
   for (const entry of softRedirects) {
     const result = entry.match(normalized);
     if (result) {
       return {
-        destination: resolveDestination(entry.destination, result.params),
+        destination: localizeDestination(resolveDestination(entry.destination, result.params), localePrefix),
         statusCode: entry.statusCode,
       };
     }
@@ -154,5 +159,5 @@ export default async function handler(request: Request, context: Context): Promi
 }
 
 export const config: Config = {
-  path: '/docs/*',
+  path: ['/docs/*', '/:locale/docs/*'],
 };

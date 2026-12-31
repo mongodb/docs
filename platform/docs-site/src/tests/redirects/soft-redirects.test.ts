@@ -141,5 +141,22 @@ describe('soft-redirects', () => {
       expect(result).not.toBeNull();
       expect(result!.destination).toBe(destination);
     });
+
+    it.each([
+      ['/es/docs/voyageai/management/azure-marketplace/', '/es/docs/voyageai/management/azure-foundry/'],
+      ['/pt-br/docs/drivers/node/upcoming/quick-start', '/pt-br/docs/drivers/node/upcoming/get-started/'],
+      ['/zh-cn/docs/drivers/node/v7.2/some-page/', '/zh-cn/docs/drivers/node/v7.x/some-page'],
+    ])('matches a locale URL and stays in the locale: %s', (source, destination) => {
+      expect(findSoftRedirect(source)).toEqual({ destination, statusCode: 301 });
+    });
+
+    it('matches a markdown request on a locale site', () => {
+      const result = findSoftRedirect(publicDocsPath('/es/docs/atlas/api/markdown/additional-resources/'));
+      expect(result!.destination).toBe('/es/docs/atlas/');
+    });
+
+    it('returns null for a locale URL with no redirect', () => {
+      expect(findSoftRedirect('/es/docs/drivers/node/current/this-page-has-no-redirect/')).toBeNull();
+    });
   });
 });
