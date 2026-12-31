@@ -56,8 +56,10 @@ name is in both `--exclude` and `--english-only`, `--exclude` wins. Pass
 
 ## The manifest
 
-`translation-manifest.json` is written at the target root after every
-non-dry-run sync:
+`translation-manifest.json` is written at the target root by every
+non-dry-run sync. It is saved after each file the sync translates and once more
+at the end, so a sync that is killed or crashes keeps the entries of the files
+it finished and the next run does not translate them again:
 
 ```json
 {
@@ -90,7 +92,9 @@ translation time, the backend and model used, and the usage the provider
 reported for that file's calls — tokens, absent when nothing reported. The next run reads this file to
 decide what is unchanged; a scoped run keeps the entries of content outside
 its scope. The sync's stdout also prints run-wide usage totals
-(`usage: calls=… input=… output=…`).
+(`usage: calls=… input=… output=…`), and one line per file as it finishes:
+`[12/400] translated <file>` or `[12/400] failed <file>: <error>`. The last of
+these lines shows how far a sync that stopped early got.
 
 ## Table of contents
 
@@ -250,11 +254,11 @@ stops if a shard file is not a manifest (the error names the file), if the
 shards were synced from different source repositories or commits, or if a
 shard or the target's manifest is for a different locale than `--locale`. A
 target with no manifest yet starts from an empty one. A shard whose manifest
-is exactly the target's (same source commit, same files) is skipped. A sync
-writes its manifest only when it finishes, so that is either a shard that was
-killed or crashed and uploaded the manifest it started from, or one that
-finished with nothing to change, such as a retry at the same source commit; the
-two look the same here. The summary line is
+is exactly the target's (same source commit, same files) is skipped. That is
+either a shard that was killed or crashed before it finished its first file, or
+one that finished with nothing to change, such as a retry at the same source
+commit; the two look the same here. A shard that stopped after some of its
+files is merged like any other, with the entries of the files it finished. The summary line is
 `merged shards=… added=… changed=… removed=…`, with `unchanged=…` added when a
 shard was skipped, counting shards with no manifest changes (stopped early or
 nothing to do).

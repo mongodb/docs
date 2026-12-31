@@ -47,7 +47,7 @@ type Translator =
 export interface SyncDeps {
   translateFn?: TranslateFn;
   now?: () => Date;
-  /** Receives one line per new translation warning. */
+  /** Receives one line per file as it finishes, and one per new translation warning. */
   log?: (line: string) => void;
 }
 
@@ -131,6 +131,15 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
   // Start from the existing entries so a scoped run preserves the manifest
   // entries of content paths outside its scope.
   const files: Record<string, ManifestEntry> = { ...manifest.files };
+  const saveManifest = (): void => {
+    if (options.dryRun) return;
+    writeManifest(manifestPath, {
+      sourceRepository: options.sourceRepository,
+      sourceCommit: options.sourceCommit,
+      targetLocale: options.locale,
+      files,
+    });
+  };
 
   // A file whose hash matches but which is missing from the target must be
   // restored, so the mirror never silently loses content.
@@ -138,7 +147,9 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     plan.unchanged.filter((rel) => !fs.existsSync(path.join(options.targetRoot, rel))),
   );
 
-  for (const rel of [...plan.translate, ...missing]) {
+  const toTranslate = [...plan.translate, ...missing];
+  for (const [i, rel] of toTranslate.entries()) {
+    const progress = `[${i + 1}/${toTranslate.length}]`;
     const source = path.join(options.sourceRoot, rel);
     try {
       const sourceText = fs.readFileSync(source, 'utf8');
@@ -159,10 +170,17 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     } catch (error) {
       // A failed file's partial usage still counted against the run.
       mergeFileUsage(runUsage, recordFileUsage());
-      summary.failures.push({ file: rel, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      summary.failures.push({ file: rel, error: message });
       const previous = manifest.files[rel];
       if (previous) files[rel] = previous;
+      deps.log?.(`${progress} failed ${rel}: ${message}`);
+      continue;
     }
+    // Saved after every file, so a run that is killed keeps the entries of the
+    // files it finished and the next run does not translate them again.
+    saveManifest();
+    deps.log?.(`${progress} translated ${rel}`);
   }
 
   for (const rel of plan.copy) {
@@ -181,14 +199,7 @@ export async function runSync(options: SyncOptions, deps: SyncDeps = {}): Promis
     summary.removed.push(rel);
   }
 
-  if (!options.dryRun) {
-    writeManifest(manifestPath, {
-      sourceRepository: options.sourceRepository,
-      sourceCommit: options.sourceCommit,
-      targetLocale: options.locale,
-      files,
-    });
-  }
+  saveManifest();
 
   if (runUsage.calls > 0) summary.usage = runUsage;
   summary.warnings = warningsLog.count;

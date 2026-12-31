@@ -100,6 +100,38 @@ describe('runSync', () => {
     expect(fs.existsSync(path.join(f.targetRoot, 'translation-manifest.json'))).toBe(false);
   });
 
+  it('writes the manifest after each file, so a later file sees the earlier one recorded', async () => {
+    const f = fixture();
+    const manifestPath = path.join(f.targetRoot, 'translation-manifest.json');
+    const recorded: string[][] = [];
+    const watching: TranslateFn = async (payload, terms) => {
+      recorded.push(Object.keys(readManifest(manifestPath, emptyManifest('es', 'x', null)).files));
+      return esFn(payload, terms);
+    };
+
+    const summary = await runSync(opts(f), { translateFn: watching });
+
+    expect(summary.translated).toHaveLength(2);
+    expect(recorded[0]).toEqual([]);
+    expect(recorded.at(-1)).toEqual([summary.translated[0]]);
+  });
+
+  it('logs one line per file as it finishes, with the error of a file that failed', async () => {
+    const f = fixture();
+    const lines: string[] = [];
+    const failsOnHello: TranslateFn = async (payload, terms) => {
+      if (Object.values(payload).includes('Hello')) throw new Error('backend down');
+      return esFn(payload, terms);
+    };
+
+    await runSync({ ...opts(f), dryRun: true }, { translateFn: failsOnHello, log: (line) => lines.push(line) });
+
+    expect(lines).toEqual([
+      '[1/2] translated content-mdx/voyageai/_references.json',
+      '[2/2] failed content-mdx/voyageai/index.mdx: backend down',
+    ]);
+  });
+
   it('re-translates a file whose target copy is missing even when its hash matches', async () => {
     const f = fixture();
     await runSync(opts(f), { translateFn: esFn });
@@ -393,6 +425,59 @@ describe('runSync', () => {
       expect(readManifest(manifestPath(merged), emptyManifest('es', 'x', null)).files).toEqual(
         readManifest(manifestPath(single), emptyManifest('es', 'x', null)).files,
       );
+    });
+
+    it('keeps the files a killed shard finished, so the next plan holds only the rest', async () => {
+      const f = manyFiles();
+      const planOptions = {
+        sourceRoot: f.sourceRoot,
+        targetRoot: f.targetRoot,
+        locale: 'es',
+        scopes: ['voyageai'],
+        exclude: [],
+        mode: 'incremental' as const,
+        sourceRepository: '10gen/docs-mdx-en-us',
+        sourceCommit: 'deadbeef',
+        targetCommit: null,
+        limits: { targetBytes: 1_000_000, targetFiles: 4, maxShards: 20 },
+      };
+      const assignment = buildAssignment(planOptions);
+      const shard = assignment.shards[0]!;
+      const finished = shard.translate.slice(0, 2);
+      const rest = shard.translate.slice(2);
+      expect(rest.length).toBeGreaterThan(0);
+
+      // The manifest on disk when the second file is done is what a shard
+      // killed during its third file uploads.
+      const dir = copyTarget(f.targetRoot);
+      const killed = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'killed-')), 'manifest.json');
+      await runSync(
+        { ...opts(f), targetRoot: dir, assigned: { assignment, index: shard.index } },
+        {
+          translateFn: esFn,
+          now: fixedNow,
+          log: (line) => {
+            if (line.startsWith('[2/')) fs.copyFileSync(manifestPath(dir), killed);
+          },
+        },
+      );
+
+      const published = copyTarget(f.targetRoot);
+      for (const rel of finished) {
+        fs.mkdirSync(path.dirname(path.join(published, rel)), { recursive: true });
+        fs.copyFileSync(path.join(dir, rel), path.join(published, rel));
+      }
+      const base = readManifest(manifestPath(f.targetRoot), emptyManifest('es', 'x', null));
+      const partial = readManifest(killed, emptyManifest('es', 'x', null));
+      const { manifest, stats } = mergeManifests(base, [partial]);
+      writeManifest(manifestPath(published), manifest);
+
+      expect(stats).toMatchObject({ added: 2, unchanged: 0 });
+      expect(manifest.sourceCommit).toBe('deadbeef');
+      const next = buildAssignment({ ...planOptions, targetRoot: published }).shards.flatMap((s) => s.translate);
+      expect(next).toEqual(expect.arrayContaining(rest));
+      expect(next).not.toEqual(expect.arrayContaining([finished[0]]));
+      expect(next).not.toEqual(expect.arrayContaining([finished[1]]));
     });
 
     it('does not look at the scope, the exclude list or the files outside its shard', async () => {

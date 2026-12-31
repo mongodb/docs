@@ -177,14 +177,16 @@ entry are skipped, so the new plan holds only what is left. One locale runs one 
 for it waits, and a third replaces the one that is waiting.
 
 A shard that is killed mid-run (for example at the step time limit) or that
-crashes pushes its finished files but not their manifest entries, because a
-sync writes its manifest only when it ends. The next run therefore
-retranslates those files even though nothing changed. `publish` leaves such a
-shard's manifest out of the merge so the other shards still land. The merge line
+crashes pushes its finished files with their manifest entries, because a sync
+saves its manifest after each file it translates. The next run therefore
+translates only the files that shard did not reach. A shard that stopped before
+it finished any file has no manifest changes, and `publish` leaves its manifest
+out of the merge so the other shards still land. The merge line
 in its summary says `unchanged=N` for shards with no manifest changes, which is
-a shard that stopped early or one that had nothing to do (such as a retry); the
+a shard that stopped that early or one that had nothing to do (such as a retry); the
 table below it lists each shard's counts, and a shard that stopped early shows
-no summary.
+no summary and a finished count of 0, whatever it got through. Its job log ends
+with the last file it finished, as `[n/total] translated <file>`.
 
 The target repo is resolved from the locale by
 `platform/tools/translation-sync/src/locale-targets.ts`, which maps each

@@ -97,13 +97,14 @@ export function mergeManifests(
     }
   }
 
-  // A sync writes its manifest only when it finishes, so a shard that was killed
-  // or crashed uploads the manifest it started from. It carries the old source
-  // commit and would fail the commit check below, which would stop every other
-  // shard from being published. A shard that finished with nothing to change
-  // (a retry at the same source commit) writes the same manifest, so the two
-  // cannot be told apart here. Skipping either is right, since neither adds
-  // anything; the publish table shows which shards printed no summary.
+  // A sync writes its manifest after each file it translates, so a shard that
+  // was killed or crashed before its first one uploads the manifest it started
+  // from. It carries the old source commit and would fail the commit check
+  // below, which would stop every other shard from being published. A shard
+  // that finished with nothing to change (a retry at the same source commit)
+  // writes the same manifest, so the two cannot be told apart here. Skipping
+  // either is right, since neither adds anything; the publish table shows
+  // which shards printed no summary.
   const hasNoChanges = (shard: Manifest): boolean =>
     shard.sourceRepository === base.sourceRepository &&
     shard.sourceCommit === base.sourceCommit &&
